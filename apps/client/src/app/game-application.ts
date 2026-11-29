@@ -4,25 +4,14 @@ import { GamePanels } from './game-panels';
 import { LobbyPreview } from './lobby-preview';
 import { WorldHud } from './world-hud';
 import { HelpMenu } from '../ui/help';
-import { InteractionSystem } from '../interaction/prompt';
-import { PickupSource } from '../interaction/pickups';
-import { BusStopSource } from '../interaction/bus-stops';
-import { BusMapPanel, type BusMapBackground } from '../ui/bus-map';
+import { createWorldInteractions } from './world-interactions';
 import { Engine } from '@babylonjs/core/Engines/engine';
-import { KeyboardInput, isTextInput } from '../input/keyboard';
-import { GamepadInput, type GamepadButtons } from '../input/gamepad';
-import { GamepadNavigation } from '../ui/gamepad-navigation';
+import { KeyboardInput } from '../input/keyboard';
+import { createGamepadControls } from './gamepad-controls';
 import { FirstPersonInput } from '../input/first-person';
 import { ChatReturnContext } from '../input/chat-return';
-import {
-  validateBusNetwork,
-  dayClockHour,
-  MAX_PLAYERS,
-  NEUTRAL_INPUT,
-  type BusNetwork,
-  type MoveInput,
-} from '@su/contracts';
-import { firstPersonMovement, gamepadCameraDelta } from '../rendering/camera-controller';
+import { dayClockHour, MAX_PLAYERS, NEUTRAL_INPUT, type MoveInput } from '@su/contracts';
+import { firstPersonMovement } from '../rendering/camera-controller';
 import { CameraPointerInput } from '../input/camera-pointer';
 import { GameInputMode } from '../input/mode';
 import { TouchInput } from '../input/touch';
@@ -103,12 +92,7 @@ export function startGame(): void {
   let previousConnection: ConnectionState = 'loading';
   let pageActive = !document.hidden;
   let touch: TouchInput | undefined;
-  let gamepad: GamepadInput | undefined;
-  const gamepadNavigation = new GamepadNavigation();
-  let gamepadContext = '';
-  let gamepadResumeRequired = false;
-  let gamepadHasWalked = false;
-  let previousGamepadBase = false;
+  let gamepad: ReturnType<typeof createGamepadControls> | undefined;
   let entryPending = false;
   let leavePending = false;
   let reactions: ReactionMenu | undefined;
@@ -120,31 +104,10 @@ export function startGame(): void {
   let staticRemoval: StaticRemoval | undefined;
   let placementOwner: 'inventory' | 'static' | 'removal' | undefined;
   let help: HelpMenu | undefined;
-  let interactions: InteractionSystem | undefined;
+  let interactions: ReturnType<typeof createWorldInteractions> | undefined;
   const chatReturn = new ChatReturnContext();
   let controlSession: object | undefined;
   let controlReady = false;
-  let busMap: BusMapPanel | undefined;
-  let busNetworkCache: { worldId: string; network?: BusNetwork } | undefined;
-  /**
-   * Сеть автобусов текущего мира с сервера (`/api/bus-network`), один запрос на мир.
-   * Пока ответа нет или в мире нет автобусов, подсказок у остановок нет.
-   */
-  function busNetwork(): BusNetwork | undefined {
-    const worldId = loaded ? session.definition?.worldId : undefined;
-    if (!worldId) return;
-    if (busNetworkCache?.worldId !== worldId) {
-      const entry: { worldId: string; network?: BusNetwork } = { worldId };
-      busNetworkCache = entry;
-      void fetch('/api/bus-network')
-        .then((response) => (response.ok ? response.json() : undefined))
-        .then((value) => {
-          if (value !== undefined) entry.network = validateBusNetwork(value);
-        })
-        .catch(() => undefined);
-    }
-    return busNetworkCache.network;
-  }
   const worldHud = new WorldHud(
     element,
     () => panels.open('players', 'chat'),
@@ -217,8 +180,8 @@ export function startGame(): void {
         isOpen: () => !element('inventory-panel').hidden,
       },
       bus: {
-        close: () => busMap?.close(),
-        isOpen: () => !!busMap?.visible,
+        close: () => interactions?.map.close(),
+        isOpen: () => !!interactions?.map.visible,
       },
       diagnostics: {
         close: () => {
@@ -245,11 +208,7 @@ export function startGame(): void {
     if (mode !== 'desktop') firstPerson?.overview();
     resetGameInput();
     closeGamePanels();
-    gamepadNavigation.clear();
-    gamepadContext = '';
-    gamepadResumeRequired = false;
-    previousGamepadBase = false;
-    if (mode !== 'gamepad') gamepad?.release();
+    gamepad?.changeMode(mode);
     help?.setGamepad(mode === 'gamepad');
     view?.setTouchMode(mode === 'touch');
     view?.setGamepadMode(mode === 'gamepad');
@@ -263,22 +222,24 @@ export function startGame(): void {
           : 'Управление переключено на мышь и клавиатуру. Нажмите клавишу движения ещё раз.',
     );
   });
-  function renderControls(placing = !!placementOwner): void {
+  function renderControls(): void {
     hud.renderControls({
-      placement: placing ? placementOwner : undefined,
+      placement: placementOwner,
       firstPerson: firstPerson?.selected ?? false,
       mode: inputMode.value,
     });
   }
-  function canTouch(): boolean {
+  function inputReady(): boolean {
     return (
-      inputMode.value === 'touch' &&
-      loaded &&
-      !graphicsLost &&
-      pageActive &&
-      !document.hidden &&
-      session.gameplayInputEnabled
+      loaded && !graphicsLost && pageActive && !document.hidden && session.gameplayInputEnabled
     );
+  }
+  function playerReady(): boolean {
+    const room = session.room;
+    return inputReady() && !!room?.state.players.get(room.sessionId);
+  }
+  function canTouch(): boolean {
+    return inputMode.value === 'touch' && inputReady();
   }
   function overviewPanelsAvailable(): boolean {
     return (
@@ -308,7 +269,7 @@ export function startGame(): void {
     touch?.setEnabled(canTouch());
   }
   function renderGamePanels(): void {
-    if (session.state !== 'playing' || graphicsLost) busMap?.close();
+    if (session.state !== 'playing' || graphicsLost) interactions?.map.close();
     const available = overviewPanelsAvailable();
     const reaction = session.reactionStatus();
     const animation = session.animationStatus();
@@ -322,17 +283,7 @@ export function startGame(): void {
     renderFirstPerson();
   }
   function firstPersonEligible(): boolean {
-    const room = session.room;
-    return (
-      loaded &&
-      !graphicsLost &&
-      pageActive &&
-      !document.hidden &&
-      inputMode.value === 'desktop' &&
-      !placementOwner &&
-      session.gameplayInputEnabled &&
-      !!room?.state.players.get(room.sessionId)
-    );
+    return inputMode.value === 'desktop' && !placementOwner && playerReady();
   }
   function canControlFirstPerson(): boolean {
     return !!firstPerson?.locked && firstPersonCaptureAllowed();
@@ -369,8 +320,7 @@ export function startGame(): void {
       firstPerson?.resume(() => chatReturn.isCurrent(previous, session.room));
   }
   function readMovement(): MoveInput {
-    if (inputMode.value === 'gamepad')
-      return canGamepadWalk() ? gamepad!.read(view?.cameraAngle ?? 0) : { ...NEUTRAL_INPUT };
+    if (inputMode.value === 'gamepad') return gamepad!.read(view?.cameraAngle ?? 0);
     if (inputMode.value === 'touch') return touch!.read(view?.cameraAngle ?? 0);
     if (firstPerson?.requesting) return { ...NEUTRAL_INPUT };
     if (firstPerson?.selected) {
@@ -452,156 +402,6 @@ export function startGame(): void {
   }
   const session = new GameSession(updateState, showNotice);
   session.onControlInterruption = interruptControls;
-  const gamepadStatus = document.createElement('p');
-  gamepadStatus.id = 'gamepad-status';
-  gamepadStatus.className = 'gamepad-status ui-panel';
-  gamepadStatus.setAttribute('role', 'status');
-  gamepadStatus.hidden = true;
-  element('hud-top').append(gamepadStatus);
-  function gamepadBaseReady(): boolean {
-    const room = session.room;
-    return (
-      loaded &&
-      !graphicsLost &&
-      pageActive &&
-      !document.hidden &&
-      session.gameplayInputEnabled &&
-      !!room?.state.players.get(room.sessionId)
-    );
-  }
-  function canGamepadWalk(): boolean {
-    return (
-      inputMode.value === 'gamepad' &&
-      gamepadBaseReady() &&
-      !!gamepad?.snapshot().ready &&
-      !gamepadResumeRequired &&
-      !help?.isOpen &&
-      !session.criticalAreaProblem &&
-      !isTextInput(document.activeElement)
-    );
-  }
-  function interruptGamepad(confirm: boolean): void {
-    if (inputMode.value !== 'gamepad') return;
-    if (confirm && gamepadHasWalked) gamepadResumeRequired = true;
-    resetGameInput();
-  }
-  function syncGamepadReadiness(): void {
-    if (inputMode.value !== 'gamepad') return;
-    const ready = gamepadBaseReady();
-    if (previousGamepadBase && !ready) interruptGamepad(true);
-    previousGamepadBase = ready;
-    if (canGamepadWalk()) gamepadHasWalked = true;
-  }
-  function gamepadBlockReason(): string {
-    const state = gamepad?.snapshot();
-    if (!state?.apiAvailable) return 'Gamepad API недоступен. Используйте управление браузером.';
-    if (state.issue === 'api-error')
-      return 'Браузер запретил доступ к геймпаду. Проверьте Game Controls.';
-    if (state.issue === 'unsupported') return 'Нужен геймпад со стандартной раскладкой Xbox.';
-    if (state.issue === 'invalid-data')
-      return 'Геймпад передаёт некорректные данные. Подключите его заново.';
-    if (state.activeIndex === null) return 'Геймпад отключён. Нажмите A, чтобы выбрать контроллер.';
-    if (!pageActive || document.hidden) return 'Вернитесь в игру, чтобы продолжить.';
-    if (graphicsLost) return 'Графика недоступна. A — перезагрузить страницу.';
-    if (help?.isOpen) return '';
-    if (session.criticalAreaProblem)
-      return 'Не удалось загрузить окружение. A — повторить · Y — меню.';
-    if ((session.room || gamepadContext === 'waiting') && !gamepadBaseReady())
-      return 'Ожидаем готовности мира. Y — меню.';
-    if (!state.ready) return 'Отпустите стики и кнопки.';
-    if (gamepadResumeRequired) return 'Нажмите A, чтобы продолжить. Y — меню.';
-    return '';
-  }
-  function syncGamepadContext(): boolean {
-    const lobbyStatus = element('gamepad-lobby-status');
-    if (inputMode.value !== 'gamepad') {
-      gamepadStatus.hidden = true;
-      const state = gamepad?.snapshot();
-      const message = state?.supportedCount
-        ? 'Нажмите A, чтобы включить управление с геймпада.'
-        : state?.issue === 'unsupported'
-          ? 'Нужен геймпад со стандартной раскладкой Xbox.'
-          : state?.issue === 'api-error' || state?.issue === 'unavailable'
-            ? 'Gamepad API недоступен. Проверьте Game Controls или используйте управление браузером.'
-            : '';
-      if (lobbyStatus.textContent !== message) lobbyStatus.textContent = message;
-      return false;
-    }
-    syncGamepadReadiness();
-    if (graphicsLost && help?.isOpen) help.close(false);
-    help?.syncGamepad({ resumeEnabled: gamepadBaseReady() });
-    const context = graphicsLost
-      ? 'graphics'
-      : help?.isOpen
-        ? help.gamepadContext
-        : session.criticalAreaProblem && session.room
-          ? 'area-error'
-          : !welcome.hidden
-            ? 'lobby'
-            : gamepadBaseReady()
-              ? 'walk'
-              : 'waiting';
-    const changed = gamepadContext !== context;
-    gamepadContext = context;
-    if (changed) resetGameInput();
-    if (context === 'graphics')
-      gamepadNavigation.setContext(context, [{ id: 'graphics-reload', element: graphicsReload }]);
-    else if (context === 'menu' || context === 'confirm-exit')
-      gamepadNavigation.setContext(context, help!.gamepadItems(), help!.gamepadPreferredId);
-    else if (context === 'area-error') {
-      element('area-status').hidden = false;
-      element('area-retry').hidden = false;
-      gamepadNavigation.setContext(context, [{ id: 'area-retry', element: element('area-retry') }]);
-    } else if (context === 'lobby') {
-      const ids = ['join', 'preview-prev', 'preview-next', 'audio-lobby-toggle', 'account-retry'];
-      gamepadNavigation.setContext(
-        context,
-        ids.filter((id) => !element(id).hidden).map((id) => ({ id, element: element(id) })),
-      );
-    } else gamepadNavigation.clear();
-    const reason = gamepadBlockReason();
-    const message = reason || '↑↓ Выбрать · A Подтвердить';
-    if (lobbyStatus.textContent !== message) lobbyStatus.textContent = message;
-    if (gamepadStatus.textContent !== reason) gamepadStatus.textContent = reason;
-    gamepadStatus.hidden = !welcome.hidden || !reason;
-    return changed;
-  }
-  function pollGamepad(buttons: GamepadButtons): void {
-    if (
-      disposed ||
-      syncGamepadContext() ||
-      inputMode.value !== 'gamepad' ||
-      !pageActive ||
-      document.hidden ||
-      isTextInput(document.activeElement) ||
-      !gamepad?.snapshot().ready
-    )
-      return;
-    if (buttons.y && !!session.room && !graphicsLost && gamepadContext !== 'confirm-exit') {
-      if (help?.isOpen) help.handleGamepadBack('y');
-      else help?.open(true);
-    } else if (buttons.b && help?.isOpen) help.handleGamepadBack('b');
-    else if (gamepadContext === 'walk' || gamepadContext === 'waiting') {
-      if (buttons.a && gamepadResumeRequired && gamepadBaseReady()) {
-        gamepadResumeRequired = false;
-        resetGameInput();
-      }
-    } else {
-      const action = buttons.a
-        ? 'a'
-        : buttons.up
-          ? 'up'
-          : buttons.down
-            ? 'down'
-            : buttons.left
-              ? 'left'
-              : buttons.right
-                ? 'right'
-                : undefined;
-      if (action) gamepadNavigation.handle(action);
-    }
-    syncGamepadContext();
-  }
   session.onSpawn = () => audio.playUi('spawn');
   session.onActionFeedback = (cue) => audio.playUi(cue);
   function syncAudioActivity(): void {
@@ -637,6 +437,26 @@ export function startGame(): void {
     },
     () => session.leave(),
   );
+  function setPlacementActive(owner: NonNullable<typeof placementOwner>, active: boolean): void {
+    if (active) placementOwner = owner;
+    else if (placementOwner === owner) placementOwner = undefined;
+    keyboard?.setPlacementMode(!!placementOwner);
+    resetGameInput();
+    renderControls();
+  }
+  function prepareStaticEdit(panel: 'static' | 'removal', requestId: number): boolean {
+    if (
+      !chatReturn.acceptCommand(requestId, session.room) ||
+      !firstPersonEligible() ||
+      session.staticPlacementPending ||
+      session.staticRemovalPending
+    )
+      return false;
+    firstPerson?.overview();
+    panels.open(panel);
+    help?.close(false);
+    return true;
+  }
   inventory = new InventoryPanel(
     session,
     canvas,
@@ -645,11 +465,8 @@ export function startGame(): void {
       if (placing) {
         staticPlacement?.close();
         staticRemoval?.close();
-        placementOwner = 'inventory';
-      } else if (placementOwner === 'inventory') placementOwner = undefined;
-      keyboard?.setPlacementMode(!!placementOwner);
-      resetGameInput();
-      renderControls(placing);
+      }
+      setPlacementActive('inventory', placing);
     },
     (name, icon) => showNotice(`${name} — в рюкзаке`, { toast: { hint: 'X', icon } }),
   );
@@ -657,55 +474,21 @@ export function startGame(): void {
     session,
     canvas,
     () => view,
-    (active) => {
-      placementOwner = active ? 'static' : undefined;
-      keyboard?.setPlacementMode(active);
-      resetGameInput();
-      renderControls(active);
-    },
+    (active) => setPlacementActive('static', active),
     () => inputMode.value === 'desktop' && !graphicsLost,
   );
   session.onStaticPlacementOpen = (effect, requestId) => {
-    if (
-      !chatReturn.acceptCommand(requestId, session.room) ||
-      !firstPersonEligible() ||
-      inputMode.value !== 'desktop' ||
-      graphicsLost ||
-      session.staticPlacementPending ||
-      session.staticRemovalPending
-    )
-      return;
-    firstPerson?.overview();
-    panels.open('static');
-    help?.close(false);
-    void staticPlacement?.open(effect);
+    if (prepareStaticEdit('static', requestId)) void staticPlacement?.open(effect);
   };
   staticRemoval = new StaticRemoval(
     session,
     canvas,
     () => view,
-    (active) => {
-      placementOwner = active ? 'removal' : undefined;
-      keyboard?.setPlacementMode(active);
-      resetGameInput();
-      renderControls(active);
-    },
+    (active) => setPlacementActive('removal', active),
     () => inputMode.value === 'desktop' && !graphicsLost,
   );
   session.onStaticRemovalOpen = (effect, requestId) => {
-    if (
-      !chatReturn.acceptCommand(requestId, session.room) ||
-      !firstPersonEligible() ||
-      inputMode.value !== 'desktop' ||
-      graphicsLost ||
-      session.staticPlacementPending ||
-      session.staticRemovalPending
-    )
-      return;
-    firstPerson?.overview();
-    panels.open('removal');
-    help?.close(false);
-    staticRemoval?.open(effect);
+    if (prepareStaticEdit('removal', requestId)) staticRemoval?.open(effect);
   };
   help = new HelpMenu(
     () => canvas.focus({ preventScroll: true }),
@@ -721,61 +504,22 @@ export function startGame(): void {
   );
   help.onGamepadClose = () => resetGameInput();
   help.onGamepadContinue = () => {
-    if (gamepadBaseReady()) gamepadResumeRequired = false;
+    gamepad?.resume();
   };
-  busMap = new BusMapPanel({
-    network: busNetwork,
-    bounds: () => {
-      const { min, max } = session.definition.bounds;
-      return { minX: min.x, maxX: max.x, minZ: min.z, maxZ: max.z };
-    },
-    loadBackground: async () => {
-      const response = await fetch('/api/bus-map');
-      if (!response.ok) throw new Error(`Bus map: HTTP ${response.status}`);
-      return (await response.json()) as BusMapBackground;
-    },
-    travel: (from, to) => session.busTravel(from, to),
-    travelStatus: () => session.busTravelStatus(),
-    opened: () => {
+  interactions = createWorldInteractions({
+    session,
+    inventory,
+    view: () => view,
+    accent: () => lobbyPreview.color,
+    enabled: () => loaded && !graphicsLost && !placementOwner,
+    keys: () => inputMode.value === 'desktop',
+    onMapOpen: () => {
       firstPerson?.overview();
       panels.open('bus');
       help?.close(false);
       resetGameInput();
     },
-    closed: () => canvas.focus({ preventScroll: true }),
-  });
-  session.onBusTravelResult = (result) => busMap?.travelResult(result.ok);
-  const busStops = new BusStopSource(busNetwork, (stopId) => busMap?.open(stopId));
-  const pickups = new PickupSource(
-    session,
-    () => view,
-    () => lobbyPreview.color,
-    (itemId, name, typeId) => inventory?.pickup(itemId, name, typeId),
-  );
-  interactions = new InteractionSystem({
-    player: () => {
-      const room = session.room;
-      const self = room?.state.players.get(room.sessionId);
-      return self ? { x: self.x, y: self.y, z: self.z } : undefined;
-    },
-    // Подбор — только для вошедших игроков; остановки доступны и гостям.
-    candidates: () => {
-      const room = session.room;
-      const self = room?.state.players.get(room.sessionId);
-      const player = self ? { x: self.x, y: self.y, z: self.z } : undefined;
-      const stops = busStops.candidates(player);
-      return inventory?.canCollect ? [...pickups.candidates(), ...stops] : stops;
-    },
-    project: (anchor, out) => (view ? view.project(anchor, out) : (out.visible = false)),
-    enabled: () =>
-      loaded &&
-      !graphicsLost &&
-      !busMap?.visible &&
-      session.state === 'playing' &&
-      // Во время размещения из рюкзака подсказки скрыты, как и прежде.
-      !placementOwner,
-    // Touch players use the contextual prompt; hardware keys belong to desktop input.
-    keys: () => inputMode.value === 'desktop',
+    onMapClose: () => canvas.focus({ preventScroll: true }),
   });
   const accountPreparation = accounts.load();
   function setCameraRotation(direction: -1 | 0 | 1): void {
@@ -934,7 +678,7 @@ export function startGame(): void {
         if (axis === 'y') staticPlacement?.rotate(direction);
       } else if (placementOwner !== 'removal') inventory?.rotatePlacement(axis, direction);
     },
-    () => (staticPlacement?.browsing ?? false) || !!busMap?.visible,
+    () => (staticPlacement?.browsing ?? false) || !!interactions?.map.visible,
   );
   cameraPointer = new CameraPointerInput(
     canvas,
@@ -980,24 +724,18 @@ export function startGame(): void {
     () => session.neutral(),
     resetGameInput,
   );
-  gamepad = new GamepadInput({
-    canSelect: () => pageActive && !document.hidden && !isTextInput(document.activeElement),
-    onSelected: () => {
-      gamepadHasWalked = false;
-      gamepadResumeRequired = false;
-      inputMode.select('gamepad');
-      resetGameInput();
-    },
-    onDisconnected: () => {
-      interruptGamepad(false);
-      gamepadResumeRequired = false;
-      if (inputMode.value === 'gamepad')
-        showNotice('Геймпад отключён. Нажмите A для повторного выбора.');
-    },
-    onInterrupted: (reason) => interruptGamepad(reason !== 'resize'),
-    onPoll: pollGamepad,
+  gamepad = createGamepadControls({
+    element,
+    inputMode,
+    help,
+    session,
+    pageActive: () => pageActive && !document.hidden,
+    graphicsLost: () => graphicsLost,
+    rotateCamera: (angle) => view?.rotateCameraBy(angle),
+    playerReady,
+    resetGameInput,
+    showNotice,
   });
-  gamepad.start();
   renderInputMode();
   window.addEventListener(
     'blur',
@@ -1042,7 +780,7 @@ export function startGame(): void {
       session.respawnStatus(),
       !graphicsLost &&
         session.state === 'playing' &&
-        (inputMode.value !== 'gamepad' || gamepadBaseReady()),
+        (inputMode.value !== 'gamepad' || playerReady()),
     );
   }
   function renderWorldHud(): void {
@@ -1168,8 +906,7 @@ export function startGame(): void {
       }
       session.connectGraphics(view);
       view.onInputFrame((_now, delta) => {
-        syncGamepadReadiness();
-        if (canGamepadWalk()) view!.rotateCameraBy(gamepadCameraDelta(gamepad!.cameraX, delta));
+        gamepad!.updateCamera(delta);
       });
       view.onFrame((now, delta) => {
         try {
@@ -1179,7 +916,7 @@ export function startGame(): void {
           const command = readMovement();
           if (command.moveX || command.moveZ) help?.noteMovement();
           const frame = session.frame(now, delta, command);
-          syncGamepadReadiness();
+          gamepad!.syncReadiness();
           view!.setRenderDeferred(session.state === 'preparing');
           syncControlAvailability();
           if (!firstPersonEligible()) firstPerson?.suspend();
@@ -1261,7 +998,7 @@ export function startGame(): void {
   respawn.addEventListener(
     'click',
     () => {
-      if (respawn.disabled || (inputMode.value === 'gamepad' && !gamepadBaseReady())) return;
+      if (respawn.disabled || (inputMode.value === 'gamepad' && !playerReady())) return;
       interruptControls();
       resetGameInput();
       session.respawn();
@@ -1275,8 +1012,7 @@ export function startGame(): void {
     () => {
       if (leavePending || leave.disabled) return;
       leavePending = true;
-      gamepadHasWalked = false;
-      gamepadResumeRequired = false;
+      gamepad?.clearWalkHistory();
       help?.close(false);
       firstPerson?.overview();
       resetGameInput();
@@ -1327,7 +1063,7 @@ export function startGame(): void {
       event.preventDefault();
       graphicsLost = true;
       interruptControls();
-      interruptGamepad(true);
+      gamepad?.interrupt(true);
       closeGamePanels();
       staticPlacement?.close();
       staticRemoval?.close();
@@ -1389,8 +1125,6 @@ export function startGame(): void {
       session.dispose();
       touch?.dispose();
       gamepad?.dispose();
-      gamepadNavigation.clear();
-      gamepadStatus.remove();
       inputMode.dispose();
       cameraPointer?.dispose();
       staticPlacement?.dispose();
@@ -1406,12 +1140,12 @@ export function startGame(): void {
       commandHelp?.dispose();
       chat?.dispose();
       inventory?.dispose();
-      busMap?.dispose();
       menuSounds.dispose();
       audioSettings.dispose();
       audioInputs.abort();
       audio.dispose();
       storageStatus.remove();
+      staticOperationStatus.remove();
     },
     { once: true },
   );
@@ -1436,12 +1170,7 @@ export function startGame(): void {
           firstPersonAvailable: firstPersonEligible(),
           input: readMovement(),
           touchAvailable: canTouch(),
-          gamepad: gamepad?.snapshot(),
-          gamepadContext,
-          gamepadFocus: gamepadNavigation.selectedId,
-          gamepadBlocked: inputMode.value === 'gamepad' ? gamepadBlockReason() : '',
-          gamepadResumeRequired,
-          gamepadAvailable: canGamepadWalk(),
+          ...gamepad!.diagnostics(),
         }),
         corrections: () => session.correctionHistory(),
         report: () => ({

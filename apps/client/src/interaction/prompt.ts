@@ -1,4 +1,6 @@
-import type { Interactable, Vec3 } from './interactable';
+import type { Vec3 } from '@su/contracts';
+import { isTextInput } from '../input/keyboard';
+import type { Interactable } from './interactable';
 import { selectInteractable } from './interactable';
 
 const SCAN_MS = 100;
@@ -8,7 +10,7 @@ const HOLD_MS = 150;
 export interface InteractionHost {
   /** Own position in world units, or undefined before the player exists. */
   player(): Vec3 | undefined;
-  candidates(): Iterable<Interactable>;
+  candidates(player: Vec3): Iterable<Interactable>;
   /** Writes canvas CSS pixels; `visible` is false behind the camera or off-screen. */
   project(anchor: Vec3, out: { x: number; y: number; visible: boolean }): void;
   /** False while a panel/placement owns the input or the player cannot act. */
@@ -57,11 +59,7 @@ export class InteractionSystem {
         if (!target || event.code !== target.key || event.repeat) return;
         if (this.host.keys && !this.host.keys()) return;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
-        if (
-          event.target instanceof HTMLElement &&
-          (event.target.matches('input,textarea,select') || event.target.isContentEditable)
-        )
-          return;
+        if (isTextInput(event.target)) return;
         event.preventDefault();
         this.keyCap.classList.add('pressed');
         this.activate();
@@ -80,7 +78,7 @@ export class InteractionSystem {
     if (!player || !this.host.enabled()) return this.show(undefined);
     if (now - this.lastScan >= SCAN_MS) {
       this.lastScan = now;
-      const next = selectInteractable(this.host.candidates(), player);
+      const next = selectInteractable(this.host.candidates(player), player);
       if (next) {
         this.lostAt = 0;
         this.show(next);
@@ -120,7 +118,10 @@ export class InteractionSystem {
   private activate(): void {
     const target = this.current;
     const player = this.host.player();
-    if (target && player && this.host.enabled()) target.onActivate(player);
+    if (!target || !player || !this.host.enabled()) return;
+    // A held prompt may still be visible after the target moved or stopped replicating.
+    const available = selectInteractable(this.host.candidates(player), player);
+    if (available?.id === target.id && available.kind === target.kind) available.onActivate(player);
   }
   dispose(): void {
     this.controller.abort();

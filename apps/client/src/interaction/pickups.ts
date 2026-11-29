@@ -1,45 +1,35 @@
-import type { GameSession } from '../network/session';
+import type { Vec3 } from '@su/contracts';
+import type { EntitySchema } from '@su/protocol';
 import type { WorldView } from '../rendering/world-view';
-import { INTERACTION_KINDS, type Interactable, type Vec3 } from './interactable';
+import { INTERACTION_KINDS, type Interactable } from './interactable';
 
-interface LiveItem {
-  entityId: string;
-  typeId: string;
-  x: number;
-  y: number;
-  z: number;
-}
+type LiveItem = Pick<EntitySchema, 'entityId' | 'typeId' | 'x' | 'y' | 'z'>;
 
 /** Turns replicated items into pickup interactables, reusing one object per item. */
 export class PickupSource {
-  private readonly cache = new Map<string, { interactable: Interactable; seen: number }>();
-  private scan = 0;
+  // Replication can replace an item with a new instance bearing the same ID after reconnect.
+  private readonly cache = new WeakMap<LiveItem, Interactable>();
   constructor(
-    private readonly session: GameSession,
+    private readonly itemName: (typeId: string) => string,
     private readonly view: () => WorldView | undefined,
     private readonly accent: () => string,
     private readonly pickup: (itemId: string, name: string, typeId: string) => void,
   ) {}
 
-  candidates(): Iterable<Interactable> {
-    const room = this.session.room;
-    if (!room) {
-      this.cache.clear();
-      return [];
+  *candidates(items: Iterable<LiveItem>): Iterable<Interactable> {
+    for (const item of items) {
+      let target = this.cache.get(item);
+      if (!target) {
+        target = this.create(item);
+        this.cache.set(item, target);
+      }
+      yield target;
     }
-    const scan = ++this.scan;
-    room.state.items.forEach((item: LiveItem) => {
-      const known = this.cache.get(item.entityId);
-      if (known) known.seen = scan;
-      else this.cache.set(item.entityId, { interactable: this.create(item), seen: scan });
-    });
-    for (const [id, entry] of this.cache) if (entry.seen !== scan) this.cache.delete(id);
-    return Array.from(this.cache.values(), (entry) => entry.interactable);
   }
 
   private create(item: LiveItem): Interactable {
     const defaults = INTERACTION_KINDS.pickup;
-    const name = () => this.session.definition.itemCatalog.types[item.typeId]?.name ?? 'Предмет';
+    const name = () => this.itemName(item.typeId);
     return {
       id: item.entityId,
       kind: 'pickup',

@@ -263,11 +263,17 @@ export function busStopNear(
   range: number,
 ): { stop: BusStop; distance: number; platform: BusPoint } | undefined {
   let best: { stop: BusStop; distance: number; platform: BusPoint } | undefined;
-  for (const stop of network.stops)
-    for (const platform of [stop.position, ...stop.platforms]) {
-      const distance = Math.hypot(platform[0] - position.x, platform[1] - position.z);
-      if (distance <= range && (!best || distance < best.distance))
-        best = { stop, distance, platform };
-    }
+  function consider(stop: BusStop, platform: BusPoint): void {
+    const dx = platform[0] - position.x;
+    const dz = platform[1] - position.z;
+    if (Math.abs(dx) > range || Math.abs(dz) > range) return;
+    const distance = Math.hypot(dx, dz);
+    if (distance <= range && (!best || distance < best.distance))
+      best = { stop, distance, platform };
+  }
+  for (const stop of network.stops) {
+    consider(stop, stop.position);
+    for (const platform of stop.platforms) consider(stop, platform);
+  }
   return best;
 }

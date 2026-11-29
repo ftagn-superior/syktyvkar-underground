@@ -1,10 +1,4 @@
-import { BUS_STOP_PROMPT_RANGE } from '@su/contracts';
-
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
+import { BUS_STOP_PROMPT_RANGE, type Vec3 } from '@su/contracts';
 
 /** Extensible: a new interaction (door, ladder, sit) is a new kind entry plus a source. */
 export type InteractionKind = 'pickup' | 'vault' | (string & {});

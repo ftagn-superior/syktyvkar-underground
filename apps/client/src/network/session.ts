@@ -15,7 +15,6 @@ import {
   toPlayerState,
   toItemState,
   toLocalSimulationSnapshot,
-  type EntitySchema,
   type WireMoveInput,
 } from '@su/protocol';
 import type { PredictionWorld } from '@su/simulation/prediction';
@@ -64,7 +63,6 @@ import {
   type AnimationId,
   type AnimationRequest,
   DEFAULT_AVATAR_SKIN,
-  resolveAvatarSkinId,
   type AvatarSkinId,
   NEUTRAL_INPUT,
   itemSupportDistance,
@@ -97,7 +95,15 @@ import { messages, staticPlacementMessages, staticRemovalMessages, readableError
 import { PendingAction } from './pending-action';
 import { PersistentOperation } from './persistent-operation';
 import { readPlacementCatalog, PlacementCatalogChanged } from './placement-catalog';
-import { getResponse, loadWorldPublication, WorldVersionMismatch } from './world-publication';
+import {
+  discoverWorld,
+  getResponse,
+  loadWorldPublication,
+  WorldVersionMismatch,
+} from './world-publication';
+import { EntityInterpolation, interpolatedPosition } from './entity-interpolation';
+import { PredictionHistory } from './prediction-history';
+import { buildRoomFrame, animationDisplayTime } from './room-frame';
 export { readableError } from './errors';
 
 export type ConnectionState =
@@ -109,10 +115,8 @@ export type ConnectionState =
   | 'playing'
   | 'reconnecting'
   | 'error';
-type Pose = { x: number; y: number; z: number };
 type StoredSession = { token: string; epoch: string; actionId: number; accountId?: string };
 const storageKey = 'su:session:v1';
-const fields = ['x', 'y', 'z', 'qx', 'qy', 'qz', 'qw'] as const;
 function readStored(): StoredSession | undefined {
   try {
     const stored = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
@@ -223,8 +227,7 @@ export class GameSession {
   private areaWaiting = false;
   private waitingTarget?: Vec3;
   private resyncTick?: number;
-  private readonly history = new Map<number, { at: number; cells: string[] }>();
-  private historyPeak = 0;
+  private readonly history = new PredictionHistory();
   private predictionPauses = 0;
   private prepareStartedAt = 0;
   private readonly preparations: {
@@ -234,16 +237,14 @@ export class GameSession {
     ok: boolean;
     code?: string;
   }[] = [];
-  private replaySteps = 0;
   private planResults: AreaResult[] = [];
   private terminalNotice?: string;
   private predictionWorlds = 0;
   private wasm?: ArrayBuffer;
   private input?: InputHandle<MoveInputSchema>;
   private predictor?: Predict;
-  private simulation?: SimReconciler<WireMoveInput, Pose, { physics: PredictionWorld }>;
-  private readonly revisions = new Map<string, number>();
-  private readonly trackedEntities = new Map<string, EntitySchema>();
+  private simulation?: SimReconciler<WireMoveInput, Vec3, { physics: PredictionWorld }>;
+  private readonly interpolation = new EntityInterpolation();
   private actionId = 0;
   private readonly chatRequest = new PendingAction();
   private readonly reactionRequest = new PendingAction();
@@ -301,12 +302,26 @@ export class GameSession {
       matchingCatalogVersions(CLIENT_CATALOG_VERSIONS, info.catalogVersions)
     );
   }
+  private releaseWorldContext(): void {
+    this.streamer?.dispose();
+    this.streamer = undefined;
+    this.resources?.dispose();
+    this.resources = undefined;
+    this.physics?.dispose();
+    this.physics = undefined;
+  }
+  private installPublication(publication: Awaited<ReturnType<typeof loadWorldPublication>>): void {
+    this.manifest = publication.manifest;
+    this.manifestUrl = publication.url;
+    this.definition = publication.definition;
+    this.resources = publication.resources;
+  }
   async load(): Promise<void> {
     const generation = ++this.generation;
     this.cancelPhysicsPreparation();
     this.setState('loading');
     try {
-      const info = (await (await getResponse('/api/world')).json()) as WorldInfo;
+      const info = await discoverWorld();
       if (generation !== this.generation) return;
       if (!this.compatibleVersion(info)) this.versionMismatch();
       const publication = await loadWorldPublication(info, this.verifiedBytes);
@@ -314,16 +329,9 @@ export class GameSession {
         publication.resources.dispose();
         return;
       }
-      this.streamer?.dispose();
-      this.streamer = undefined;
-      this.resources?.dispose();
-      this.manifest = publication.manifest;
-      this.manifestUrl = publication.url;
-      this.definition = publication.definition;
-      this.resources = publication.resources;
+      this.releaseWorldContext();
+      this.installPublication(publication);
       this.info = info;
-      this.physics?.dispose();
-      this.physics = undefined;
     } catch (error) {
       if (generation !== this.generation) return;
       if (error instanceof WorldVersionMismatch) this.versionMismatch();
@@ -375,13 +383,10 @@ export class GameSession {
     this.plan = undefined;
     this.planAcknowledged = undefined;
     this.waitingTarget = undefined;
-    this.streamer?.dispose();
-    this.streamer = undefined;
-    this.resources?.dispose();
-    this.resources = undefined;
-    this.physics?.dispose();
-    this.physics = undefined;
     const playing = !!this.room;
+    // In a room the old collision world must stop immediately. The graphical lobby
+    // can keep its current map until the replacement has actually been verified.
+    if (playing) this.releaseWorldContext();
     this.setState(playing ? 'preparing' : 'loading');
     const task = (async () => {
       const publication = await loadWorldPublication(info, this.verifiedBytes);
@@ -389,10 +394,8 @@ export class GameSession {
         publication.resources.dispose();
         return;
       }
-      this.manifest = publication.manifest;
-      this.manifestUrl = publication.url;
-      this.definition = publication.definition;
-      this.resources = publication.resources;
+      if (!playing) this.releaseWorldContext();
+      this.installPublication(publication);
       this.info = { ...this.info, ...info };
       if (playing) await this.preparePhysics(generation);
       if (generation !== this.generation) return;
@@ -409,18 +412,14 @@ export class GameSession {
       if (!playing) this.setState('ready');
     })().catch((error: unknown) => {
       if (generation !== this.generation) return;
+      if (!playing) {
+        this.switchingPublication = false;
+        this.setState('ready');
+      }
       if (error instanceof WorldVersionMismatch) this.versionMismatch();
       throw error;
     });
-    this.publicationTask = task;
-    return task
-      .finally(() => {
-        if (this.publicationTask === task) {
-          this.publicationTask = undefined;
-          this.publicationTarget = undefined;
-        }
-      })
-      .then(() => this.acknowledgeReadyArea());
+    return this.trackPublication(task);
   }
   /** A live publication owns a new immutable resource context, while the scene and Havok survive. */
   private changeLivePublication(change: LayoutChanged): Promise<void> {
@@ -487,10 +486,7 @@ export class GameSession {
         publication.resources.dispose();
         return;
       }
-      this.manifest = publication.manifest;
-      this.manifestUrl = publication.url;
-      this.definition = publication.definition;
-      this.resources = publication.resources;
+      this.installPublication(publication);
       this.info = { ...this.info, ...info };
       resources?.dispose();
       this.switchingPublication = false;
@@ -507,6 +503,9 @@ export class GameSession {
       });
       if (this.layoutTransitions.length > 32) this.layoutTransitions.shift();
     })();
+    return this.trackPublication(task);
+  }
+  private trackPublication(task: Promise<void>): Promise<void> {
     this.publicationTask = task;
     return task
       .finally(() => {
@@ -520,19 +519,6 @@ export class GameSession {
   private updateLayoutPredictionGate() {
     const room = this.room;
     const self = room?.state?.players?.get(room.sessionId);
-    // Pausing disposes the reconciler and clears replay history. Keep the cells that
-    // history touched until the new geometry has actually replaced the old context.
-    const historyCells = new Set([
-      ...this.layoutHistoryCells,
-      ...[...this.history.values()].flatMap((entry) => entry.cells),
-    ]);
-    const intersects =
-      !!self &&
-      this.livePublication &&
-      (cellNeighborhood(this.manifest, { x: self.x, y: self.y, z: self.z }).some((id) =>
-        this.liveChangedCells.has(id),
-      ) ||
-        [...historyCells].some((id) => this.liveChangedCells.has(id)));
     const unknownSnapshot =
       !!room?.state?.layoutRevision &&
       room.state.layoutRevision !== this.info.layoutRevision &&
@@ -541,6 +527,20 @@ export class GameSession {
         this.liveManifestVerified &&
         room.state.mapVersion === this.publicationTarget
       );
+    // Only publication changes need the cells touched by outstanding inputs. Save
+    // those cells across a pause, since disposing the reconciler clears replay history.
+    if (!this.livePublication && !unknownSnapshot) {
+      this.layoutHistoryCells.clear();
+      this.layoutPredictionBlocked = false;
+      return;
+    }
+    const historyCells = this.history.cells();
+    for (const id of this.layoutHistoryCells) historyCells.add(id);
+    const intersects =
+      !!self &&
+      this.livePublication &&
+      (cellNeighborhood(this.manifest, self).some((id) => this.liveChangedCells.has(id)) ||
+        [...historyCells].some((id) => this.liveChangedCells.has(id)));
     const blocked = intersects || unknownSnapshot;
     if (blocked && !this.layoutPredictionBlocked) {
       for (const id of historyCells) this.layoutHistoryCells.add(id);
@@ -549,7 +549,6 @@ export class GameSession {
       this.pausePrediction();
       this.neutral();
     }
-    if (!this.livePublication && !unknownSnapshot) this.layoutHistoryCells.clear();
     this.layoutPredictionBlocked = blocked;
   }
   async refreshPublication(): Promise<void> {
@@ -560,7 +559,7 @@ export class GameSession {
     )
       return;
     const generation = this.generation;
-    const info = (await (await getResponse('/api/world')).json()) as WorldInfo;
+    const info = await discoverWorld();
     if (generation !== this.generation) return;
     if (!this.compatibleVersion(info)) this.versionMismatch();
     if (info.mapVersion !== this.info.mapVersion) await this.changePublication(info);
@@ -630,7 +629,8 @@ export class GameSession {
     placementCatalogVersion: string,
   ): boolean {
     if (
-      this.staticOperation.current ||
+      !this.room ||
+      this.staticPlacementPending ||
       this.staticRemovalPending ||
       this.state !== 'playing' ||
       !this.accountId ||
@@ -731,12 +731,7 @@ export class GameSession {
   markPreparationFailed(message: string): void {
     this.generation++;
     this.cancelPhysicsPreparation();
-    this.streamer?.dispose();
-    this.streamer = undefined;
-    this.resources?.dispose();
-    this.resources = undefined;
-    this.physics?.dispose();
-    this.physics = undefined;
+    this.releaseWorldContext();
     this.setState('error', message);
   }
   async restore(): Promise<void> {
@@ -758,12 +753,16 @@ export class GameSession {
     let generation = ++this.generation;
     this.setState(restore ? 'reconnecting' : 'connecting');
     try {
-      const info = (await (await getResponse('/api/world')).json()) as WorldInfo;
+      const info = await discoverWorld();
       if (generation !== this.generation) return;
       if (!this.compatibleVersion(info)) this.versionMismatch();
       if (info.mapVersion !== this.info.mapVersion) {
-        await this.changePublication(info);
+        const switching = this.changePublication(info);
+        // Starting a full map switch advances the generation synchronously. A later
+        // leave or replacement must still cancel this reservation.
         generation = this.generation;
+        await switching;
+        if (generation !== this.generation) return;
         this.setState(restore ? 'reconnecting' : 'connecting');
       }
       this.info = info;
@@ -795,326 +794,25 @@ export class GameSession {
         await room.leave();
         return;
       }
-      this.room = room;
-      this.preparationConfirmed = false;
-      this.terminalNotice = undefined;
-      this.ensureStreamer();
-      room.reconnection.minUptime = 0;
-      room.reconnection.maxRetries = 30;
-      room.reconnection.minDelay = 300;
-      room.reconnection.maxDelay = 1500;
-      room.reconnection.maxEnqueuedMessages = 0;
-      this.save();
-      room.onStateChange(() => {
-        if (this.room === room) this.receiveState();
-      });
-      room.onDrop(() => {
-        if (this.room !== room) return;
-        this.stalled = true;
-        this.pausePrediction();
-        this.clearEntityTracking();
-        this.plan = undefined;
-        this.planAcknowledged = undefined;
-        this.preparationConfirmed = false;
-        this.setState('reconnecting');
-        this.beginRecoveryCheck();
-      });
-      room.onReconnect(() => {
-        if (this.room !== room) return;
-        this.stopRecoveryCheck();
-        this.stalled = false;
-        this.waitingResync = false;
-        this.lastAck = 0;
-        this.lastAckAt = performance.now();
-        this.pausePrediction();
-        this.clearEntityTracking();
-        this.setState('connecting');
-        // SDK publishes the replacement token and sends JOIN acknowledgment after this callback.
-        queueMicrotask(() => {
-          if (this.room === room) {
-            this.save();
-            room.send('requestArea');
-          }
-        });
-      });
-      room.onLeave((code) => {
-        if (this.room !== room) return;
-        const recovering = this.state === 'reconnecting' || code === CloseCode.SERVER_SHUTDOWN;
-        this.cleanup(recovering);
-        writeStored();
-        if (recovering) {
-          this.preparationConfirmed = false;
-          this.setState('reconnecting');
-          this.beginRecoveryCheck();
-        } else {
-          this.setState('ready');
-          this.onNotice(this.terminalNotice ?? 'Соединение завершено. Можно войти снова.');
-        }
-      });
-      room.onError((_code, message) => {
-        if (this.room === room && this.state !== 'reconnecting')
-          this.onNotice(readableError(message));
-      });
-      room.onMessage<InventoryView>('inventory', (inventory) => {
-        if (this.room !== room) return;
-        this.inventory = inventory;
-        this.onInventoryChange?.();
-      });
-      room.onMessage<LayoutChanged>('layoutChanged', (change) => {
-        const publication = change.publication;
-        if (this.room !== room || publication.worldEpoch !== this.info.worldEpoch) return;
-        if (publication.layoutRevision >= this.info.layoutRevision)
-          this.pendingLayoutAck = publication;
-        void this.changePublication(publication, change).catch((error) => {
-          if (
-            this.room === room &&
-            publication.layoutRevision >= this.info.layoutRevision &&
-            (!this.publicationTarget || this.publicationTarget === publication.mapVersion)
-          )
-            void this.leave(readableError(error));
-        });
-      });
-      room.onMessage<PlaceStaticResult>('staticPlacementResult', (result) => {
-        if (this.room !== room || result.operationId !== this.staticOperation.current?.operationId)
-          return;
-        if (!result.ok && ['WORLD_NOT_READY', 'STORAGE_UNAVAILABLE'].includes(result.code)) {
-          this.staticOperation.defer();
-          return;
-        }
-        this.staticOperation.complete();
-        this.onNotice(
-          result.ok
-            ? 'Объект сохранён.'
-            : (result.message ??
-                staticPlacementMessages[result.code] ??
-                messages[result.code] ??
-                result.code),
-        );
-      });
-      room.onMessage<RemoveStaticResult>('staticRemovalResult', (result) => {
-        if (this.room !== room || result.operationId !== this.removalOperation.current?.operationId)
-          return;
-        if (!result.ok && ['WORLD_NOT_READY', 'STORAGE_UNAVAILABLE'].includes(result.code)) {
-          this.removalOperation.defer();
-          return;
-        }
-        this.removalOperation.complete();
-        this.onNotice(
-          result.ok
-            ? 'Удаление сохранено.'
-            : (result.message ??
-                staticRemovalMessages[result.code] ??
-                messages[result.code] ??
-                result.code),
-        );
-      });
-      room.onMessage<unknown>('worldSound', (value) => {
-        if (this.room !== room) return;
-        this.worldSounds.receive(value, {
-          epoch: this.info.worldEpoch,
-          serverTick: room.state.serverTick,
-          sessionId: room.sessionId,
-          now: performance.now(),
-          active:
-            this.soundActive && this.state === 'playing' && this.inputEnabled && !document.hidden,
-        });
-      });
-      room.onMessage<ItemResult>('itemResult', (result) => {
-        if (this.room !== room || result.operationId !== this.itemOperation.current?.operationId)
-          return;
-        if (
-          result.code === 'STORAGE_UNAVAILABLE' ||
-          result.code === 'WORLD_NOT_READY' ||
-          result.code === 'RATE_LIMITED'
-        ) {
-          this.itemOperation.defer();
-          return;
-        }
-        if (!result.ok && this.liveItemOperation === result.operationId)
-          this.onActionFeedback?.('error');
-        this.liveItemOperation = undefined;
-        this.itemOperation.complete();
-        if (!result.ok && result.code) this.onNotice(messages[result.code] ?? result.code);
-        this.onItemResult?.(result);
-        this.onInventoryChange?.();
-      });
-      room.onMessage<ActionResult>('actionResult', (result) => {
-        if (this.room !== room) return;
-        if (
-          this.chatRequest.matches(result.requestId) &&
-          result.ok &&
-          (result.effect?.kind === 'staticPlacement' || result.effect?.kind === 'staticRemoval') &&
-          !this.openedStaticActions.has(result.requestId)
-        ) {
-          this.openedStaticActions.add(result.requestId);
-          if (this.openedStaticActions.size > 32)
-            this.openedStaticActions.delete(this.openedStaticActions.values().next().value!);
-          if (result.effect.kind === 'staticPlacement')
-            this.onStaticPlacementOpen?.(result.effect, result.requestId);
-          else this.onStaticRemovalOpen?.(result.effect, result.requestId);
-        }
-        if (this.animationRequest.result(result)) {
-          this.onActionFeedback?.(result.ok ? 'click' : 'error');
-          return;
-        }
-        if (
-          this.chatRequest.settle(
-            result,
-            this.pendingChatCommand ? 0 : ACTIVITY_FLOOD_MAX_COOLDOWN_MS,
-          )
-        ) {
-          const help = result.ok ? parseCommandHelpEffect(result.effect) : undefined;
-          if (help) this.onCommandHelp?.(help, result.requestId);
-          if (result.message) this.onNotice(result.message);
-          else if (!result.ok && result.code)
-            this.onNotice(
-              result.code === 'RATE_LIMITED'
-                ? 'Слишком часто — подождите немного.'
-                : (messages[result.code] ?? result.code),
-            );
-          this.onChatResult?.(result);
-          if (!result.ok) this.onActionFeedback?.('error');
-          return;
-        }
-        if (this.reactionRequest.settle(result, ACTIVITY_FLOOD_MAX_COOLDOWN_MS)) {
-          if (!result.ok) this.onActionFeedback?.('error');
-          if (!result.ok && result.code)
-            this.onNotice(
-              result.code === 'RATE_LIMITED'
-                ? 'Слишком часто — подождите немного.'
-                : (messages[result.code] ?? result.code),
-            );
-          return;
-        }
-        // Поездка и возврат на старт делят серверную перезарядку перемещения.
-        if (this.busRequest.settle(result, RESPAWN_COOLDOWN_MS)) {
-          if (!result.ok) this.onActionFeedback?.('error');
-          if (!result.ok && result.code)
-            this.onNotice(
-              result.code === 'RATE_LIMITED'
-                ? 'Автобус уже в пути — подождите пару секунд.'
-                : (messages[result.code] ?? result.code),
-            );
-          this.onBusTravelResult?.(result);
-          return;
-        }
-        if (!this.respawnRequest.settle(result, RESPAWN_COOLDOWN_MS)) return;
-        if (!result.ok) this.onActionFeedback?.('error');
-        if (!result.ok && result.code) this.onNotice(messages[result.code] ?? result.code);
-      });
-      room.onMessage<{ code: string }>('problem', ({ code }) => {
-        if (this.room !== room) return;
-        if (
-          ['PREPARE_TIMEOUT', 'SPAWN_UNAVAILABLE', 'VERSION_MISMATCH', 'STALE_WORLD'].includes(code)
-        )
-          this.terminalNotice = messages[code];
-        this.onNotice(messages[code] ?? 'Сервер восстановил состояние.');
-      });
-      room.onMessage<PrepareArea>('prepareArea', async (plan) => {
-        if (this.room !== room) return;
-        try {
-          await this.publicationTask;
-        } catch {
-          return;
-        }
-        if (this.room !== room) return;
-        if (
-          plan.worldEpoch !== this.info.worldEpoch ||
-          plan.mapVersion !== this.info.mapVersion ||
-          plan.layoutRevision !== this.info.layoutRevision
-        ) {
-          if (plan.worldEpoch !== this.info.worldEpoch) void this.leave(messages.STALE_WORLD);
-          return;
-        }
-        const expected = cellNeighborhood(this.manifest, plan.position);
-        if (
-          (plan.reason === 'spawn' &&
-            plan.spawnSource !== 'saved' &&
-            plan.spawnSource !== 'default') ||
-          !Array.isArray(plan.cellIds) ||
-          plan.cellIds.length !== expected.length ||
-          !expected.every((id) => plan.cellIds.includes(id))
-        ) {
-          void this.leave(messages.INVALID_INPUT);
-          return;
-        }
-        if (this.plan?.prepareId === plan.prepareId) return;
-        if (plan.reason === 'spawn') {
-          if (this.savedSpawnPending && plan.spawnSource === 'default')
-            this.onNotice('Не удалось вернуться на прежнее место. Появляемся на старте');
-          this.savedSpawnPending = plan.spawnSource === 'saved';
-        }
-        this.pendingSpawnSound = false;
-        this.pausePrediction();
-        this.waitingTarget = undefined;
-        this.preparationConfirmed = false;
-        this.plan = plan;
-        this.prepareStartedAt = performance.now();
-        this.planAcknowledged = undefined;
-        this.streamer?.setPreparationArea(plan.position);
-        const self = room.state.players?.get(room.sessionId);
-        this.resumeRevision = plan.reason === 'respawn' && self ? self.revision + 1 : undefined;
-        this.setState('preparing');
-        this.planArea();
-        this.acknowledgeReadyArea();
-      });
-      room.onMessage<AreaResult>('areaResult', (result) => {
-        if (
-          this.room !== room ||
-          result.prepareId !== this.plan?.prepareId ||
-          result.mapVersion !== this.info.mapVersion ||
-          result.layoutRevision !== this.info.layoutRevision ||
-          result.worldEpoch !== this.info.worldEpoch
-        )
-          return;
-        this.preparations.push({
-          reason: this.plan.reason,
-          spawnSource: this.plan.spawnSource,
-          ms: performance.now() - this.prepareStartedAt,
-          ok: result.ok,
-          code: result.code,
-        });
-        if (this.preparations.length > 32) this.preparations.shift();
-        this.planResults.push(result);
-        if (this.planResults.length > 32) this.planResults.shift();
-        if (result.code === 'PLAN_REPLACED') {
-          this.plan = undefined;
-          return;
-        }
-        this.preparationConfirmed = result.ok || !!room.state.players?.get(room.sessionId);
-        this.pendingSpawnSound = result.ok && this.plan.reason !== 'reconnect';
-        this.savedSpawnPending = false;
-        this.plan = undefined;
-        this.planAcknowledged = undefined;
-        this.planFailed = undefined;
-        if (!result.ok) {
-          this.resumeRevision = undefined;
-          this.onNotice(messages[result.code ?? ''] ?? 'Подготовка области отменена.');
-        }
-        this.acknowledgeReadyArea();
-      });
-      room.onMessage<{ serverTick: number }>('resync', (message) => {
-        if (this.room !== room) return;
-        this.pausePrediction();
-        this.waitingResync = true;
-        this.resyncTick = message.serverTick;
-      });
-      room.send('requestArea');
-      if (room.state?.worldEpoch) this.receiveState();
+      this.attachRoom(room);
     } catch (error) {
       if (generation !== this.generation) return;
       if (!retried && error instanceof Error && error.message.includes('VERSION_MISMATCH')) {
         try {
-          const latest = (await (await getResponse('/api/world')).json()) as WorldInfo;
+          const latest = await discoverWorld();
+          if (generation !== this.generation) return;
           if (!this.compatibleVersion(latest)) this.reloadRequired = true;
-          if (this.compatibleVersion(latest) && latest.mapVersion !== this.info.mapVersion) {
-            await this.changePublication(latest);
+          else if (latest.mapVersion !== this.info.mapVersion) {
+            const switching = this.changePublication(latest);
+            generation = this.generation;
+            await switching;
+            if (generation !== this.generation) return;
             this.setState('ready');
             await this.join(restore, true);
             return;
           }
         } catch {
-          /* Fall through to ordinary connection feedback. */
+          if (generation !== this.generation) return;
         }
       }
       this.cleanup();
@@ -1126,6 +824,303 @@ export class GameSession {
           : readableError(error),
       );
     }
+  }
+  private attachRoom(room: Room<WorldState>): void {
+    this.room = room;
+    this.preparationConfirmed = false;
+    this.terminalNotice = undefined;
+    this.ensureStreamer();
+    room.reconnection.minUptime = 0;
+    room.reconnection.maxRetries = 30;
+    room.reconnection.minDelay = 300;
+    room.reconnection.maxDelay = 1500;
+    room.reconnection.maxEnqueuedMessages = 0;
+    this.save();
+    room.onStateChange(() => {
+      if (this.room === room) this.receiveState();
+    });
+    room.onDrop(() => {
+      if (this.room !== room) return;
+      this.stalled = true;
+      this.pausePrediction();
+      this.clearEntityTracking();
+      this.plan = undefined;
+      this.planAcknowledged = undefined;
+      this.preparationConfirmed = false;
+      this.setState('reconnecting');
+      this.beginRecoveryCheck();
+    });
+    room.onReconnect(() => {
+      if (this.room !== room) return;
+      this.stopRecoveryCheck();
+      this.stalled = false;
+      this.waitingResync = false;
+      this.lastAck = 0;
+      this.lastAckAt = performance.now();
+      this.pausePrediction();
+      this.clearEntityTracking();
+      this.setState('connecting');
+      // SDK publishes the replacement token and sends JOIN acknowledgment after this callback.
+      queueMicrotask(() => {
+        if (this.room === room) {
+          this.save();
+          room.send('requestArea');
+        }
+      });
+    });
+    room.onLeave((code) => {
+      if (this.room !== room) return;
+      const recovering = this.state === 'reconnecting' || code === CloseCode.SERVER_SHUTDOWN;
+      this.cleanup(recovering);
+      writeStored();
+      if (recovering) {
+        this.preparationConfirmed = false;
+        this.setState('reconnecting');
+        this.beginRecoveryCheck();
+      } else {
+        this.setState('ready');
+        this.onNotice(this.terminalNotice ?? 'Соединение завершено. Можно войти снова.');
+      }
+    });
+    room.onError((_code, message) => {
+      if (this.room === room && this.state !== 'reconnecting')
+        this.onNotice(readableError(message));
+    });
+    // A queued reply may arrive after leaving and joining a different room.
+    const onMessage = <T>(name: string, handle: (message: T) => void) =>
+      room.onMessage<T>(name, (message) => {
+        if (this.room === room) return handle(message);
+      });
+    onMessage<InventoryView>('inventory', (inventory) => {
+      this.inventory = inventory;
+      this.onInventoryChange?.();
+    });
+    onMessage<LayoutChanged>('layoutChanged', (change) => {
+      const publication = change.publication;
+      if (publication.worldEpoch !== this.info.worldEpoch) return;
+      if (publication.layoutRevision >= this.info.layoutRevision)
+        this.pendingLayoutAck = publication;
+      void this.changePublication(publication, change).catch((error) => {
+        if (
+          this.room === room &&
+          publication.layoutRevision >= this.info.layoutRevision &&
+          (!this.publicationTarget || this.publicationTarget === publication.mapVersion)
+        )
+          void this.leave(readableError(error));
+      });
+    });
+    onMessage<PlaceStaticResult>('staticPlacementResult', (result) =>
+      this.receiveStaticResult('place', result),
+    );
+    onMessage<RemoveStaticResult>('staticRemovalResult', (result) =>
+      this.receiveStaticResult('remove', result),
+    );
+    onMessage<unknown>('worldSound', (value) => {
+      this.worldSounds.receive(value, {
+        epoch: this.info.worldEpoch,
+        serverTick: room.state.serverTick,
+        sessionId: room.sessionId,
+        now: performance.now(),
+        active:
+          this.soundActive && this.state === 'playing' && this.inputEnabled && !document.hidden,
+      });
+    });
+    onMessage<ItemResult>('itemResult', (result) => {
+      if (result.operationId !== this.itemOperation.current?.operationId) return;
+      if (
+        result.code === 'STORAGE_UNAVAILABLE' ||
+        result.code === 'WORLD_NOT_READY' ||
+        result.code === 'RATE_LIMITED'
+      ) {
+        this.itemOperation.defer();
+        return;
+      }
+      if (!result.ok && this.liveItemOperation === result.operationId)
+        this.onActionFeedback?.('error');
+      this.liveItemOperation = undefined;
+      this.itemOperation.complete();
+      if (!result.ok && result.code) this.onNotice(messages[result.code] ?? result.code);
+      this.onItemResult?.(result);
+      this.onInventoryChange?.();
+    });
+    onMessage<ActionResult>('actionResult', (result) => this.receiveActionResult(result));
+    onMessage<{ code: string }>('problem', ({ code }) => {
+      if (
+        ['PREPARE_TIMEOUT', 'SPAWN_UNAVAILABLE', 'VERSION_MISMATCH', 'STALE_WORLD'].includes(code)
+      )
+        this.terminalNotice = messages[code];
+      this.onNotice(messages[code] ?? 'Сервер восстановил состояние.');
+    });
+    onMessage<PrepareArea>('prepareArea', (plan) => this.prepareArea(room, plan));
+    onMessage<AreaResult>('areaResult', (result) => this.receiveAreaResult(room, result));
+    onMessage<{ serverTick: number }>('resync', (message) => {
+      this.pausePrediction();
+      this.waitingResync = true;
+      this.resyncTick = message.serverTick;
+    });
+    room.send('requestArea');
+    if (room.state?.worldEpoch) this.receiveState();
+  }
+  private receiveStaticResult(
+    kind: 'place' | 'remove',
+    result: PlaceStaticResult | RemoveStaticResult,
+  ): void {
+    const operation = kind === 'place' ? this.staticOperation : this.removalOperation;
+    if (result.operationId !== operation.current?.operationId) return;
+    if (
+      !result.ok &&
+      (result.code === 'WORLD_NOT_READY' || result.code === 'STORAGE_UNAVAILABLE')
+    ) {
+      operation.defer();
+      return;
+    }
+    operation.complete();
+    if (result.ok) {
+      this.onNotice(kind === 'place' ? 'Объект сохранён.' : 'Удаление сохранено.');
+    } else {
+      const errors: Partial<Record<string, string>> =
+        kind === 'place' ? staticPlacementMessages : staticRemovalMessages;
+      this.onNotice(result.message ?? errors[result.code] ?? messages[result.code] ?? result.code);
+    }
+  }
+  private receiveActionResult(result: ActionResult): void {
+    if (
+      this.chatRequest.matches(result.requestId) &&
+      result.ok &&
+      (result.effect?.kind === 'staticPlacement' || result.effect?.kind === 'staticRemoval') &&
+      !this.openedStaticActions.has(result.requestId)
+    ) {
+      this.openedStaticActions.add(result.requestId);
+      if (this.openedStaticActions.size > 32)
+        this.openedStaticActions.delete(this.openedStaticActions.values().next().value!);
+      if (result.effect.kind === 'staticPlacement')
+        this.onStaticPlacementOpen?.(result.effect, result.requestId);
+      else this.onStaticRemovalOpen?.(result.effect, result.requestId);
+    }
+    if (this.animationRequest.result(result)) {
+      this.onActionFeedback?.(result.ok ? 'click' : 'error');
+      return;
+    }
+    if (
+      this.chatRequest.settle(result, this.pendingChatCommand ? 0 : ACTIVITY_FLOOD_MAX_COOLDOWN_MS)
+    ) {
+      const help = result.ok ? parseCommandHelpEffect(result.effect) : undefined;
+      if (help) this.onCommandHelp?.(help, result.requestId);
+      if (result.message) this.onNotice(result.message);
+      else if (!result.ok && result.code)
+        this.onNotice(
+          result.code === 'RATE_LIMITED'
+            ? 'Слишком часто — подождите немного.'
+            : (messages[result.code] ?? result.code),
+        );
+      this.onChatResult?.(result);
+      if (!result.ok) this.onActionFeedback?.('error');
+      return;
+    }
+    if (this.reactionRequest.settle(result, ACTIVITY_FLOOD_MAX_COOLDOWN_MS)) {
+      if (!result.ok) this.onActionFeedback?.('error');
+      if (!result.ok && result.code)
+        this.onNotice(
+          result.code === 'RATE_LIMITED'
+            ? 'Слишком часто — подождите немного.'
+            : (messages[result.code] ?? result.code),
+        );
+      return;
+    }
+    // Поездка и возврат на старт делят серверную перезарядку перемещения.
+    if (this.busRequest.settle(result, RESPAWN_COOLDOWN_MS)) {
+      if (!result.ok) this.onActionFeedback?.('error');
+      if (!result.ok && result.code)
+        this.onNotice(
+          result.code === 'RATE_LIMITED'
+            ? 'Автобус уже в пути — подождите пару секунд.'
+            : (messages[result.code] ?? result.code),
+        );
+      this.onBusTravelResult?.(result);
+      return;
+    }
+    if (!this.respawnRequest.settle(result, RESPAWN_COOLDOWN_MS)) return;
+    if (!result.ok) this.onActionFeedback?.('error');
+    if (!result.ok && result.code) this.onNotice(messages[result.code] ?? result.code);
+  }
+  private async prepareArea(room: Room<WorldState>, plan: PrepareArea): Promise<void> {
+    try {
+      await this.publicationTask;
+    } catch {
+      return;
+    }
+    if (this.room !== room) return;
+    if (
+      plan.worldEpoch !== this.info.worldEpoch ||
+      plan.mapVersion !== this.info.mapVersion ||
+      plan.layoutRevision !== this.info.layoutRevision
+    ) {
+      if (plan.worldEpoch !== this.info.worldEpoch) void this.leave(messages.STALE_WORLD);
+      return;
+    }
+    const expected = cellNeighborhood(this.manifest, plan.position);
+    if (
+      (plan.reason === 'spawn' && plan.spawnSource !== 'saved' && plan.spawnSource !== 'default') ||
+      !Array.isArray(plan.cellIds) ||
+      plan.cellIds.length !== expected.length ||
+      !expected.every((id) => plan.cellIds.includes(id))
+    ) {
+      void this.leave(messages.INVALID_INPUT);
+      return;
+    }
+    if (this.plan?.prepareId === plan.prepareId) return;
+    if (plan.reason === 'spawn') {
+      if (this.savedSpawnPending && plan.spawnSource === 'default')
+        this.onNotice('Не удалось вернуться на прежнее место. Появляемся на старте');
+      this.savedSpawnPending = plan.spawnSource === 'saved';
+    }
+    this.pendingSpawnSound = false;
+    this.pausePrediction();
+    this.waitingTarget = undefined;
+    this.preparationConfirmed = false;
+    this.plan = plan;
+    this.prepareStartedAt = performance.now();
+    this.planAcknowledged = undefined;
+    this.streamer?.setPreparationArea(plan.position);
+    const self = room.state.players?.get(room.sessionId);
+    this.resumeRevision = plan.reason === 'respawn' && self ? self.revision + 1 : undefined;
+    this.setState('preparing');
+    this.planArea();
+    this.acknowledgeReadyArea();
+  }
+  private receiveAreaResult(room: Room<WorldState>, result: AreaResult): void {
+    if (
+      result.prepareId !== this.plan?.prepareId ||
+      result.mapVersion !== this.info.mapVersion ||
+      result.layoutRevision !== this.info.layoutRevision ||
+      result.worldEpoch !== this.info.worldEpoch
+    )
+      return;
+    this.preparations.push({
+      reason: this.plan.reason,
+      spawnSource: this.plan.spawnSource,
+      ms: performance.now() - this.prepareStartedAt,
+      ok: result.ok,
+      code: result.code,
+    });
+    if (this.preparations.length > 32) this.preparations.shift();
+    this.planResults.push(result);
+    if (this.planResults.length > 32) this.planResults.shift();
+    if (result.code === 'PLAN_REPLACED') {
+      this.plan = undefined;
+      return;
+    }
+    this.preparationConfirmed = result.ok || !!room.state.players?.get(room.sessionId);
+    this.pendingSpawnSound = result.ok && this.plan.reason !== 'reconnect';
+    this.savedSpawnPending = false;
+    this.plan = undefined;
+    this.planAcknowledged = undefined;
+    this.planFailed = undefined;
+    if (!result.ok) {
+      this.resumeRevision = undefined;
+      this.onNotice(messages[result.code ?? ''] ?? 'Подготовка области отменена.');
+    }
+    this.acknowledgeReadyArea();
   }
   private beginRecoveryCheck(): void {
     if (this.recoveryAbort) return;
@@ -1200,13 +1195,12 @@ export class GameSession {
       room.state.players.values(),
       room.state.paused,
     );
-    const animationSelf = room.state.players.get(room.sessionId);
-    const observed =
-      animationSelf && this.animationBuffer.sample(animationSelf.entityId, room.clock.serverNow());
+    const self = room.state.players.get(room.sessionId);
+    const observed = self && this.animationBuffer.sample(self.entityId, room.clock.serverNow());
     if (observed) this.animationRequest.observe(observed.animation);
     // Скорость меняет `/speed`, в том числе чужая: первое значение в комнате не объявляется.
-    if (animationSelf) {
-      const percent = animationSelf.speedPercent;
+    if (self) {
+      const percent = self.speedPercent;
       if (this.ownSpeed?.room === room && this.ownSpeed.percent !== percent)
         this.onNotice(`Ваша скорость: ×${percent / 100}.`);
       this.ownSpeed = { room, percent };
@@ -1227,9 +1221,8 @@ export class GameSession {
       precipitation: precipitationFromCode(room.state.weatherPrecipitation),
       fog: room.state.weatherFog,
     });
-    const self = room.state.players.get(room.sessionId);
     this.physics?.syncRemote(toLocalSimulationSnapshot(room.state), self?.entityId ?? '');
-    const previousRevision = self && this.revisions.get(self.entityId);
+    const previousRevision = self && this.interpolation.revisionOf(self.entityId);
     if (
       this.simulation &&
       self &&
@@ -1237,19 +1230,7 @@ export class GameSession {
       previousRevision !== self.revision
     )
       this.pausePrediction();
-    const liveIds = new Set([
-      ...Array.from(room.state.items.values(), (item) => item.entityId),
-      ...Array.from(room.state.players.values(), (player) => player.entityId),
-    ]);
-    for (const [id, entity] of this.trackedEntities)
-      if (!liveIds.has(id)) {
-        this.predictor?.detach(entity);
-        this.trackedEntities.delete(id);
-        this.revisions.delete(id);
-      }
-    if (!this.predictor) return;
-    for (const player of room.state.players?.values() ?? []) this.attach(player);
-    for (const item of room.state.items.values()) this.attach(item);
+    if (this.predictor) this.interpolation.sync(this.predictor, room.state);
   }
   private setDayClock(clock: DayClock): void {
     if (clock.offsetMs === this.dayClock.offsetMs && clock.frozenHour === this.dayClock.frozenHour)
@@ -1269,9 +1250,7 @@ export class GameSession {
     this.onWeather?.(weather);
   }
   private clearEntityTracking(): void {
-    for (const entity of this.trackedEntities.values()) this.predictor?.detach(entity);
-    this.trackedEntities.clear();
-    this.revisions.clear();
+    this.interpolation.clear(this.predictor);
     this.physics?.syncRemote(
       { scope: 'local', players: [], items: [] },
       this.room?.state?.players?.get(this.room.sessionId)?.entityId ?? '',
@@ -1322,11 +1301,8 @@ export class GameSession {
   private planArea(): void {
     if (!this.streamer || !this.room) return;
     const self = this.room.state.players?.get(this.room.sessionId);
-    const history = new Set<string>();
-    for (const [seq, entry] of this.history) {
-      if (seq <= (this.input?.lastProcessed ?? 0)) this.history.delete(seq);
-      else for (const id of entry.cells) history.add(id);
-    }
+    this.history.acknowledge(this.input?.lastProcessed ?? 0);
+    const history = this.history.cells();
     if (this.plan)
       this.streamer.setArea(
         this.plan.position,
@@ -1341,23 +1317,6 @@ export class GameSession {
       this.streamer.setArea(authoritative, predicted, history);
     }
   }
-  private attach(entity: EntitySchema): void {
-    const previous = this.revisions.get(entity.entityId);
-    if (previous === entity.revision && this.trackedEntities.get(entity.entityId) === entity)
-      return;
-    if (previous !== undefined) this.predictor!.detach(this.trackedEntities.get(entity.entityId)!);
-    this.predictor!.attach(
-      entity,
-      Object.fromEntries(
-        (entity.kind === 'player' ? ['x', 'y', 'z'] : fields).map((field) => [
-          field,
-          { mode: 'lerp', delay: REMOTE_INTERPOLATION_MS, snap: 2 },
-        ]),
-      ),
-    );
-    this.revisions.set(entity.entityId, entity.revision);
-    this.trackedEntities.set(entity.entityId, entity);
-  }
   private startPrediction(): void {
     const room = this.room!;
     const physics = this.physics!;
@@ -1366,26 +1325,24 @@ export class GameSession {
     this.input ??= room.input({ type: MoveInputSchema, mode: 'reliable' });
     if (this.input.tickRate !== this.definition.simulation.tickRate)
       throw new Error('VERSION_MISMATCH');
-    this.predictor ??= Predict.get(room, { mode: 'lerp', delay: 100 });
+    this.predictor ??= Predict.get(room, { mode: 'lerp', delay: REMOTE_INTERPOLATION_MS });
     let beforeCorrection: Vec3 | undefined;
     this.simulation = this.predictor.sim({
       input: this.input,
       world: { physics },
       step: (context, world, command) => {
         const before = world.physics.getState().position;
-        world.physics.step(readMoveInput(command), context.dt);
-        const after = world.physics.getState().position;
-        this.history.set(context.tick, {
-          at: this.history.get(context.tick)?.at ?? performance.now(),
-          cells: predictionCells(
+        const after = world.physics.step(readMoveInput(command), context.dt).position;
+        this.history.record(
+          context.tick,
+          predictionCells(
             this.manifest,
             before,
             after,
             this.definition.simulation.character.radius,
           ),
-        });
-        this.historyPeak = Math.max(this.historyPeak, this.history.size);
-        if (context.isReplay) this.replaySteps++;
+          context.isReplay,
+        );
       },
       adopt: (world) => {
         beforeCorrection = { ...world.physics.getState().position };
@@ -1543,13 +1500,13 @@ export class GameSession {
       this.lastAck = this.input.lastProcessed;
       this.lastAckAt = now;
     }
+    const inputLimit = Math.min(
+      MAX_INPUT_QUEUE,
+      (this.definition.simulation.tickRate * MAX_PREDICTION_MS) / 1000,
+    );
     const stalled =
-      this.input.pendingCount >=
-        Math.min(
-          MAX_INPUT_QUEUE,
-          (this.definition.simulation.tickRate * MAX_PREDICTION_MS) / 1000,
-        ) ||
-      [...this.history.values()].some((entry) => now - entry.at > MAX_PREDICTION_MS) ||
+      this.input.pendingCount >= inputLimit ||
+      this.history.maxAgeMs(now) > MAX_PREDICTION_MS ||
       (this.input.pendingCount > 0 && now - this.lastAckAt > MAX_PREDICTION_MS) ||
       now - this.lastPatchAt > MAX_PREDICTION_MS;
     if (stalled && !this.stalled && this.state === 'playing') {
@@ -1572,16 +1529,7 @@ export class GameSession {
       !this.persistencePaused &&
       !document.hidden
     ) {
-      for (
-        let i = 0;
-        i < steps &&
-        this.input.pendingCount <
-          Math.min(
-            MAX_INPUT_QUEUE,
-            (this.definition.simulation.tickRate * MAX_PREDICTION_MS) / 1000,
-          );
-        i++
-      ) {
+      for (let i = 0; i < steps && this.input.pendingCount < inputLimit; i++) {
         writeMoveInput(this.input.data, command);
         this.input.send();
       }
@@ -1589,75 +1537,21 @@ export class GameSession {
     this.discardNextInputFrame = false;
     if (this.state === 'playing' && !this.persistencePaused)
       this.itemOperation.sendIfDue(now, (command) => room.send('itemCommand', command));
-    const self = room.state.players.get(room.sessionId);
     this.animationMoving =
       this.inputEnabled &&
       !this.persistencePaused &&
       !document.hidden &&
       (command.moveX !== 0 || command.moveZ !== 0);
-    const remoteTime = this.animationDisplayTime(false);
-    const entities: DisplayEntity[] = [];
-    for (const player of room.state.players?.values() ?? []) {
-      const pose = player === self ? this.simulation.pose() : this.remotePose(player);
-      const state = player === self ? this.physics!.getState() : toPlayerState(player);
-      const remainingMs = player.reactionExpiresAtTick
-        ? this.displayRemainingMs(player.reactionExpiresAtTick, now)
-        : Infinity;
-      const presentation = this.animationBuffer.sample(
-        player.entityId,
-        player === self ? this.animationDisplayTime(true) : remoteTime,
-      );
-      entities.push({
-        ...state,
-        grounded: player === self ? state.grounded : (presentation?.grounded ?? state.grounded),
-        animation: presentation?.animation,
-        position: { x: pose.x, y: pose.y, z: pose.z },
-        rotation:
-          player === self || !presentation
-            ? state.rotation
-            : {
-                x: 0,
-                y: Math.sin(presentation.facingYaw / 2),
-                z: 0,
-                w: Math.cos(presentation.facingYaw / 2),
-              },
-        motionRevision: this.motionRevision,
-        motionEnabled:
-          this.state === 'playing' &&
-          !this.persistencePaused &&
-          !this.stalled &&
-          !this.waitingResync &&
-          !document.hidden &&
-          (player !== self || this.inputEnabled),
-        name: player.name,
-        color: player.color,
-        skinId: resolveAvatarSkinId(player.skinId),
-        connected: player.connected,
-        reaction:
-          this.state === 'playing' && player.reactionId
-            ? { id: player.reactionId, sequence: player.reactionSequence, remainingMs }
-            : undefined,
-        chat:
-          this.state === 'playing' && player.chatText
-            ? {
-                text: player.chatText,
-                sequence: player.chatSequence,
-                remainingMs: player.chatExpiresAtTick
-                  ? this.displayRemainingMs(player.chatExpiresAtTick, now)
-                  : Infinity,
-              }
-            : undefined,
-      });
-    }
-    for (const item of room.state.items.values())
-      entities.push({
-        ...toItemState(item),
-        typeId: item.typeId,
-        position: this.remotePose(item),
-        rotation: this.remoteRotation(item),
-        color: this.definition.itemCatalog.types[item.typeId].color,
-      });
-    return { entities, ownId: self?.entityId };
+    return buildRoomFrame(room, this.definition.itemCatalog, this.motionRevision, {
+      predictor: this.predictor,
+      ownPosition: this.simulation.pose(),
+      ownState: this.physics!.getState(),
+      animations: this.animationBuffer,
+      motionEnabled:
+        !this.persistencePaused && !this.stalled && !this.waitingResync && !document.hidden,
+      ownInputEnabled: this.inputEnabled,
+      patchAgeMs: now - this.lastPatchAt,
+    });
   }
   private lastNeutralAt = 0;
   private setWaiting() {
@@ -1667,44 +1561,7 @@ export class GameSession {
   private authoritativeDisplay(): { entities: DisplayEntity[]; ownId?: string } {
     const room = this.room;
     if (!room?.state?.players) return { entities: room ? [] : this.preview() };
-    const entities: DisplayEntity[] = Array.from(room.state.players?.values() ?? [], (player) => ({
-      ...toPlayerState(player),
-      name: player.name,
-      color: player.color,
-      skinId: resolveAvatarSkinId(player.skinId),
-      motionRevision: this.motionRevision,
-      motionEnabled: false,
-      connected: player.connected,
-    }));
-    for (const item of room.state.items.values())
-      entities.push({
-        ...toItemState(item),
-        typeId: item.typeId,
-        color: this.definition.itemCatalog.types[item.typeId].color,
-      });
-    return { entities, ownId: room.state.players?.get(room.sessionId)?.entityId };
-  }
-  private remotePose(entity: EntitySchema): Pose {
-    return {
-      x: this.predictor!.value(entity, 'x'),
-      y: this.predictor!.value(entity, 'y'),
-      z: this.predictor!.value(entity, 'z'),
-    };
-  }
-  private animationDisplayTime(own: boolean): number {
-    // Match this SDK version's lerp target, including its one-way latency estimate.
-    return (
-      this.room!.clock.serverNow() -
-      (own ? 0 : REMOTE_INTERPOLATION_MS + this.room!.clock.smoothedRtt() / 2)
-    );
-  }
-  private remoteRotation(entity: EntitySchema) {
-    return {
-      x: this.predictor!.value(entity, 'qx'),
-      y: this.predictor!.value(entity, 'qy'),
-      z: this.predictor!.value(entity, 'qz'),
-      w: this.predictor!.value(entity, 'qw'),
-    };
+    return buildRoomFrame(room, this.definition.itemCatalog, this.motionRevision);
   }
   preview(): DisplayEntity[] {
     return [];
@@ -1863,13 +1720,6 @@ export class GameSession {
       pending: this.respawnRequest.pending,
       remainingMs: this.respawnRequest.remainingMs(),
     };
-  }
-  private displayRemainingMs(expiresAtTick: number, now = performance.now()): number {
-    const serverTick = this.room?.state?.serverTick ?? 0;
-    return Math.max(
-      0,
-      ((expiresAtTick - serverTick) * 1000) / TICK_RATE - (now - this.lastPatchAt),
-    );
   }
   reactionStatus(): { pending: boolean; remainingMs: number; available: boolean } {
     return {
@@ -2085,8 +1935,7 @@ export class GameSession {
     this.areaWaiting = false;
     this.waitingTarget = undefined;
     this.resyncTick = undefined;
-    this.revisions.clear();
-    this.trackedEntities.clear();
+    this.interpolation.clear();
     this.stalled = false;
     this.waitingResync = false;
     this.resetFrameMeasurements();
@@ -2152,7 +2001,7 @@ export class GameSession {
       lastCorrection: { sequence: this.correctionCount, magnitude: this.corrections.at(-1) ?? 0 },
       renderedItemPosition:
         room?.state?.items?.size && this.predictor
-          ? this.remotePose(room.state.items.values().next().value!)
+          ? interpolatedPosition(this.predictor, room.state.items.values().next().value!)
           : null,
       correctionP95: percentile(this.corrections, 0.95),
       correctionMax: Math.max(0, ...this.corrections),
@@ -2192,15 +2041,12 @@ export class GameSession {
       preparationConfirmed: this.preparationConfirmed,
       waitingResync: this.waitingResync,
       historyInputs: this.history.size,
-      historyMaxAgeMs: Math.max(
-        0,
-        ...[...this.history.values()].map((entry) => performance.now() - entry.at),
-      ),
-      historyCells: [...new Set([...this.history.values()].flatMap((entry) => entry.cells))],
-      historyPeak: this.historyPeak,
+      historyMaxAgeMs: this.history.maxAgeMs(performance.now()),
+      historyCells: [...this.history.cells()],
+      historyPeak: this.history.peak,
       predictionPauses: this.predictionPauses,
       preparations: this.preparations.slice(),
-      replaySteps: this.replaySteps,
+      replaySteps: this.history.replaySteps,
       inputEnabled: this.inputEnabled,
       respawn: this.respawnStatus(),
       reaction: this.reactionStatus(),
@@ -2211,7 +2057,7 @@ export class GameSession {
             entityId: player.entityId,
             ...this.animationBuffer.sample(
               player.entityId,
-              this.animationDisplayTime(player === self),
+              animationDisplayTime(room, player === self),
             )?.animation,
           }))
         : [],
@@ -2220,12 +2066,7 @@ export class GameSession {
       simulationConfigHash: this.info?.simulationConfigHash,
       authoritative: self ? toPlayerState(self) : null,
       predicted: self && this.simulation ? this.physics?.getState() : null,
-      trackedEntities: [...this.trackedEntities.keys()],
-      remotePoses: this.predictor
-        ? [...this.trackedEntities.values()]
-            .filter((entity) => entity.entityId !== self?.entityId)
-            .map((entity) => ({ entityId: entity.entityId, position: this.remotePose(entity) }))
-        : [],
+      ...this.interpolation.diagnostics(this.predictor, self?.entityId),
       items: room?.state?.items ? Array.from(room.state.items.values(), toItemState) : [],
       inventory: this.inventory,
       itemPending: !!this.itemOperation.current,
@@ -2238,9 +2079,7 @@ export class GameSession {
     this.cleanup();
     this.snapshotWait?.resolve();
     this.snapshotWait = undefined;
-    this.streamer?.dispose();
-    this.physics?.dispose();
-    this.resources?.dispose();
+    this.releaseWorldContext();
     this.verifiedBytes.dispose();
   }
 }

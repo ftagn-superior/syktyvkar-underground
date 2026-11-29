@@ -24,6 +24,7 @@ import {
 import type { PredictionWorld } from '@su/simulation/prediction';
 import { buildWorld } from '../../../../tools/world-build/src/index.js';
 import { GameSession } from './session';
+import type { PredictionHistory } from './prediction-history';
 import { cellNeighborhood } from '../streaming/cells';
 
 const mocks = vi.hoisted(() => ({
@@ -429,7 +430,7 @@ describe('layout prediction gate', () => {
       liveChangedCells: Set<string>;
       layoutHistoryCells: Set<string>;
       publicationTarget: string;
-      history: Map<number, { at: number; cells: string[] }>;
+      history: PredictionHistory;
       simulation?: { dispose(): void };
     };
     const dispose = vi.fn();
@@ -449,7 +450,7 @@ describe('layout prediction gate', () => {
     context.livePublication = context.liveManifestVerified = true;
     context.publicationTarget = info.mapVersion;
     context.liveChangedCells.add('0_0');
-    context.history.set(7, { at: performance.now(), cells: ['0_0'] });
+    context.history.record(7, ['0_0'], false);
     context.updateLayoutPredictionGate();
     expect(context.layoutPredictionBlocked).toBe(true);
     expect(context.history.size).toBe(0);
@@ -464,7 +465,7 @@ describe('layout prediction gate', () => {
       const { instance, context, state, dispose } = fixture();
       state.layoutRevision = 2;
       state.mapVersion = 'f'.repeat(64);
-      context.history.set(7, { at: performance.now(), cells: [overlap ? '0_0' : '3_3'] });
+      context.history.record(7, [overlap ? '0_0' : '3_3'], false);
       context.updateLayoutPredictionGate();
       expect(context.layoutPredictionBlocked).toBe(true);
       expect(context.history.size).toBe(0);
@@ -493,7 +494,7 @@ describe('layout prediction gate', () => {
     context.livePublication = context.liveManifestVerified = true;
     context.publicationTarget = info.mapVersion;
     context.liveChangedCells.add('0_0');
-    context.history.set(7, { at: performance.now(), cells: ['3_3'] });
+    context.history.record(7, ['3_3'], false);
     context.updateLayoutPredictionGate();
     expect(context.layoutPredictionBlocked).toBe(false);
     expect(dispose).not.toHaveBeenCalled();
@@ -827,6 +828,50 @@ describe('lazy gameplay physics', () => {
     expect(instance.definition.routes).toHaveProperty('context-b');
     expect(instance.state).toBe('ready');
   });
+
+  it.each([false, true])(
+    'keeps a cancelled join closed when a new map download finishes (version retry: %s)',
+    async (retry) => {
+      const instance = session();
+      await instance.load();
+      instance.markPrepared();
+      const next = {
+        ...info,
+        mapVersion: publicationB.manifest.mapVersion,
+        simulationConfigHash: publicationB.manifest.simulationConfigHash,
+        manifestUrl: '/worlds/layout-b/manifest.json',
+        layoutRevision: 2,
+      };
+      const delayed = deferred<Response>();
+      const requestedManifest = vi.fn();
+      const previousFetch = globalThis.fetch;
+      let discoveries = 0;
+      vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => {
+        const path = new URL(String(url), 'http://localhost/').pathname;
+        if (path === '/api/world') return Response.json(retry && discoveries++ === 0 ? info : next);
+        if (path === next.manifestUrl) {
+          requestedManifest();
+          return delayed.promise;
+        }
+        if (path.startsWith('/worlds/layout-b/')) {
+          const file = path.slice('/worlds/layout-b/'.length);
+          return new Response(Uint8Array.from(publicationB.payloads.get(file)!));
+        }
+        return previousFetch(url, init);
+      });
+      if (retry) mocks.reserve.mockRejectedValueOnce(new Error('VERSION_MISMATCH'));
+      const joining = instance.join();
+      await until(() => requestedManifest.mock.calls.length === 1);
+      await instance.leave();
+      delayed.resolve(Response.json(publicationB.manifest));
+      await joining;
+      expect(instance.info.mapVersion).toBe(info.mapVersion);
+      const previewHeader = await instance.readStaticAsset(instance.manifest.worldFile);
+      expect(previewHeader.byteLength).toBeGreaterThan(0);
+      expect(mocks.reserve).toHaveBeenCalledTimes(retry ? 1 : 0);
+      expect(instance.state).toBe('ready');
+    },
+  );
 
   it('can retry the same publication after leaving during an earlier download', async () => {
     const instance = session();

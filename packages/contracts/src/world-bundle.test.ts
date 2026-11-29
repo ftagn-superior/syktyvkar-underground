@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import {
   loadWorldBundle,
+  findManifestCell,
+  trustWorldManifest,
   createWorldGrid,
   validateBuildingParts,
   validateBuildingPhysicsAsset,
@@ -80,6 +82,18 @@ const manifest: WorldManifest = {
 };
 
 describe('world bundle validation', () => {
+  it('looks up cells within their own publication and follows edits to an authoring manifest', () => {
+    const previous = trustWorldManifest(structuredClone(manifest));
+    const working = structuredClone(manifest);
+    expect(findManifestCell(working, '0_0')).toBe(working.cells[0]);
+    working.files['replacement.json'] = hash;
+    working.cells[0] = { ...working.cells[0], file: 'replacement.json' };
+    expect(findManifestCell(working, '0_0')?.file).toBe('replacement.json');
+    const next = trustWorldManifest(working);
+    expect(findManifestCell(next, '0_0')?.file).toBe('replacement.json');
+    expect(findManifestCell(previous, '0_0')?.file).toBe('cell.json');
+    expect(findManifestCell(next, '1_0')).toBeUndefined();
+  });
   it('tracks registered support geometry even when its cell and stable instance ID are unchanged', () => {
     const before = structuredClone(manifest);
     const id = `support-${'f'.repeat(64)}`;

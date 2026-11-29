@@ -10,6 +10,7 @@ import {
   type WorldCell,
   type WorldDefinition,
   type WorldManifest,
+  type WorldCellManifest,
 } from './world-types.js';
 import type { Bounds, Vec3, Quat } from './simulation.js';
 import { validateWorld, validateWorldHeader, validateEntities } from './world.js';
@@ -576,7 +577,7 @@ export const WORLD_RESOURCE_LIMITS = Object.freeze({
   collisionBytes: 8 * 1024 * 1024,
   partsBytes: 512 * 1024,
 });
-const trustedManifests = new WeakSet<WorldManifest>();
+const trustedCells = new WeakMap<WorldManifest, ReadonlyMap<string, WorldCellManifest>>();
 /**
  * Полная проверка манифеста на тысячах файлов занимает миллисекунды, а загрузчики ячеек
  * повторяют её при каждом вызове. Владелец, который уже проверил манифест и больше его
@@ -585,12 +586,21 @@ const trustedManifests = new WeakSet<WorldManifest>();
  */
 export function trustWorldManifest(manifest: WorldManifest): WorldManifest {
   validateWorldManifest(manifest);
-  trustedManifests.add(manifest);
+  trustedCells.set(manifest, new Map(manifest.cells.map((cell) => [cell.cellId, cell])));
   return manifest;
 }
 function validateManifestOnce(manifest: WorldManifest): void {
-  if (!trustedManifests.has(manifest)) validateWorldManifest(manifest);
+  if (!trustedCells.has(manifest)) validateWorldManifest(manifest);
 }
+/** Immutable publications share a lookup index. Editable manifests always use their current cells. */
+export function findManifestCell(
+  manifest: WorldManifest,
+  cellId: string,
+): WorldCellManifest | undefined {
+  const index = trustedCells.get(manifest);
+  return index ? index.get(cellId) : manifest.cells.find((cell) => cell.cellId === cellId);
+}
+
 export type ReadVerifiedBytes = (path: string, expectedHash: string) => Promise<Uint8Array>;
 
 async function readJson(
@@ -621,9 +631,8 @@ export async function loadWorldHeader(
   return header;
 }
 
-function validateCellPlacement(manifest: WorldManifest, cell: WorldCell) {
-  const entry = manifest.cells.find((item) => item.cellId === cell.cellId);
-  requireValue(entry, 'cell identity mismatch');
+function validateCellPlacement(manifest: WorldManifest, entry: WorldCellManifest, cell: WorldCell) {
+  requireValue(cell.cellId === entry.cellId, 'cell identity mismatch');
   const assetIds = [...new Set(cell.buildings.map((building) => building.assetId))].sort();
   requireValue(
     canonicalJson(assetIds) === canonicalJson(entry.assetIds),
@@ -656,20 +665,27 @@ function validateCellPlacement(manifest: WorldManifest, cell: WorldCell) {
   }
 }
 
+async function readWorldCell(
+  manifest: WorldManifest,
+  entry: WorldCellManifest,
+  read: ReadVerifiedBytes,
+): Promise<WorldCell> {
+  const cell = validateWorldCell(
+    await readJson(manifest, read, entry.file, WORLD_RESOURCE_LIMITS.cellBytes),
+  );
+  validateCellPlacement(manifest, entry, cell);
+  return cell;
+}
+
 export async function loadWorldCell(
   manifest: WorldManifest,
   cellId: string,
   read: ReadVerifiedBytes,
 ): Promise<WorldCell> {
   validateManifestOnce(manifest);
-  const entry = manifest.cells.find((item) => item.cellId === cellId);
+  const entry = findManifestCell(manifest, cellId);
   requireValue(entry, `unknown cell ${cellId}`);
-  const cell = validateWorldCell(
-    await readJson(manifest, read, entry.file, WORLD_RESOURCE_LIMITS.cellBytes),
-  );
-  requireValue(cell.cellId === entry.cellId, 'cell identity mismatch');
-  validateCellPlacement(manifest, cell);
-  return cell;
+  return readWorldCell(manifest, entry, read);
 }
 
 /** Reads only one cell and its collider dependencies; never fetches visual models or remote assets. */
@@ -680,12 +696,12 @@ export async function loadCellPhysics(
   loadedCell?: WorldCell,
 ): Promise<LocalStaticSet> {
   validateManifestOnce(manifest);
+  const entry = findManifestCell(manifest, cellId);
+  requireValue(entry, `unknown cell ${cellId}`);
   const cell = loadedCell
     ? validateWorldCell(loadedCell)
-    : await loadWorldCell(manifest, cellId, read);
-  validateCellPlacement(manifest, cell);
-  if (cell.cellId !== cellId) throw new Error('Cell identity mismatch');
-  const entry = manifest.cells.find((item) => item.cellId === cellId)!;
+    : await readWorldCell(manifest, entry, read);
+  if (loadedCell) validateCellPlacement(manifest, entry, cell);
   const assets: (readonly [string, BuildingPhysicsAsset])[] = new Array(entry.assetIds.length);
   let next = 0;
   // A dense cell must not enqueue its entire model catalogue into VerifiedResources.
@@ -723,16 +739,7 @@ export async function loadWorldBundle(
 ): Promise<WorldDefinition> {
   const header = await loadWorldHeader(manifest, read);
   const [cells, assets] = await Promise.all([
-    Promise.all(
-      manifest.cells.map(async (entry) => {
-        const cell = validateWorldCell(
-          await readJson(manifest, read, entry.file, WORLD_RESOURCE_LIMITS.cellBytes),
-        );
-        requireValue(cell.cellId === entry.cellId, 'cell identity mismatch');
-        validateCellPlacement(manifest, cell);
-        return cell;
-      }),
-    ),
+    Promise.all(manifest.cells.map((entry) => readWorldCell(manifest, entry, read))),
     Promise.all(
       Object.entries(manifest.assets).map(
         async ([id, entry]) =>

@@ -1,4 +1,9 @@
-import { decodeGraphicsPack, type GraphicsLevel, type WorldManifest } from '@su/contracts';
+import {
+  decodeGraphicsPack,
+  findManifestCell,
+  type GraphicsLevel,
+  type WorldManifest,
+} from '@su/contracts';
 
 const aborted = () => new DOMException('Resource request cancelled', 'AbortError');
 type Consumer = {
@@ -213,7 +218,7 @@ export class VerifiedResources {
     priority = 0,
   ): Promise<void> {
     if (this.disposed || signal?.aborted) throw aborted();
-    const cell = this.manifest.cells.find((entry) => entry.cellId === cellId);
+    const cell = findManifestCell(this.manifest, cellId);
     if (!cell) throw new Error(`Unknown ${kind} cell: ${cellId}`);
     const packs = kind === 'graphics' ? cell.graphicsPacks : cell.physicsPacks;
     if (!packs?.length) return;

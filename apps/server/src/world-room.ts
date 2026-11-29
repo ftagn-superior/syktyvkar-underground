@@ -122,6 +122,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
   private projection!: WorldProjection;
   private interest!: DynamicInterest;
   private manifest!: WorldManifest;
+  private definition!: WorldDefinition;
   private busNetwork?: BusNetwork;
   private items!: ItemRuntime;
   private positions!: PlayerPositionRuntime;
@@ -174,6 +175,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
   async onCreate(options: WorldRoomOptions): Promise<void> {
     this.catalogVersions = options.catalogVersions;
     this.manifest = options.manifest;
+    this.definition = options.definition;
     this.busNetwork = options.busNetwork;
     this.interest = new DynamicInterest(options.manifest.grid);
     this.projection = new WorldProjection(this.state, this.interest);
@@ -570,7 +572,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       }
       const position = { x: player.x, y: player.y, z: player.z };
       if (
-        !worldNeighborhood(this.manifest.bounds, this.manifest.grid, position).every((id) =>
+        !worldNeighborhood(this.definition.bounds, this.manifest.grid, position).every((id) =>
           cellIds.includes(id),
         )
       ) {
@@ -600,7 +602,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         : this.world.findDefaultPlayerSpawn(excludeId);
     if (!point) return; // Retry only until this stage's fixed execution deadline.
     if (
-      !worldNeighborhood(this.manifest.bounds, this.manifest.grid, point).every((id) =>
+      !worldNeighborhood(this.definition.bounds, this.manifest.grid, point).every((id) =>
         cellIds.includes(id),
       )
     ) {
@@ -1349,6 +1351,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     const p = this.staticPlacement!.publications;
     const previous = p.previous!;
     const changed = new Set(changedCellIds);
+    this.definition = p.current.definition;
     this.manifest = p.current.manifest;
     this.state.mapVersion = this.manifest.mapVersion;
     this.state.simulationConfigHash = this.manifest.simulationConfigHash;
@@ -1396,13 +1399,13 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     this.finishLayoutTransition();
   }
   private layoutTouches(position: Vec3): boolean {
-    return worldNeighborhood(this.manifest.bounds, this.manifest.grid, position).some((id) =>
+    return worldNeighborhood(this.definition.bounds, this.manifest.grid, position).some((id) =>
       this.layoutTransition?.changed.has(id),
     );
   }
   private layoutNeedsPreparation(session: Session, position: Vec3): boolean {
     const prepared = session.preparedLayout;
-    return worldNeighborhood(this.manifest.bounds, this.manifest.grid, position).some(
+    return worldNeighborhood(this.definition.bounds, this.manifest.grid, position).some(
       (id) =>
         this.layoutTransition?.changed.has(id) &&
         (prepared?.revision !== this.state.layoutRevision || !prepared.cellIds.includes(id)),

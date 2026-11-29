@@ -8,6 +8,13 @@ import { PlayerPositionRuntime } from './players/position-runtime.js';
 import { randomUUID } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { DurationMetric } from './metrics.js';
+import {
+  buildPreparation,
+  markPreparationReady,
+  preparationAfterLayoutChange,
+  type PreparationRequest,
+} from './room/area-preparation.js';
+import { WorldProjection } from './room/world-projection.js';
 import { DynamicInterest } from './interest.js';
 import { deliverWorldSound } from './sounds.js';
 import {
@@ -34,7 +41,6 @@ import {
   type StaticRemovalError,
   parseItemCommand,
   type ItemResult,
-  type ItemState,
   ITEM_GIVE_COOLDOWN_MS,
   MAX_INPUT_QUEUE,
   PATCH_RATE,
@@ -49,7 +55,6 @@ import {
   NEUTRAL_INPUT,
   speedPercentFromScale,
   worldNeighborhood,
-  type PrepareArea,
   type LayoutChanged,
   type LayoutApplied,
   type AreaResult,
@@ -63,15 +68,8 @@ import {
   type WorldManifest,
   type WorldSoundEvent,
 } from '@su/contracts';
-import {
-  EntitySchema,
-  MoveInputSchema,
-  readMoveInput,
-  PlayerSchema,
-  WorldState,
-  applyEntityState,
-} from '@su/protocol';
-import { createAuthoritativeWorld } from '@su/simulation/server';
+import { MoveInputSchema, readMoveInput, WorldState } from '@su/protocol';
+import { createAuthoritativeWorld, type AuthoritativeWorld } from '@su/simulation/server';
 import type { AccountHttp } from './accounts/http.js';
 import type { AuthenticatedAccount } from './accounts/store.js';
 import {
@@ -83,14 +81,9 @@ import {
 import { ActionLedger, rememberResult } from './gameplay/action-ledger.js';
 import { WorldClock } from './gameplay/world-clock.js';
 import { WorldWeatherControl } from './gameplay/world-weather.js';
-import {
-  PlayerActivities,
-  cancelAnimation,
-  updatePlayerActivities,
-} from './gameplay/player-activities.js';
+import { PlayerActivities, cancelAnimation } from './gameplay/player-activities.js';
 import type { PlayerSession as Session, ClientAction } from './room/session.js';
 
-type PhysicsWorld = Awaited<ReturnType<typeof createAuthoritativeWorld>>;
 export interface WorldRoomOptions {
   catalogVersions: ContentCatalogVersions;
   layouts?: LayoutPublications;
@@ -125,10 +118,10 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       if (!Number.isFinite(input.moveZ) || Math.abs(input.moveZ) > 100) input.moveZ = 0;
     },
   });
-  private world!: PhysicsWorld;
+  private world!: AuthoritativeWorld;
+  private projection!: WorldProjection;
   private interest!: DynamicInterest;
   private manifest!: WorldManifest;
-  private definition!: WorldDefinition;
   private busNetwork?: BusNetwork;
   private items!: ItemRuntime;
   private positions!: PlayerPositionRuntime;
@@ -181,9 +174,9 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
   async onCreate(options: WorldRoomOptions): Promise<void> {
     this.catalogVersions = options.catalogVersions;
     this.manifest = options.manifest;
-    this.definition = options.definition;
     this.busNetwork = options.busNetwork;
     this.interest = new DynamicInterest(options.manifest.grid);
+    this.projection = new WorldProjection(this.state, this.interest);
     this.testDiagnostics = options.testDiagnostics ?? false;
     this.loopDelay.enable();
     this.reconnectSeconds = options.reconnectSeconds ?? RECONNECT_SECONDS;
@@ -250,7 +243,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     this.onMessage('removeStatic', (client, request: unknown) => {
       void this.removeStatic(client, request);
     });
-    this.projectItems(this.world.getSnapshot().items);
+    this.projection.applyItems(this.world.getSnapshot().items);
     this.onMessage('itemCommand', (client, request: unknown) => {
       void this.itemCommand(client, request);
     });
@@ -434,14 +427,17 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     position?: Vec3,
   ): void {
     const startedAt = performance.now();
-    if (session.plan) this.completePlan(client, session, false, 'PLAN_REPLACED', false);
     session.initialSpawn = {
       stage,
       position: position && { ...position },
       startedAt,
       deadline: startedAt + this.prepareTimeoutMs,
     };
-    this.createPlan(client, session, 'spawn', session.initialSpawn.deadline, undefined, position);
+    this.createPlan(client, session, {
+      reason: 'spawn',
+      deadline: session.initialSpawn.deadline,
+      position,
+    });
   }
 
   private fallbackPosition(client: Client, session: Session, reason: string): void {
@@ -455,72 +451,38 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     if (this.stopping || !session?.connected || session.transport !== client) return;
     const plan = session.plan;
     if (plan) client.send('prepareArea', plan.message);
-    else if (session?.connected)
-      this.createPlan(
-        client,
-        session,
-        this.state.players.has(client.sessionId) ? 'layout' : 'spawn',
-        performance.now() + this.prepareTimeoutMs,
-      );
+    else
+      this.createPlan(client, session, {
+        reason: this.state.players.has(client.sessionId) ? 'layout' : 'spawn',
+        deadline: performance.now() + this.prepareTimeoutMs,
+      });
   }
-  private createPlan(
-    client: Client,
-    session: Session,
-    reason: PrepareArea['reason'],
-    deadline: number,
-    requestId?: number,
-    position?: Vec3,
-    busTravel = false,
-  ): void {
+
+  private createPlan(client: Client, session: Session, request: PreparationRequest): void {
     if (this.stopping) return;
-    const initial = reason === 'spawn' ? session.initialSpawn : undefined;
-    if (initial?.stage === 'loading-position' || initial?.stage === 'spawned') return;
-    if (initial?.stage === 'saved') {
-      const checked = this.world.checkPlayerSpawnPosition(initial.position!);
-      if (!checked.ok) {
-        this.fallbackPosition(client, session, checked.reason);
-        return;
-      }
-      position = initial.position;
-    }
-    const spawnDeadline = initial
-      ? initial.executionDeadline
-      : reason === 'layout'
-        ? undefined
-        : session.plan?.spawnDeadline;
-    if (session.plan) this.completePlan(client, session, false, 'PLAN_REPLACED', false);
-    const actual = this.state.players.get(client.sessionId);
-    const target =
-      position ??
-      ((reason === 'reconnect' || reason === 'layout') && actual
-        ? { x: actual.x, y: actual.y, z: actual.z }
-        : (this.world.findDefaultPlayerSpawn(reason === 'respawn' ? session.entityId : undefined) ??
-          this.world.getDefaultPlayerSpawnPosition()));
-    const cellIds = worldNeighborhood(this.definition.bounds, this.manifest.grid, target);
-    if (
-      initial?.stage === 'saved' &&
-      !cellIds.every((id) => this.manifest.cells.some((cell) => cell.cellId === id))
-    ) {
-      this.fallbackPosition(client, session, 'area_unavailable');
+    const decision = buildPreparation(
+      {
+        physics: this.world,
+        manifest: this.manifest,
+        worldEpoch: this.state.worldEpoch,
+        layoutRevision: this.state.layoutRevision,
+      },
+      session,
+      request,
+      this.state.players.get(client.sessionId),
+    );
+    if (decision.kind === 'defer') return;
+    if (decision.kind === 'fallback') {
+      this.fallbackPosition(client, session, decision.reason);
       return;
     }
-    if (initial) initial.position = { ...target };
-    const message: PrepareArea = {
-      prepareId: randomUUID(),
-      layoutRevision: this.staticPlacement?.publications.current.snapshot.revision ?? 1,
-      worldEpoch: this.state.worldEpoch,
-      mapVersion: this.state.mapVersion,
-      reason,
-      ...(initial ? { spawnSource: initial.stage as 'saved' | 'default' } : {}),
-      position: { ...target },
-      cellIds,
-      expiresAt: Date.now() + Math.max(0, deadline - performance.now()),
-      ...(requestId !== undefined ? { requestId } : {}),
-    };
-    session.plan = { message, deadline, spawnDeadline, ...(busTravel ? { busTravel } : {}) };
+    if (session.plan) this.completePlan(client, session, false, 'PLAN_REPLACED');
+    const { plan } = decision;
+    if (request.reason === 'spawn') session.initialSpawn.position = { ...plan.message.position };
+    session.plan = plan;
     this.inputs.get(client.sessionId).clear();
     this.world.setInput(session.entityId, NEUTRAL_INPUT);
-    client.send('prepareArea', message);
+    client.send('prepareArea', plan.message);
   }
   private areaReady(client: Client, value: unknown): void {
     const session = this.sessions.get(client.sessionId);
@@ -536,7 +498,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     if (
       data.worldEpoch !== this.state.worldEpoch ||
       data.mapVersion !== this.state.mapVersion ||
-      data.layoutRevision !== (this.staticPlacement?.publications.current.snapshot.revision ?? 1)
+      data.layoutRevision !== this.state.layoutRevision
     ) {
       client.send('problem', {
         code: data.worldEpoch !== this.state.worldEpoch ? 'STALE_WORLD' : 'LAYOUT_CHANGED',
@@ -551,20 +513,9 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     }
     const plan = session.plan;
     if (!plan || plan.message.prepareId !== data.prepareId) return;
-    if (plan.readyAt === undefined) {
-      if (performance.now() >= plan.deadline) {
-        this.expirePlan(client, session, 'PREPARE_TIMEOUT');
-        return;
-      }
-      plan.readyAt = performance.now();
-      plan.spawnDeadline ??= Math.min(
-        plan.readyAt + 5000,
-        plan.message.reason === 'spawn'
-          ? session.initialSpawn.startedAt + this.prepareTimeoutMs + 5000
-          : plan.deadline + 5000,
-      );
-      if (plan.message.reason === 'spawn')
-        session.initialSpawn.executionDeadline ??= plan.spawnDeadline;
+    if (!markPreparationReady(plan, session, performance.now())) {
+      this.expirePlan(client, session, 'PREPARE_TIMEOUT');
+      return;
     }
     this.tryCompletePlan(client, session);
   }
@@ -619,12 +570,12 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       }
       const position = { x: player.x, y: player.y, z: player.z };
       if (
-        !worldNeighborhood(this.definition.bounds, this.manifest.grid, position).every((id) =>
+        !worldNeighborhood(this.manifest.bounds, this.manifest.grid, position).every((id) =>
           cellIds.includes(id),
         )
       ) {
         if (performance.now() < plan.deadline)
-          this.createPlan(client, session, reason, plan.deadline, undefined, position);
+          this.createPlan(client, session, { reason, deadline: plan.deadline, position });
         else this.expirePlan(client, session, 'PREPARE_TIMEOUT');
         return;
       }
@@ -649,11 +600,17 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         : this.world.findDefaultPlayerSpawn(excludeId);
     if (!point) return; // Retry only until this stage's fixed execution deadline.
     if (
-      !worldNeighborhood(this.definition.bounds, this.manifest.grid, point).every((id) =>
+      !worldNeighborhood(this.manifest.bounds, this.manifest.grid, point).every((id) =>
         cellIds.includes(id),
       )
     ) {
-      this.createPlan(client, session, reason, plan.deadline, requestId, point, plan.busTravel);
+      this.createPlan(client, session, {
+        reason,
+        deadline: plan.deadline,
+        requestId,
+        position: point,
+        busTravel: plan.busTravel,
+      });
       return;
     }
     // No await between the final geometry check and body creation: contenders serialize here.
@@ -664,27 +621,16 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       }
       session.lastRespawn = performance.now();
       session.lastInput = { ...NEUTRAL_INPUT };
-      cancelAnimation(this.state.players.get(client.sessionId)!, this.state.serverTick);
       const projected = this.state.players.get(client.sessionId)!;
-      applyEntityState(projected, this.world.getPlayerState(session.entityId)!);
-      this.interest.upsert(projected);
+      cancelAnimation(projected, this.state.serverTick);
+      this.projection.updateEntity(projected, this.world.getPlayerState(session.entityId)!);
     } else {
       const player = this.world.addPlayerAtPosition(session.entityId, point);
       if (!player) {
         if (saved) this.fallbackPosition(client, session, 'BLOCKED');
         return;
       }
-      const projected = new PlayerSchema();
-      applyEntityState(projected, player);
-      Object.assign(projected, {
-        sessionId: client.sessionId,
-        name: session.name,
-        color: session.color,
-        skinId: session.skinId,
-        connected: session.connected,
-      });
-      this.state.players.set(client.sessionId, projected);
-      this.interest.upsert(projected);
+      this.projection.addPlayer(client.sessionId, session, player);
       this.positionSpawns[saved ? 'saved' : 'default']++;
       session.initialSpawn.stage = 'spawned';
     }
@@ -722,7 +668,6 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     session: Session,
     ok: boolean,
     code?: ErrorCode,
-    finishAction = true,
   ): void {
     const plan = session.plan;
     if (!plan) return;
@@ -740,9 +685,10 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     };
     rememberResult(session.areaResults, prepareId, result);
     client?.send('areaResult', result);
+    // A replacement still owns this client's layout transition and outstanding action.
+    if (code === 'PLAN_REPLACED') return;
     this.finishClientLayout(client?.sessionId, session);
-    if (finishAction && requestId !== undefined)
-      this.rememberAction(client, session, requestId, ok, code);
+    if (requestId !== undefined) this.rememberAction(client, session, requestId, ok, code);
   }
   private expirePlan(client: Client, session: Session, code: ErrorCode): void {
     const reason = session.plan?.message.reason;
@@ -806,7 +752,10 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         session.appliedLayoutRevision !== this.state.layoutRevision &&
         this.layoutNeedsPreparation(session, { x: player.x, y: player.y, z: player.z })
       )
-        this.createPlan(client, session, 'layout', this.layoutTransition.deadline);
+        this.createPlan(client, session, {
+          reason: 'layout',
+          deadline: this.layoutTransition.deadline,
+        });
       if (session.plan) {
         this.inputs.get(sessionId).clear();
         this.world.setInput(session.entityId, NEUTRAL_INPUT);
@@ -831,20 +780,11 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     this.world.step(ctx.dt);
     this.physicsTime.record(performance.now() - physicsStart);
     const snapshot = this.world.getSnapshot();
-    const byId = new Map(snapshot.players.map((player) => [player.entityId, player]));
-    for (const player of this.state.players.values()) {
-      const actual = byId.get(player.entityId);
-      updatePlayerActivities(player, actual, this.state.serverTick + 1);
-      if (actual) {
-        applyEntityState(player, actual);
-        this.interest.upsert(player);
-      }
-    }
-    this.projectItems(snapshot.items);
+    this.projection.applySnapshot(snapshot, this.state.serverTick + 1);
     this.state.serverTick++;
     for (const impact of this.world.drainImpacts())
       this.publishWorldSound({ ...impact, kind: 'impact' });
-    this.items.step(this.state.serverTick);
+    this.items.step(this.state.serverTick, snapshot.items);
     if (now - this.lastPositionCapture >= 5000) {
       this.lastPositionCapture = now;
       for (const session of this.sessions.values())
@@ -967,13 +907,11 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       code = 'RATE_LIMITED';
     if (code) this.rememberAction(client, session, requestId, false, code);
     else
-      this.createPlan(
-        client,
-        session,
-        'respawn',
-        performance.now() + this.prepareTimeoutMs,
+      this.createPlan(client, session, {
+        reason: 'respawn',
+        deadline: performance.now() + this.prepareTimeoutMs,
         requestId,
-      );
+      });
   }
 
   /**
@@ -1018,15 +956,13 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     }
     if (code) this.rememberAction(client, session, requestId, false, code);
     else
-      this.createPlan(
-        client,
-        session,
-        'respawn',
-        performance.now() + this.prepareTimeoutMs,
+      this.createPlan(client, session, {
+        reason: 'respawn',
+        deadline: performance.now() + this.prepareTimeoutMs,
         requestId,
-        arrival,
-        true,
-      );
+        position: arrival,
+        busTravel: true,
+      });
   }
 
   private react(client: Client, request: unknown): void {
@@ -1355,7 +1291,10 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         changedCellIds: [],
       } satisfies LayoutChanged);
     }
-    this.createPlan(client, session, 'reconnect', performance.now() + this.prepareTimeoutMs);
+    this.createPlan(client, session, {
+      reason: 'reconnect',
+      deadline: performance.now() + this.prepareTimeoutMs,
+    });
   }
   onLeave(client: Client): void {
     const session = this.sessions.get(client.sessionId);
@@ -1367,9 +1306,8 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     if (player) cancelAnimation(player, this.state.serverTick);
     this.completePlan(undefined, session, false, 'WORLD_NOT_READY');
     this.interest.drop(client.sessionId);
-    this.interest.remove(session.entityId);
+    this.projection.removePlayer(client.sessionId);
     this.world.removePlayer(session.entityId);
-    this.state.players.delete(client.sessionId);
     this.sessions.delete(client.sessionId);
     if (session.auth && this.accountPlayers.get(session.auth.accountId) === client.sessionId)
       this.accountPlayers.delete(session.auth.accountId);
@@ -1411,7 +1349,6 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     const p = this.staticPlacement!.publications;
     const previous = p.previous!;
     const changed = new Set(changedCellIds);
-    this.definition = p.current.definition;
     this.manifest = p.current.manifest;
     this.state.mapVersion = this.manifest.mapVersion;
     this.state.simulationConfigHash = this.manifest.simulationConfigHash;
@@ -1450,36 +1387,22 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       const oldPlan = session.plan;
       if (!oldPlan && player && !this.layoutTouches({ x: player.x, y: player.y, z: player.z }))
         continue;
-      const reason = player
-        ? oldPlan?.message.reason === 'reconnect'
-          ? 'reconnect'
-          : oldPlan?.message.reason === 'respawn'
-            ? 'respawn'
-            : 'layout'
-        : 'spawn';
-      const deadline = !player
-        ? session.initialSpawn.deadline
-        : oldPlan && reason !== 'layout'
-          ? Math.min(oldPlan.deadline, this.layoutTransition.deadline)
-          : this.layoutTransition.deadline;
       this.createPlan(
         client,
         session,
-        reason,
-        deadline,
-        reason === 'respawn' ? oldPlan?.message.requestId : undefined,
+        preparationAfterLayoutChange(session, !!player, this.layoutTransition.deadline),
       );
     }
     this.finishLayoutTransition();
   }
   private layoutTouches(position: Vec3): boolean {
-    return worldNeighborhood(this.definition.bounds, this.manifest.grid, position).some((id) =>
+    return worldNeighborhood(this.manifest.bounds, this.manifest.grid, position).some((id) =>
       this.layoutTransition?.changed.has(id),
     );
   }
   private layoutNeedsPreparation(session: Session, position: Vec3): boolean {
     const prepared = session.preparedLayout;
-    return worldNeighborhood(this.definition.bounds, this.manifest.grid, position).some(
+    return worldNeighborhood(this.manifest.bounds, this.manifest.grid, position).some(
       (id) =>
         this.layoutTransition?.changed.has(id) &&
         (prepared?.revision !== this.state.layoutRevision || !prepared.cellIds.includes(id)),
@@ -1571,23 +1494,6 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       this.itemRequests--;
     }
   }
-  private projectItems(items: ItemState[]) {
-    const ids = new Set(items.map((i) => i.entityId));
-    for (const id of this.state.items.keys())
-      if (!ids.has(id)) {
-        this.interest.remove(id);
-        this.state.items.delete(id);
-      }
-    for (const item of items) {
-      let schema = this.state.items.get(item.entityId);
-      if (!schema) {
-        schema = new EntitySchema();
-        this.state.items.set(item.entityId, schema);
-      }
-      applyEntityState(schema, item);
-      this.interest.upsert(schema);
-    }
-  }
   private persistenceStatus() {
     const wasPaused = this.state.paused;
     this.state.paused = this.items.paused;
@@ -1604,7 +1510,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       for (const player of this.state.players.values())
         cancelAnimation(player, this.state.serverTick);
     if (wasPaused && !this.state.paused) {
-      this.projectItems(this.world.getSnapshot().items);
+      this.projection.applyItems(this.world.getSnapshot().items);
       for (const id of this.sessions.keys()) this.inputs.get(id).clear();
       this.broadcast('resync', { serverTick: this.state.serverTick });
     }
@@ -1671,7 +1577,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
             return 'WORLD_NOT_READY';
         },
       );
-      this.projectItems(this.world.getSnapshot().items);
+      this.projection.applyItems(this.world.getSnapshot().items);
       await this.sendInventory(client);
       respond(result);
     } catch {

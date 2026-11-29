@@ -1,6 +1,7 @@
 import {
   canonicalJson,
   ITEM_SAVE_INTERVAL_MS,
+  TICK_RATE,
   type InventoryView,
   type ItemCommand,
   type ItemError,
@@ -202,9 +203,9 @@ export class ItemRuntime {
       this.statusChanged();
     });
   }
-  step(tick: number) {
+  step(tick: number, snapshotItems?: readonly ItemState[]) {
     if (this.paused || this.saving) return;
-    const items = this.world.getSnapshot().items;
+    const items = snapshotItems ?? this.world.getSnapshot().items;
     const liveIds = new Set(items.map((i) => i.entityId));
     for (const id of this.saved.keys()) if (!liveIds.has(id)) this.saved.delete(id);
     const stopped = items.some((i) => {
@@ -230,7 +231,7 @@ export class ItemRuntime {
       );
     });
     this.previous = new Map(items.map((i) => [i.entityId, i]));
-    if (!stopped && tick - this.lastCapture < (ITEM_SAVE_INTERVAL_MS * 60) / 1000) return;
+    if (!stopped && tick - this.lastCapture < (ITEM_SAVE_INTERVAL_MS * TICK_RATE) / 1000) return;
     this.lastCapture = tick;
     const dirty = items.filter((i) => this.saved.get(i.entityId) !== canonicalJson(i));
     this.saving = true;

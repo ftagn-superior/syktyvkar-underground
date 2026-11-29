@@ -1,6 +1,6 @@
 import { StateView } from '@colyseus/schema';
 import type { Client } from '@colyseus/core';
-import { INTEREST_RADII, type Vec3, type WorldGrid } from '@su/contracts';
+import { INTEREST_RADII, type WorldGrid } from '@su/contracts';
 import type { EntitySchema } from '@su/protocol';
 
 type Entry = { entity: EntitySchema; key: string };
@@ -15,11 +15,14 @@ export class DynamicInterest {
   private removals = 0;
   private updates = 0;
   constructor(private readonly grid: WorldGrid) {}
-  private key(x: number, z: number) {
-    return `${Math.floor((x - this.grid.origin.x) / this.grid.cellSize)}_${Math.floor((z - this.grid.origin.z) / this.grid.cellSize)}`;
+  private column(x: number) {
+    return Math.floor((x - this.grid.origin.x) / this.grid.cellSize);
+  }
+  private row(z: number) {
+    return Math.floor((z - this.grid.origin.z) / this.grid.cellSize);
   }
   upsert(entity: EntitySchema): void {
-    const key = this.key(entity.x, entity.z);
+    const key = `${this.column(entity.x)}_${this.row(entity.z)}`;
     const previous = this.entries.get(entity.entityId);
     if (previous && previous.entity !== entity)
       throw new Error(`Changed live entity reference: ${entity.entityId}`);
@@ -46,19 +49,18 @@ export class DynamicInterest {
     this.removeBucket(entry.key, id);
     this.entries.delete(id);
   }
-  private candidates(position: Vec3) {
+  private *candidates(position: EntitySchema): Iterable<string> {
     const radius = INTEREST_RADII.leave;
-    const [minX, minZ] = this.key(position.x - radius, position.z - radius)
-      .split('_')
-      .map(Number);
-    const [maxX, maxZ] = this.key(position.x + radius, position.z + radius)
-      .split('_')
-      .map(Number);
-    const ids = new Set<string>();
-    for (let x = minX; x <= maxX; x++)
-      for (let z = minZ; z <= maxZ; z++)
-        for (const id of this.buckets.get(`${x}_${z}`) ?? []) ids.add(id);
-    return ids;
+    const minX = this.column(position.x - radius);
+    const maxX = this.column(position.x + radius);
+    const minZ = this.row(position.z - radius);
+    const maxZ = this.row(position.z + radius);
+    for (let x = minX; x <= maxX; x++) {
+      for (let z = minZ; z <= maxZ; z++) {
+        const bucket = this.buckets.get(`${x}_${z}`);
+        if (bucket) yield* bucket;
+      }
+    }
   }
   /** Set before JOIN's full state. Reconnection deliberately starts without old hysteresis. */
   reset(client: Client, ownId: string): void {
@@ -77,7 +79,7 @@ export class DynamicInterest {
       const wanted = new Set<string>();
       if (own) {
         wanted.add(observer.ownId);
-        for (const id of this.candidates({ x: own.x, y: own.y, z: own.z })) {
+        for (const id of this.candidates(own)) {
           const entity = this.entries.get(id)!.entity;
           const radius = observer.visible.has(id) ? INTEREST_RADII.leave : INTEREST_RADII.enter;
           if ((entity.x - own.x) ** 2 + (entity.z - own.z) ** 2 <= radius ** 2) wanted.add(id);

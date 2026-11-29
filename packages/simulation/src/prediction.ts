@@ -1,6 +1,4 @@
 import {
-  normalizeInput,
-  NEUTRAL_INPUT,
   type MoveInput,
   type ItemPose,
   type Vec3,
@@ -29,7 +27,7 @@ export class PredictionWorld {
   }
   step(input: MoveInput, dt = 1 / this.world.definition.simulation.tickRate): PlayerState {
     if (!this.ownId) throw new Error('Prediction needs an authoritative state before stepping');
-    this.world.characters.get(this.ownId)!.input = normalizeInput(input) ?? { ...NEUTRAL_INPUT };
+    this.world.characters.get(this.ownId)!.input = input;
     this.world.advance(dt);
     return this.getState();
   }

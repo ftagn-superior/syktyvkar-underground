@@ -14,10 +14,6 @@ import {
   PhysicsMotionType,
   PhysicsPrestepType,
 } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin.js';
-import {
-  PhysicsCharacterController,
-  CharacterSupportedState,
-} from '@babylonjs/core/Physics/v2/characterController.js';
 import { PhysicsEngine } from '@babylonjs/core/Physics/v2/physicsEngine.js';
 import { PhysicsRaycastResult } from '@babylonjs/core/Physics/physicsRaycastResult.js';
 import { ShapeCastResult } from '@babylonjs/core/Physics/shapeCastResult.js';
@@ -31,11 +27,12 @@ import {
   queryShapeSupports,
   type ItemSupportSweep,
 } from './item-support-query.js';
-import { ImpactCollector } from './impacts.js';
+import { HavokContacts } from './havok-contacts.js';
+import { SimulatedCharacter, MAX_PLAYER_SLOPE_COSINE } from './simulated-character.js';
+import { plain, rotation, vector } from './physics-pose.js';
 import {
   canonicalJson,
   buildingBounds,
-  NEUTRAL_INPUT,
   ITEM_REACH,
   initialItemState,
   itemShapeParts,
@@ -45,10 +42,8 @@ import {
   type ItemPose,
   type ItemError,
   type StaticPlacementError,
-  normalizeInput,
   validPose,
   type EntityDefinition,
-  type MoveInput,
   type PlayerState,
   type Quat,
   type SimulationSnapshot,
@@ -74,13 +69,7 @@ function loadHavok(wasmBinary?: WasmBinary) {
       : {},
   ));
 }
-const vector = (v: Vec3) => new Vector3(v.x, v.y, v.z);
-const plain = (v: Vec3): Vec3 => ({ x: v.x, y: v.y, z: v.z });
-const rotation = (q: Quat): Quat => ({ x: q.x, y: q.y, z: q.z, w: q.w });
-const zero = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const identity = (): Quat => ({ x: 0, y: 0, z: 0, w: 1 });
-const down = new Vector3(0, -1, 0);
-const MAX_PLAYER_SLOPE_COSINE = 0.5;
 const PLAYER_SPAWN_PENETRATION = 0.005;
 const ITEM_PLACEMENT_PENETRATION = 0.01;
 
@@ -103,24 +92,13 @@ interface BodyRecord {
   recovering?: boolean;
 }
 type ItemBodyRecord = BodyRecord & { item: ItemState };
-interface CharacterRecord {
-  controller: PhysicsCharacterController;
-  body: PhysicsBody;
-  input: MoveInput;
-  revision: number;
-  yaw: number;
-  grounded: boolean;
-  /** Множитель скорости от `/speed`, общий для ходьбы и бега. */
-  speedScale: number;
-}
-
 /** Renderer-free physics adapter. Only advance() can advance the common world. */
 export class PhysicsWorld {
   readonly engine: NullEngine;
   readonly scene: Scene;
   readonly plugin: HavokPlugin;
   readonly physics: PhysicsEngine;
-  readonly characters = new Map<string, CharacterRecord>();
+  readonly characters = new Map<string, SimulatedCharacter>();
   readonly objects = new Map<string, BodyRecord>();
   /** The same records indexed for dynamic work; static city geometry never enters these loops. */
   private readonly items = new Map<string, ItemBodyRecord>();
@@ -136,13 +114,7 @@ export class PhysicsWorld {
     { version: string; signature: string; references: number; building: boolean }
   >();
   disposed = false;
-  private readonly impacts = new ImpactCollector();
-  private readonly impactBodyIds = new WeakMap<PhysicsBody, number>();
-  private nextImpactBodyId = 0;
-  private readonly impactMotion = new Map<
-    PhysicsBody,
-    { velocity: Vector3; angular: Vector3; center: Vector3 }
-  >();
+  private readonly contacts?: HavokContacts;
   constructor(
     readonly definition: WorldDefinition | WorldHeader,
     havok: Awaited<ReturnType<typeof HavokPhysics>>,
@@ -159,36 +131,10 @@ export class PhysicsWorld {
     this.scene.useRightHandedSystem = true;
     this.gravity = vector(definition.simulation.gravity);
     this.plugin = new HavokPlugin(true, havok);
-    if (!prediction)
-      this.plugin.onCollisionObservable.add((event) => {
-        if (!event.point || !event.normal) return;
-        const a = this.objects.get(event.collider.transformNode.name);
-        const b = this.objects.get(event.collidedAgainst.transformNode.name);
-        const item = a?.item ? a : b?.item ? b : undefined;
-        if (!item?.item) return;
-        const relative = this.impactVelocity(event.collider, event.point).subtract(
-          this.impactVelocity(event.collidedAgainst, event.point),
-        );
-        this.impacts.record(
-          this.impactPair(event.collider, event.collidedAgainst),
-          {
-            entityId: item.definition.entityId,
-            typeId: item.item.typeId,
-            position: plain(event.point),
-          },
-          event.impulse,
-          Math.max(0, Vector3.Dot(relative, event.normal)),
-        );
-      });
+    if (!prediction) this.contacts = new HavokContacts(this.plugin, this.items);
     this.scene.enablePhysics(this.gravity, this.plugin);
     this.physics = this.scene.getPhysicsEngine() as PhysicsEngine;
-    const { height, radius } = definition.simulation.character;
-    this.spawnShape = new PhysicsShapeCapsule(
-      new Vector3(0, height / 2 - radius, 0),
-      new Vector3(0, -height / 2 + radius, 0),
-      radius,
-      this.scene,
-    );
+    this.spawnShape = this.createPlayerCapsule();
     this.buildings = new BuildingColliders(this.scene);
     try {
       if ('entities' in definition) {
@@ -302,92 +248,33 @@ export class PhysicsWorld {
     }
     return { node, body, shape, definition, revision: 0 };
   }
-  createCharacter(id: string, position: Vec3, state?: PlayerState): CharacterRecord {
-    const config = this.definition.simulation.character;
-    const controller = new PhysicsCharacterController(
-      vector(position),
-      { capsuleHeight: config.height, capsuleRadius: config.radius },
+  private createPlayerCapsule(): PhysicsShapeCapsule {
+    const { height, radius } = this.definition.simulation.character;
+    return new PhysicsShapeCapsule(
+      new Vector3(0, height / 2 - radius, 0),
+      new Vector3(0, -height / 2 + radius, 0),
+      radius,
       this.scene,
     );
-    controller.characterMass = config.mass;
-    controller.characterStrength = 500;
-    const speedScale = state?.speedScale ?? 1;
-    controller.maxCharacterSpeedForSolver = config.sprintSpeed * speedScale;
-    controller.keepDistance = 0.015;
-    controller.keepContactTolerance = 0.05;
-    controller.maxStepHeight = 0;
-    controller.maxSlopeCosine = MAX_PLAYER_SLOPE_COSINE;
-    controller.setVelocity(vector(state?.velocity ?? zero()));
-    // The public registry identifies the controller's engine-owned proxy without accessing private fields.
-    const body = this.physics
-      .getBodies()
-      .find((candidate) => candidate.shape === controller.shape)!;
-    body.transformNode.name = id;
-    if (!this.prediction)
-      controller.onTriggerCollisionObservable.add((event) => {
-        const item = this.objects.get(event.collider.transformNode.name);
-        if (!item?.item) return;
-        const impulse = event.impulse.length();
-        if (impulse <= 0) return;
-        const direction = event.impulse.scale(1 / impulse);
-        const relative = this.impactVelocity(body, event.impulsePosition).subtract(
-          this.impactVelocity(event.collider, event.impulsePosition),
-        );
-        this.impacts.record(
-          this.impactPair(body, event.collider),
-          {
-            entityId: item.definition.entityId,
-            typeId: item.item.typeId,
-            position: plain(event.impulsePosition),
-            actorId: id,
-          },
-          impulse,
-          Math.max(0, Vector3.Dot(relative, direction)),
-          true,
-        );
-      });
-    const q = state?.rotation;
-    const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : 0;
-    const record = {
-      controller,
-      body,
-      input: { ...NEUTRAL_INPUT },
-      revision: state?.revision ?? 0,
-      yaw,
-      grounded: state?.grounded ?? false,
-      speedScale,
-    };
-    this.characters.set(id, record);
-    return record;
   }
-  /** Меняет скорость без пересоздания контроллера; `restoreCharacter` переносит её через состояние. */
+  createCharacter(id: string, position: Vec3, state?: PlayerState) {
+    const character = new SimulatedCharacter(id, position, this.definition, this.scene, state);
+    this.contacts?.watchCharacter(id, character.controller, character.body);
+    this.characters.set(id, character);
+    return character;
+  }
   setCharacterSpeedScale(id: string, speedScale: number): boolean {
-    const record = this.characters.get(id);
-    if (!record || !Number.isFinite(speedScale) || speedScale <= 0) return false;
-    record.speedScale = speedScale;
-    record.controller.maxCharacterSpeedForSolver =
-      this.definition.simulation.character.sprintSpeed * speedScale;
-    return true;
+    return this.characters.get(id)?.setSpeedScale(speedScale) ?? false;
   }
   removeCharacter(id: string) {
-    this.impacts.clear(true);
+    this.contacts?.impacts.clear(true);
     this.characters.get(id)?.controller.dispose();
     this.characters.delete(id);
   }
   state(id: string): PlayerState {
     const player = this.characters.get(id);
     if (!player) throw new Error(`Unknown character: ${id}`);
-    return {
-      entityId: id,
-      kind: 'player',
-      revision: player.revision,
-      position: plain(player.controller.getPosition()),
-      rotation: rotation(Quaternion.RotationAxis(Vector3.UpReadOnly, player.yaw)),
-      velocity: plain(player.controller.getVelocity()),
-      angularVelocity: zero(),
-      grounded: player.grounded,
-      ...(player.speedScale === 1 ? {} : { speedScale: player.speedScale }),
-    };
+    return player.state();
   }
   private itemState(record: ItemBodyRecord): ItemState {
     return {
@@ -405,8 +292,8 @@ export class PhysicsWorld {
     if (this.prediction) throw new Error('Authoritative snapshot requires the full server world');
     return {
       scope: 'authoritative',
-      players: [...this.characters.keys()].map((id) => this.state(id)),
-      items: [...this.items.values()].map((record) => this.itemState(record)),
+      players: Array.from(this.characters.values(), (character) => character.state()),
+      items: Array.from(this.items.values(), (record) => this.itemState(record)),
     };
   }
   /** Restoring through public controller construction drops stale contact manifolds. */
@@ -415,7 +302,7 @@ export class PhysicsWorld {
     this.createCharacter(state.entityId, state.position, state);
   }
   teleport(body: PhysicsBody, node: TransformNode, position: Vec3, q: Quat = identity()) {
-    this.impacts.clear(true);
+    this.contacts?.impacts.clear(true);
     node.position.copyFrom(vector(position));
     node.rotationQuaternion = new Quaternion(q.x, q.y, q.z, q.w);
     node.computeWorldMatrix(true);
@@ -431,10 +318,10 @@ export class PhysicsWorld {
     const ids = new Set(snapshot.items.map((i) => i.entityId));
     for (const id of this.items.keys()) if (!ids.has(id)) this.removeItem(id);
     for (const item of snapshot.items) {
-      let record = this.objects.get(item.entityId);
+      const record = this.items.get(item.entityId);
       if (!record) {
         this.addItem(item);
-        record = this.objects.get(item.entityId)!;
+        continue;
       }
       this.teleport(record.body, record.node, item.position, item.rotation);
       record.revision = item.revision;
@@ -450,7 +337,6 @@ export class PhysicsWorld {
         remote.node.dispose();
         this.remotePlayers.delete(id);
       }
-    const { height, radius } = this.definition.simulation.character;
     for (const player of snapshot.players) {
       if (player.entityId === ownId) continue;
       let remote = this.remotePlayers.get(player.entityId);
@@ -458,12 +344,7 @@ export class PhysicsWorld {
         const node = new TransformNode(player.entityId, this.scene);
         node.position.copyFrom(vector(player.position));
         const body = new PhysicsBody(node, PhysicsMotionType.ANIMATED, false, this.scene);
-        const shape = new PhysicsShapeCapsule(
-          new Vector3(0, height / 2 - radius, 0),
-          new Vector3(0, -height / 2 + radius, 0),
-          radius,
-          this.scene,
-        );
+        const shape = this.createPlayerCapsule();
         body.shape = shape;
         remote = { node, body, shape };
         this.remotePlayers.set(player.entityId, remote);
@@ -510,29 +391,50 @@ export class PhysicsWorld {
   }
   overlaps(shape: PhysicsShape, position: Vec3, ignoreBody?: PhysicsBody): boolean {
     if (this.buildings.contains(position)) return true;
-    return this.proximity(shape, position, 0.005, ignoreBody).hasHit;
+    return this.proximity(shape, vector(position), Quaternion.Identity(), 0.005, ignoreBody).hasHit;
   }
   private proximity(
     shape: PhysicsShape,
-    position: Vec3,
+    position: Vector3,
+    rotation: Quaternion,
     maxDistance: number,
     ignoreBody?: PhysicsBody,
   ): ProximityCastResult {
-    const inputResult = new ProximityCastResult();
     const hitResult = new ProximityCastResult();
     this.plugin.shapeProximity(
       {
         shape,
-        position: vector(position),
-        rotation: Quaternion.Identity(),
+        position,
+        rotation,
         maxDistance,
         shouldHitTriggers: false,
         ignoreBody,
       },
-      inputResult,
+      new ProximityCastResult(),
       hitResult,
     );
     return hitResult;
+  }
+  private supportBelow(
+    shape: PhysicsShape,
+    position: Vector3,
+    rotation: Quaternion,
+    ignoreBody?: PhysicsBody,
+  ): ShapeCastResult {
+    const support = new ShapeCastResult();
+    this.plugin.shapeCast(
+      {
+        shape,
+        rotation,
+        startPosition: position.add(new Vector3(0, 0.02, 0)),
+        endPosition: position.add(new Vector3(0, -0.06, 0)),
+        shouldHitTriggers: false,
+        ignoreBody,
+      },
+      new ShapeCastResult(),
+      support,
+    );
+    return support;
   }
   /** Read-only queries at the exact body center; authoring spawn points use spawnPosition(). */
   checkPlayerSpawnPosition(center: Vec3, excludeId?: string): PlayerSpawnCheck {
@@ -550,23 +452,12 @@ export class PhysicsWorld {
     // Mesh queries see surfaces only, so also reject a capsule enclosed by a solid.
     if (this.buildings.contains(center)) return { ok: false, reason: 'BLOCKED' };
     const ignoreBody = this.characters.get(excludeId ?? '')?.body;
-    const overlap = this.proximity(this.spawnShape, center, 0, ignoreBody);
+    const position = vector(center);
+    const upright = Quaternion.Identity();
+    const overlap = this.proximity(this.spawnShape, position, upright, 0, ignoreBody);
     if (overlap.hasHit && overlap.hitDistance < -PLAYER_SPAWN_PENETRATION)
       return { ok: false, reason: 'BLOCKED' };
-    const position = vector(center);
-    const support = new ShapeCastResult();
-    this.plugin.shapeCast(
-      {
-        shape: this.spawnShape,
-        rotation: Quaternion.Identity(),
-        startPosition: position.add(new Vector3(0, 0.02, 0)),
-        endPosition: position.add(new Vector3(0, -0.06, 0)),
-        shouldHitTriggers: false,
-        ignoreBody,
-      },
-      new ShapeCastResult(),
-      support,
-    );
+    const support = this.supportBelow(this.spawnShape, position, upright, ignoreBody);
     if (!support.hasHit) return { ok: false, reason: 'NO_SUPPORT' };
     // Only retained world geometry is stable: sleeping items and players remain dynamic.
     if (!support.body || !this.staticReferences.has(support.body.transformNode.name))
@@ -593,98 +484,18 @@ export class PhysicsWorld {
   advance(dt: number) {
     if (this.disposed) throw new Error('Physics world is disposed');
     if (!Number.isFinite(dt) || dt <= 0 || dt > 0.1) throw new Error('Invalid physics timestep');
-    if (!this.prediction) {
-      this.impacts.beginStep(dt);
-      this.impactMotion.clear();
-      for (const record of this.items.values())
-        this.impactMotion.set(record.body, {
-          velocity: record.body.getLinearVelocity(),
-          angular: record.body.getAngularVelocity(),
-          center: record.node.position.clone(),
-        });
-    }
-    for (const record of this.characters.values()) {
-      const input = normalizeInput(record.input) ?? NEUTRAL_INPUT;
-      const config = this.definition.simulation.character;
-      const speed = (input.sprint ? config.sprintSpeed : config.speed) * record.speedScale;
-      const wasGrounded = record.grounded;
-      const support = record.controller.checkSupport(dt, down);
-      record.grounded = support.supportedState === CharacterSupportedState.SUPPORTED;
-      const normal = support.averageSurfaceNormal;
-      const vertical =
-        record.grounded && normal.y >= record.controller.maxSlopeCosine
-          ? support.averageSurfaceVelocity.y -
-            ((normal.x * input.moveX + normal.z * input.moveZ) * speed) / normal.y
-          : record.controller.getVelocity().y + this.gravity.y * dt;
-      record.controller.setVelocity(
-        new Vector3(input.moveX * speed, vertical, input.moveZ * speed),
-      );
-      if (!this.prediction)
-        this.impactMotion.set(record.body, {
-          velocity: record.controller.getVelocity().clone(),
-          angular: Vector3.Zero(),
-          center: record.controller.getPosition().clone(),
-        });
-      if (input.facingYaw !== undefined) record.yaw = input.facingYaw;
-      else if (Math.hypot(input.moveX, input.moveZ) > 0.001)
-        record.yaw = Math.atan2(input.moveX, input.moveZ);
-      record.controller.integrate(dt, support, this.gravity);
-      // At a convex change of slope a tangent velocity can leave the ground even
-      // without a jump. Sweep the whole capsule down over at most one walkable
-      // step, using the same colliders on the server and during prediction.
-      if (
-        (wasGrounded || record.grounded) &&
-        !support.isSurfaceDynamic &&
-        (vertical < -0.001 || !record.grounded)
-      ) {
-        const position = record.controller.getPosition();
-        const distance = speed * Math.hypot(input.moveX, input.moveZ) * dt * 0.6 + 0.05;
-        const hit = new ShapeCastResult();
-        this.plugin.shapeCast(
-          {
-            shape: record.controller.shape,
-            rotation: Quaternion.Identity(),
-            startPosition: position,
-            endPosition: position.add(new Vector3(0, -distance, 0)),
-            shouldHitTriggers: false,
-            ignoreBody: record.body,
-          },
-          new ShapeCastResult(),
-          hit,
-        );
-        if (
-          hit.hasHit &&
-          hit.hitNormal.y >= record.controller.maxSlopeCosine &&
-          hit.body?.getMotionType() === PhysicsMotionType.STATIC
-        ) {
-          const drop = hit.hitFraction * distance - record.controller.keepDistance;
-          if (drop > 0.001) record.controller.setPosition(position.add(new Vector3(0, -drop, 0)));
-          record.grounded = true;
-        }
-      }
-    }
+    this.contacts?.beginStep(dt);
+    for (const character of this.characters.values())
+      character.advance(dt, this.gravity, this.plugin, this.contacts);
     this.plugin.executeStep(dt, this.physics.getBodies());
     if (!this.prediction) this.returnLostItems();
-    if (!this.prediction) this.impacts.endStep();
-  }
-  private impactPair(a: PhysicsBody, b: PhysicsBody): string {
-    for (const body of [a, b])
-      if (!this.impactBodyIds.has(body)) this.impactBodyIds.set(body, ++this.nextImpactBodyId);
-    const aa = this.impactBodyIds.get(a)!,
-      bb = this.impactBodyIds.get(b)!;
-    return aa < bb ? `${aa}/${bb}` : `${bb}/${aa}`;
-  }
-  private impactVelocity(body: PhysicsBody, point: Vector3): Vector3 {
-    const motion = this.impactMotion.get(body);
-    return motion
-      ? motion.velocity.add(Vector3.Cross(motion.angular, point.subtract(motion.center)))
-      : Vector3.Zero();
+    this.contacts?.impacts.endStep();
   }
   drainImpacts() {
-    return this.impacts.drain();
+    return this.contacts?.impacts.drain() ?? [];
   }
   suppressImpacts(entityId: string, seconds = 0.25) {
-    this.impacts.suppress(entityId, seconds);
+    this.contacts?.impacts.suppress(entityId, seconds);
   }
   addItem(state: ItemState) {
     if (this.objects.has(state.entityId)) throw new Error('Duplicate physical item');
@@ -714,7 +525,7 @@ export class PhysicsWorld {
   removeItem(id: string) {
     const record = this.objects.get(id);
     if (!record?.item) return;
-    this.impacts.clear(true);
+    this.contacts?.impacts.clear(true);
     record.body.dispose();
     record.shape.dispose();
     record.node.dispose();
@@ -732,7 +543,7 @@ export class PhysicsWorld {
       }
   }
   replaceItems(items: ItemState[]) {
-    this.impacts.clear();
+    this.contacts?.impacts.clear();
     for (const id of this.items.keys()) this.removeItem(id);
     for (const item of items) this.addItem(item);
   }
@@ -754,16 +565,18 @@ export class PhysicsWorld {
     const player = this.characters.get(playerId);
     if (!player) return 'WORLD_NOT_READY';
     const from = player.controller.getPosition();
-    if (Vector3.Distance(from, vector(position)) > ITEM_REACH) return 'OUT_OF_REACH';
+    const to = vector(position);
+    const distance = Vector3.Distance(from, to);
+    if (distance > ITEM_REACH) return 'OUT_OF_REACH';
     const hit = new PhysicsRaycastResult();
-    this.plugin.raycast(from, vector(position), hit, {
+    this.plugin.raycast(from, to, hit, {
       ignoreBody: player.body,
       shouldHitTriggers: false,
     });
     if (
       hit.hasHit &&
       hit.body !== this.objects.get(targetId ?? '')?.body &&
-      hit.hitDistance < Vector3.Distance(from, vector(position)) - 0.02
+      hit.hitDistance < distance - 0.02
     )
       return 'BLOCKED';
   }
@@ -822,29 +635,11 @@ export class PhysicsWorld {
     }
     const shape = createItemShape(type, this.scene);
     try {
-      const input = new ProximityCastResult(),
-        hit = new ProximityCastResult();
       const ignoreBody = this.objects.get(ignoreId ?? '')?.body;
-      this.plugin.shapeProximity(
-        { shape, position: p, rotation: q, maxDistance: 0, shouldHitTriggers: false, ignoreBody },
-        input,
-        hit,
-      );
+      const hit = this.proximity(shape, p, q, 0, ignoreBody);
       if (hit.hasHit && hit.hitDistance < -ITEM_PLACEMENT_PENETRATION) return 'BLOCKED';
       if (!requireSupport) return;
-      const support = new ShapeCastResult();
-      this.plugin.shapeCast(
-        {
-          shape,
-          rotation: q,
-          startPosition: p.add(new Vector3(0, 0.02, 0)),
-          endPosition: p.add(new Vector3(0, -0.06, 0)),
-          shouldHitTriggers: false,
-          ignoreBody,
-        },
-        new ShapeCastResult(),
-        support,
-      );
+      const support = this.supportBelow(shape, p, q, ignoreBody);
       if (
         !support.hasHit ||
         support.hitNormal.y < 0.4 ||
@@ -929,18 +724,7 @@ export class PhysicsWorld {
       this.scene,
     );
     try {
-      const hit = new ProximityCastResult();
-      this.plugin.shapeProximity(
-        {
-          shape,
-          position: center,
-          rotation: orientation,
-          maxDistance: 0,
-          shouldHitTriggers: false,
-        },
-        new ProximityCastResult(),
-        hit,
-      );
+      const hit = this.proximity(shape, center, orientation, 0);
       if (hit.hasHit && hit.hitDistance < -0.005) return 'BLOCKED';
     } finally {
       shape.dispose();
@@ -952,7 +736,7 @@ export class PhysicsWorld {
   /** Authoritative worlds retain a single initial reference for each complete instance. */
   removeStatic(entityId: string) {
     this.releaseStatic(entityId);
-    this.impacts.clear(true);
+    this.contacts?.impacts.clear(true);
   }
   /**
    * Stage changed buildings between fixed steps; native shapes remain inactive until commit.
@@ -1030,7 +814,7 @@ export class PhysicsWorld {
         staged.transferTo(this.buildings);
         this.staticReferences = references;
         Object.assign(this.definition, definition);
-        this.impacts.clear(true);
+        this.contacts?.impacts.clear(true);
       },
       dispose: () => {
         if (!pending) return;
@@ -1105,8 +889,7 @@ export class PhysicsWorld {
     }
   }
   dispose() {
-    this.impacts.clear();
-    this.impactMotion.clear();
+    this.contacts?.dispose();
     if (this.disposed) return;
     this.disposed = true;
     for (const id of [...this.characters.keys()]) this.removeCharacter(id);

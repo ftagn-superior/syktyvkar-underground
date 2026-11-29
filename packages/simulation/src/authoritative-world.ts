@@ -1,6 +1,4 @@
 import {
-  NEUTRAL_INPUT,
-  normalizeInput,
   type ItemState,
   type BuildingInstance,
   type BuildingPhysicsAsset,
@@ -54,7 +52,7 @@ export class AuthoritativeWorld {
   }
   setInput(id: string, input: MoveInput) {
     const character = this.world.characters.get(id);
-    if (character) character.input = normalizeInput(input) ?? { ...NEUTRAL_INPUT };
+    if (character) character.input = input;
   }
   step(dt = 1 / this.world.definition.simulation.tickRate) {
     this.world.advance(dt);
@@ -119,19 +117,10 @@ export class AuthoritativeWorld {
     return this.world.overlaps(this.world.spawnShape, position);
   }
   respawnPlayer(id: string, spawn?: Vec3): boolean {
-    const character = this.world.characters.get(id);
-    if (!character) return false;
+    if (!this.world.characters.has(id)) return false;
     const position = this.world.findSpawn(id, spawn, false);
     if (!position) return false;
-    const next = {
-      ...this.world.state(id),
-      position,
-      revision: character.revision + 1,
-      velocity: { x: 0, y: 0, z: 0 },
-      grounded: false,
-    };
-    this.world.restoreCharacter(next);
-    this.setInput(id, NEUTRAL_INPUT);
+    this.resetPlayerAt(id, position);
     return true;
   }
   /**
@@ -168,17 +157,20 @@ export class AuthoritativeWorld {
     return found.find((p) => p.y <= lowest + 0.5);
   }
   respawnPlayerAtPosition(id: string, center: Vec3): boolean {
-    const character = this.world.characters.get(id);
-    if (!character || !this.world.checkPlayerSpawnPosition(center, id).ok) return false;
+    if (!this.world.characters.has(id) || !this.world.checkPlayerSpawnPosition(center, id).ok)
+      return false;
+    this.resetPlayerAt(id, center);
+    return true;
+  }
+  private resetPlayerAt(id: string, center: Vec3): void {
+    const player = this.world.state(id);
     this.world.restoreCharacter({
-      ...this.world.state(id),
+      ...player,
       position: { ...center },
-      revision: character.revision + 1,
+      revision: player.revision + 1,
       velocity: { x: 0, y: 0, z: 0 },
       grounded: false,
     });
-    this.setInput(id, NEUTRAL_INPUT);
-    return true;
   }
   diagnostics() {
     return {

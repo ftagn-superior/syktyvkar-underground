@@ -1,5 +1,7 @@
 import type { PlacementCatalogReference } from './placement-catalog.js';
+import type { BuildIdentity } from './build-identity.js';
 import type { ContentCatalogVersions } from './content-catalogs.js';
+import type { DayClock } from './day-clock.js';
 import type { StaticPlacementEffect } from './static-placement.js';
 import type { StaticRemovalEffect } from './static-removal.js';
 import type { CommandHelpEffect } from './commands.js';
@@ -10,7 +12,9 @@ import type { WorldPublicationInfo } from './static-placement.js';
 
 // v25 adds flag-based chat commands (`/help` sends a `commandHelp` effect) and `/speed`
 // (`PlayerSchema.speedPercent`) on top of v24 bus travel, LOD/HLOD and catalog versions.
-export const PROTOCOL_VERSION = 25;
+// v26 updates bus travel requests to explicit platform/direction selection.
+// v27 replicates the monotonic room clock start phase (`WorldState.dayStartPhaseMs`).
+export const PROTOCOL_VERSION = 27;
 export const PATCH_RATE = 20;
 export const MAX_PLAYERS = 8;
 export const INTEREST_RADII = { enter: 500, leave: 800 } as const;
@@ -20,6 +24,8 @@ export const RESPAWN_COOLDOWN_MS = 3000;
 export const PLAYER_COLORS = PROFILE_COLORS.map((color) => color.hex);
 
 export interface WorldInfo {
+  /** Additive HTTP diagnostics metadata. Older servers omit it; not part of join compatibility. */
+  serverBuild?: BuildIdentity | null;
   catalogVersions: ContentCatalogVersions;
   placementCatalog?: PlacementCatalogReference;
   assetReleaseVersion: string;
@@ -33,6 +39,12 @@ export interface WorldInfo {
   manifestUrl: string;
   maxPlayers: number;
   available: boolean;
+  /** Фаза игровых суток в момент создания комнаты (0..DAY_LENGTH_MS). */
+  dayStartPhaseMs?: number;
+  /** Время жизни комнаты (`clock.elapsedTime`) на момент ответа `/api/world`, мс. */
+  serverElapsedMs?: number;
+  /** Текущие игровые часы комнаты на момент ответа `/api/world`. */
+  dayClock?: DayClock;
 }
 export type ErrorCode =
   | 'AUTH_REQUIRED'
@@ -45,6 +57,8 @@ export type ErrorCode =
   | 'INVALID_INPUT'
   | 'INVALID_SKIN'
   | 'ANIMATION_NOT_ALLOWED'
+  | 'ANIMATION_NO_SPACE'
+  | 'ANIMATION_SKIN_UNSUPPORTED'
   | 'COMMAND_DISABLED'
   | 'UNKNOWN_COMMAND'
   | 'RATE_LIMITED'

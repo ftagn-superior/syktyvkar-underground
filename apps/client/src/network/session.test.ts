@@ -10,6 +10,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
   PROTOCOL_VERSION,
+  precipitationCode,
+  applyDayClockAction,
+  DEFAULT_WEATHER,
+  DEFAULT_DAY_CLOCK,
   canonicalJson,
   placementCatalogIdentity,
   type PlacementCatalog,
@@ -198,6 +202,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const instance of sessions.splice(0)) instance.dispose();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -382,6 +387,37 @@ describe('saved spawn resource preparation', () => {
     });
     await v.messages.get('prepareArea')!(fallback);
     expect(v.notice).toHaveBeenCalledTimes(1);
+    const trail = v.instance.diagnosticHistory.snapshot().transitions.records;
+    expect(trail.filter((e) => e.name === 'area.plan').map((e) => e.fields.spawnSource)).toEqual([
+      'saved',
+      'default',
+    ]);
+    expect(
+      trail.find((e) => e.name === 'area.result' && e.fields.prepareId === 'saved')?.fields.code,
+    ).toBe('PLAN_REPLACED');
+    expect(trail.find((e) => e.name === 'spawn.fallback')?.fields).toMatchObject({
+      from: 'saved',
+      to: 'default',
+      prepareId: 'fallback',
+    });
+    expect(trail.find((e) => e.name === 'area.result-ignored')?.fields).toMatchObject({
+      prepareId: 'saved',
+      reason: 'stale-plan',
+    });
+  });
+
+  it('continues the actual frame after an RTT diagnostic source throws', async () => {
+    const v = await joined();
+    Object.assign(v.room, {
+      clock: {
+        smoothedRtt: () => {
+          throw new Error('diagnostic source failed');
+        },
+      },
+    });
+    expect(() => v.frame()).not.toThrow();
+    expect(v.streamer.pumpFrame).toHaveBeenCalled();
+    expect(v.instance.diagnosticHistory.snapshot().samples.failures['network.sample']).toBe(1);
   });
 
   it('does not announce a fallback for an initially missing position', async () => {
@@ -1266,5 +1302,359 @@ describe('catalog discovery recovery', () => {
     await expect(instance.loadPlacementCatalog(reference)).rejects.toThrow('содержимое');
     expect(refresh).not.toHaveBeenCalled();
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('requests, caches, rate-limits, and invalidates the command catalog', async () => {
+    const messages = new Map<string, (value: unknown) => void>();
+    let reconnect: (() => void) | undefined;
+    const room = {
+      sessionId: 'self',
+      reconnectionToken: 'token',
+      reconnection: {},
+      state: { players: new Map(), items: new Map(), serverTick: 0 },
+      onStateChange: vi.fn(),
+      onDrop: vi.fn(),
+      onReconnect: (callback: () => void) => {
+        reconnect = callback;
+      },
+      onLeave: vi.fn(),
+      onError: vi.fn(),
+      onMessage: (name: string, callback: (value: unknown) => void) => messages.set(name, callback),
+      send: vi.fn(),
+      leave: vi.fn(async () => undefined),
+    };
+    mocks.reserve.mockResolvedValueOnce(room);
+    mocks.createPhysics.mockResolvedValueOnce({ ...physics(), syncRemote: vi.fn() });
+    let now = 2_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+
+    const instance = session();
+    const onCatalog = vi.fn();
+    instance.onCommandCatalog = onCatalog;
+    await instance.load();
+    instance.markPrepared();
+    await instance.join();
+
+    // Outside active play state no catalog request is sent.
+    expect(instance.commands()).toBeUndefined();
+    expect(room.send).not.toHaveBeenCalledWith('requestCommands');
+
+    instance.state = 'playing';
+    expect(instance.commands()).toBeUndefined();
+    expect(room.send).toHaveBeenCalledWith('requestCommands');
+
+    // Immediate repeat call is rate-limited to 1/s.
+    now += 500;
+    expect(instance.commands()).toBeUndefined();
+    expect(room.send.mock.calls.filter(([type]) => type === 'requestCommands')).toHaveLength(1);
+
+    // After 1s another request may go out.
+    now += 500;
+    expect(instance.commands()).toBeUndefined();
+    expect(room.send.mock.calls.filter(([type]) => type === 'requestCommands')).toHaveLength(2);
+
+    // Invalid payload is ignored; valid payload populates cache and notifies UI.
+    const receiveCommands = messages.get('commands')!;
+    receiveCommands({ kind: 'invalid' });
+    expect(onCatalog).not.toHaveBeenCalled();
+
+    const helpEntry = {
+      name: 'help',
+      aliases: [],
+      category: 'Справка',
+      summary: 'Показать команды',
+      usage: '/help [команда]',
+      args: [{ name: 'команда', optional: true, help: 'Имя команды' }],
+      flags: [],
+      conflicts: [],
+      examples: ['/help'],
+    };
+    receiveCommands({ kind: 'commandHelp', commands: [helpEntry] });
+    expect(onCatalog).toHaveBeenCalledTimes(1);
+    expect(instance.commands()).toEqual([helpEntry]);
+    now += 2_000;
+    expect(instance.commands()).toEqual([helpEntry]);
+    expect(room.send.mock.calls.filter(([type]) => type === 'requestCommands')).toHaveLength(2);
+
+    // SDK reconnect clears the cached catalog so privileges can refresh.
+    reconnect!();
+    await Promise.resolve();
+    expect(onCatalog).toHaveBeenCalledTimes(2);
+    instance.state = 'playing';
+    expect(instance.commands()).toBeUndefined();
+    expect(room.send.mock.calls.filter(([type]) => type === 'requestCommands')).toHaveLength(3);
+
+    instance.setInputEnabled(true);
+    const actionResult = messages.get('actionResult')!;
+    for (const [index, code] of ['ADMIN_REQUIRED', 'AUTH_REQUIRED', 'UNKNOWN_COMMAND'].entries()) {
+      receiveCommands({ kind: 'commandHelp', commands: [helpEntry] });
+      expect(instance.commands()).toEqual([helpEntry]);
+      const requestId = instance.sendChat('/time 12:00')!;
+      expect(requestId).toBeTypeOf('number');
+      actionResult({ requestId, ok: false, code });
+      now += 2_000;
+      expect(instance.commands()).toBeUndefined();
+      expect(room.send.mock.calls.filter(([type]) => type === 'requestCommands')).toHaveLength(
+        4 + index,
+      );
+    }
+
+    // Re-populate and verify leave/cleanup forgets the catalog.
+    receiveCommands({ kind: 'commandHelp', commands: [helpEntry] });
+    expect(instance.commands()).toEqual([helpEntry]);
+    await instance.leave();
+    expect(instance.commands()).toBeUndefined();
+  });
+  it('keeps discovery sample age through a slow publication load', async () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const originalFetch = fetch;
+    vi.stubGlobal('fetch', (url: string | URL | Request, init?: RequestInit) => {
+      if (new URL(String(url), location.href).pathname === '/api/world')
+        return Promise.resolve(
+          Response.json({ ...info, dayStartPhaseMs: 400_000, serverElapsedMs: 20_000 }),
+        );
+      now = 6000;
+      return originalFetch(url, init);
+    });
+    const instance = session();
+    await instance.load();
+    expect(instance.worldTimeMs()).toBe(425_000);
+  });
+
+  it.each(['epoch', 'previous-process'])(
+    'ignores a late discovery response from %s',
+    async (oldEpoch) => {
+      vi.spyOn(performance, 'now').mockReturnValue(1000);
+      const instance = session();
+      await instance.load();
+      instance.markPrepared();
+      const delayed = deferred<Response>();
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockReturnValueOnce(delayed.promise)
+          .mockResolvedValueOnce(
+            Response.json({
+              ...info,
+              dayStartPhaseMs: 400_000,
+              serverElapsedMs: 20_000,
+              dayClock: { offsetMs: 0, frozenHour: 17 },
+            }),
+          ),
+      );
+      const first = instance.refreshPublication();
+      await instance.refreshPublication();
+      delayed.resolve(
+        Response.json({
+          ...info,
+          worldEpoch: oldEpoch,
+          dayStartPhaseMs: 400_000,
+          serverElapsedMs: 10_000,
+          dayClock: { offsetMs: 0, frozenHour: 5 },
+        }),
+      );
+      await first;
+      expect(instance.worldTimeMs()).toBe(420_000);
+      expect(instance.currentHour()).toBe(17);
+      expect(instance.info.worldEpoch).toBe(info.worldEpoch);
+    },
+  );
+
+  it('keeps discovery time until a full room snapshot supplies its phase', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const originalFetch = fetch;
+    vi.stubGlobal('fetch', (url: string | URL | Request, init?: RequestInit) =>
+      new URL(String(url), location.href).pathname === '/api/world'
+        ? Promise.resolve(
+            Response.json({ ...info, dayStartPhaseMs: 400_000, serverElapsedMs: 20_000 }),
+          )
+        : originalFetch(url, init),
+    );
+    const instance = session();
+    await instance.load();
+    const beforeJoin = instance.worldTimeMs();
+    instance.room = {
+      state: { dayStartPhaseMs: 0 },
+      clock: { lastServerTime: () => 100, renderNow: () => 100 },
+    } as unknown as NonNullable<GameSession['room']>;
+    expect(beforeJoin).toBe(420_000);
+    expect(instance.worldTimeMs()).toBe(beforeJoin);
+    instance.room = undefined;
+  });
+
+  it('uses the replicated room clock instead of client Date.now() for world time and hour', async () => {
+    let stateChange: (() => void) | undefined;
+    const dayStartPhaseMs = 450_000;
+    const serverElapsedMs = 30_000;
+    const serverClock = applyDayClockAction(
+      DEFAULT_DAY_CLOCK,
+      { kind: 'set', hour: 17 },
+      dayStartPhaseMs + serverElapsedMs,
+    );
+    const room = {
+      sessionId: 'self',
+      reconnectionToken: 'token',
+      reconnection: {},
+      clock: {
+        renderNow: () => serverElapsedMs,
+        serverNow: () => serverElapsedMs,
+        lastServerTime: () => serverElapsedMs,
+      },
+      state: {
+        worldEpoch: info.worldEpoch,
+        layoutRevision: info.layoutRevision,
+        players: new Map(),
+        items: new Map(),
+        serverTick: 1,
+        dayStartPhaseMs,
+        dayOffsetMs: serverClock.offsetMs,
+        dayFrozenHour: serverClock.frozenHour,
+        weatherClouds: DEFAULT_WEATHER.clouds,
+        weatherPrecipitation: precipitationCode(DEFAULT_WEATHER.precipitation),
+        weatherFog: DEFAULT_WEATHER.fog,
+      },
+      leave: vi.fn(),
+      onStateChange: (callback: () => void) => {
+        stateChange = callback;
+      },
+      onDrop: vi.fn(),
+      onReconnect: vi.fn(),
+      onLeave: vi.fn(),
+      onError: vi.fn(),
+      onMessage: vi.fn(),
+      send: vi.fn(),
+    };
+    mocks.reserve.mockResolvedValueOnce(room);
+    mocks.createPhysics.mockResolvedValueOnce({ ...physics(), syncRemote: vi.fn() });
+    const instance = session();
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // Shift client Date.now() by +3 hours (180 real minutes -> +12 game hours mod 24).
+      vi.setSystemTime(Date.now() + 3 * 60 * 60 * 1000);
+      const previousFetch = fetch;
+      vi.stubGlobal('fetch', (url: string | URL | Request, init?: RequestInit) => {
+        const path = new URL(String(url), location.href).pathname;
+        if (path === '/api/world') {
+          return Promise.resolve(
+            Response.json({
+              ...info,
+              dayStartPhaseMs,
+              serverElapsedMs,
+              dayClock: serverClock,
+            }),
+          );
+        }
+        return previousFetch(url, init);
+      });
+      await instance.load();
+      expect(instance.currentHour()).toBeCloseTo(17, 2);
+
+      instance.markPrepared();
+      await instance.join();
+      stateChange!();
+      expect(instance.worldTimeMs()).toBe(dayStartPhaseMs + serverElapsedMs);
+      expect(instance.currentHour()).toBeCloseTo(17, 4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('snaps weather on initial room join and reconnect while smoothing live updates', async () => {
+    let stateChange: (() => void) | undefined;
+    let drop: (() => void) | undefined;
+    let reconnect: (() => void) | undefined;
+    let leave: ((code: number) => void) | undefined;
+    const state = {
+      worldEpoch: info.worldEpoch,
+      layoutRevision: info.layoutRevision,
+      players: new Map(),
+      items: new Map(),
+      serverTick: 1,
+      dayStartPhaseMs: 120_000,
+      dayOffsetMs: 360_000,
+      dayFrozenHour: 22,
+      weatherClouds: true,
+      weatherPrecipitation: precipitationCode('rain'),
+      weatherFog: false,
+    };
+    const room = {
+      sessionId: 'self',
+      reconnectionToken: 'token',
+      reconnection: {},
+      clock: {
+        renderNow: () => 5000,
+        serverNow: () => 5000,
+        lastServerTime: () => 5000,
+      },
+      state,
+      leave: vi.fn(),
+      onStateChange: (callback: () => void) => {
+        stateChange = callback;
+      },
+      onDrop: (callback: () => void) => {
+        drop = callback;
+      },
+      onReconnect: (callback: () => void) => {
+        reconnect = callback;
+      },
+      onLeave: (callback: (code: number) => void) => {
+        leave = callback;
+      },
+      onError: vi.fn(),
+      onMessage: vi.fn(),
+      send: vi.fn(),
+    };
+    mocks.reserve.mockResolvedValueOnce(room);
+    mocks.createPhysics.mockResolvedValueOnce({ ...physics(), syncRemote: vi.fn() });
+    const instance = session();
+    const weatherEvents: Array<{ weather: typeof DEFAULT_WEATHER; snap: boolean }> = [];
+    instance.onWeather = (weather, snap) => weatherEvents.push({ weather, snap });
+
+    await instance.load();
+    instance.markPrepared();
+    await instance.join();
+
+    // First authoritative state snaps immediately to active room weather.
+    stateChange!();
+    expect(weatherEvents).toEqual([
+      { weather: { clouds: true, precipitation: 'rain', fog: false }, snap: true },
+    ]);
+
+    // Subsequent in-world weather command transitions smoothly (snap = false).
+    state.weatherPrecipitation = precipitationCode('snow');
+    state.weatherFog = true;
+    stateChange!();
+    expect(weatherEvents.at(-1)).toEqual({
+      weather: { clouds: true, precipitation: 'snow', fog: true },
+      snap: false,
+    });
+
+    // Transient drop + SDK reconnect preserves state and snaps fresh room weather on arrival.
+    drop!();
+    reconnect!();
+    state.weatherClouds = false;
+    state.weatherPrecipitation = precipitationCode('none');
+    stateChange!();
+    expect(weatherEvents.at(-1)).toEqual({
+      weather: { clouds: false, precipitation: 'none', fog: true },
+      snap: true,
+    });
+
+    // Unplanned leave while recovering keeps last dayClock/weather rather than clearing to lobby.
+    const countBeforeRecoveryLeave = weatherEvents.length;
+    drop!();
+    leave!(1006);
+    expect(instance.state).toBe('reconnecting');
+    expect(instance.weather).toEqual({ clouds: false, precipitation: 'none', fog: true });
+    expect(instance.dayClock).toEqual({ offsetMs: 360_000, frozenHour: 22 });
+    expect(weatherEvents).toHaveLength(countBeforeRecoveryLeave);
+    const beforeFallback = instance.worldTimeMs();
+    expect(beforeFallback).toBeGreaterThanOrEqual(125_000);
+    await instance.leave();
+    expect(instance.currentHour()).toBe(22);
+    expect(instance.worldTimeMs()).toBeGreaterThanOrEqual(beforeFallback);
   });
 });

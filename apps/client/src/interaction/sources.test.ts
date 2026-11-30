@@ -30,7 +30,7 @@ describe('replicated pickup targets', () => {
 describe('bus stop targets', () => {
   it('uses the nearest platform even when the stop centre is far away', () => {
     const network: BusNetwork = {
-      formatVersion: 2,
+      formatVersion: 3,
       routes: [],
       stops: [
         {
@@ -38,8 +38,8 @@ describe('bus stop targets', () => {
           name: 'Вокзал',
           position: [500, 0],
           platforms: [
-            [0, 0],
-            [5, 0],
+            { id: 'west', position: [0, 0], source: 'osm' },
+            { id: 'east', position: [5, 0], sideHint: 'в центр', source: 'osm' },
           ],
           routes: [],
           source: 'osm',
@@ -52,10 +52,14 @@ describe('bus stop targets', () => {
     const first = stops.nearest(player);
     player.x = 5;
     const second = stops.nearest(player);
-    expect(second).toBe(first);
+    expect(first?.id).toBe('bus-stop:west');
+    expect(second?.id).toBe('bus-stop:east');
+    expect(second?.objectName).toBe('Остановка «Вокзал» (в центр)');
+    expect(stops.nearest(player)).toBe(second);
     expect(second?.getAnchor()).toEqual({ x: 5, y: 4.4, z: 0 });
     second?.onActivate(player);
-    expect(open).toHaveBeenCalledWith('s');
+    expect(open).toHaveBeenCalledWith('east');
+    expect(stops.nearest({ ...player, x: 500 })).toBeUndefined();
     expect(stops.nearest({ ...player, z: 7 })).toBeUndefined();
   });
 });

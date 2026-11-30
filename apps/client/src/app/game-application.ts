@@ -10,7 +10,7 @@ import { KeyboardInput } from '../input/keyboard';
 import { createGamepadControls } from './gamepad-controls';
 import { FirstPersonInput } from '../input/first-person';
 import { ChatReturnContext } from '../input/chat-return';
-import { dayClockHour, MAX_PLAYERS, NEUTRAL_INPUT, type MoveInput } from '@su/contracts';
+import { MAX_PLAYERS, NEUTRAL_INPUT, type MoveInput } from '@su/contracts';
 import { firstPersonMovement } from '../rendering/camera-controller';
 import { CameraPointerInput } from '../input/camera-pointer';
 import { GameInputMode } from '../input/mode';
@@ -199,6 +199,10 @@ export function startGame(): void {
     chatReturn.invalidate();
     firstPerson?.suspend();
   }
+  function pauseControls(): void {
+    chatReturn.pauseControls();
+    firstPerson?.suspend();
+  }
   function closeGamePanels(): void {
     panels.closeExcept();
     view?.showPlacement();
@@ -296,10 +300,10 @@ export function startGame(): void {
   function syncControlAvailability(): void {
     const room = session.room;
     const ready = firstPersonEligible();
-    const interrupted = room !== controlSession || (controlReady && !ready);
+    if (room !== controlSession) interruptControls();
+    else if (controlReady && !ready) pauseControls();
     controlSession = room;
     controlReady = ready;
-    if (interrupted) interruptControls();
   }
   function finishChat(reason: ChatCloseReason): void {
     if (disposed) {
@@ -401,7 +405,7 @@ export function startGame(): void {
     syncPreview();
   }
   const session = new GameSession(updateState, showNotice);
-  session.onControlInterruption = interruptControls;
+  session.onControlInterruption = pauseControls;
   session.onSpawn = () => audio.playUi('spawn');
   session.onActionFeedback = (cue) => audio.playUi(cue);
   function syncAudioActivity(): void {
@@ -611,9 +615,21 @@ export function startGame(): void {
         session.chatStatus().available,
     },
     chatSettings,
+    element('chat-suggest'),
+    {
+      commands: () => session.commands(),
+      players: () => {
+        const names: string[] = [];
+        session.room?.state?.players?.forEach((player) => {
+          if (player.name) names.push(player.name);
+        });
+        return names;
+      },
+    },
   );
+  session.onCommandCatalog = () => chat?.refreshSuggestions();
   session.onDayClock = (clock) => view?.setDayClock(clock);
-  session.onWeather = (weather) => view?.setWeather(weather);
+  session.onWeather = (weather, snap) => view?.setWeather(weather, snap);
   session.onChatResult = (result) => {
     chatReturn.acceptCommand(result.requestId, session.room);
     chat?.complete(result.ok);
@@ -638,9 +654,23 @@ export function startGame(): void {
     element('chat-row'),
     (text) => chat?.insert(text),
     () => panels.open('commands', 'chat'),
+    element('chat-suggest'),
   );
   session.onCommandHelp = (help, requestId) => {
-    if (!chatReturn.acceptCommand(requestId, session.room) || !firstPersonEligible()) return;
+    const room = session.room;
+    // Ответ со справкой можно читать и во время ожидания сети: управление персонажем ему не нужно.
+    if (
+      !chatReturn.acceptCommand(requestId, room) ||
+      !loaded ||
+      graphicsLost ||
+      !pageActive ||
+      document.hidden ||
+      inputMode.value !== 'desktop' ||
+      placementOwner ||
+      !['playing', 'waiting'].includes(session.state) ||
+      !room?.state.players.has(room.sessionId)
+    )
+      return;
     commandHelp?.show(help);
   };
   const menuSounds = new MenuSounds(
@@ -659,12 +689,14 @@ export function startGame(): void {
   );
   function renderChat(): void {
     const state = session.chatStatus();
-    if (!state.available || graphicsLost || inputMode.value !== 'desktop')
-      commandHelp?.close(false);
+    const desktop = !graphicsLost && inputMode.value === 'desktop';
+    const keepOpen = desktop && state.keepOpen;
+    // Краткая сетевая пауза сохраняет и черновик, и справку, которую читают при вводе.
+    if (!desktop || (!state.available && !keepOpen)) commandHelp?.close(false);
     chat?.update({
       ...state,
-      available: state.available && !graphicsLost && inputMode.value === 'desktop',
-      keepOpen: session.state === 'waiting' && !graphicsLost && inputMode.value === 'desktop',
+      available: state.available && desktop,
+      keepOpen,
     });
   }
   keyboard = new KeyboardInput(
@@ -784,9 +816,7 @@ export function startGame(): void {
     );
   }
   function renderWorldHud(): void {
-    const hour =
-      view?.hour ??
-      (Number.isFinite(fixedHour) ? fixedHour : dayClockHour(session.dayClock, Date.now()));
+    const hour = Number.isFinite(fixedHour) ? fixedHour : session.currentHour();
     const room = session.room;
     worldHud.update(hour, session.occupancy, room?.state?.players ?? [], room?.sessionId);
   }
@@ -870,9 +900,13 @@ export function startGame(): void {
       await session.load();
       if (disposed) return;
       view = new WorldView(canvas, element('labels'), session.definition, quality);
+      view.setDiagnosticHistory(session.diagnosticHistory, {
+        gpuTiming: new URLSearchParams(location.search).get('gpuTiming') === '1',
+      });
       view.setAudio(audio);
+      view.setWorldTimeSource(() => session.worldTimeMs());
       view.setDayClock(session.dayClock);
-      view.setWeather(session.weather);
+      view.setWeather(session.weather, true);
       if (weatherOverride) view.setWeatherOverride(weatherOverride);
       if (Number.isFinite(fixedHour)) view.setTimeOfDay(fixedHour);
       view.setTouchMode(inputMode.value === 'touch');
@@ -881,6 +915,7 @@ export function startGame(): void {
       view.engine.onContextRestoredObservable.add(() => {
         if (!graphicsLost) return;
         graphicsLost = false;
+        session.diagnosticHistory.event('graphics.restored');
         syncAudioActivity();
         graphicsRecovery.hidden = true;
         document.body.classList.remove('graphics-unavailable');
@@ -888,7 +923,7 @@ export function startGame(): void {
         resetGameInput();
         session.setInputEnabled(true);
         renderInputMode();
-        session.resetFrameMeasurements();
+        session.resetFrameMeasurements('graphics-restored');
         updateState(session.state);
         showNotice(
           session.state === 'playing'
@@ -1039,7 +1074,7 @@ export function startGame(): void {
       resetGameInput();
       quality = qualitySelect.value === 'economy' ? 'economy' : 'standard';
       view?.setQuality(quality);
-      session.resetFrameMeasurements();
+      session.resetFrameMeasurements('quality-changed');
       try {
         localStorage.setItem(qualityStorageKey, quality);
       } catch {
@@ -1062,6 +1097,7 @@ export function startGame(): void {
     (event) => {
       event.preventDefault();
       graphicsLost = true;
+      session.diagnosticHistory.event('graphics.lost');
       interruptControls();
       gamepad?.interrupt(true);
       closeGamePanels();

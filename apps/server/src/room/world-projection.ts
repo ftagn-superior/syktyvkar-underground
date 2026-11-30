@@ -1,6 +1,15 @@
-import type { EntityState, ItemState, PlayerState, SimulationSnapshot } from '@su/contracts';
+import {
+  animationSkinSupport,
+  findAnimation,
+  isGroundAnimation,
+  type EntityState,
+  type ItemState,
+  type PlayerState,
+  type SimulationSnapshot,
+} from '@su/contracts';
+import type { AuthoritativeWorld } from '@su/simulation/server';
 import { applyEntityState, EntitySchema, PlayerSchema, type WorldState } from '@su/protocol';
-import { updatePlayerActivities } from '../gameplay/player-activities.js';
+import { cancelAnimation, updatePlayerActivities } from '../gameplay/player-activities.js';
 import type { DynamicInterest } from '../interest.js';
 import type { PlayerSession } from './session.js';
 
@@ -9,6 +18,7 @@ export class WorldProjection {
   constructor(
     private readonly state: WorldState,
     private readonly interest: DynamicInterest,
+    private readonly world: Pick<AuthoritativeWorld, 'checkAnimationSpace'>,
   ) {}
 
   addPlayer(sessionId: string, session: PlayerSession, actual: PlayerState): void {
@@ -38,6 +48,14 @@ export class WorldProjection {
     for (const player of this.state.players.values()) {
       const actual = byId.get(player.entityId);
       updatePlayerActivities(player, actual, tick);
+      const animation = findAnimation(player.animationId);
+      if (
+        animation &&
+        isGroundAnimation(animation) &&
+        animationSkinSupport(animation, player.skinId) !== 'variant' &&
+        !this.world.checkAnimationSpace(player.entityId)
+      )
+        cancelAnimation(player, tick);
       if (actual) this.updateEntity(player, actual);
     }
     this.applyItems(snapshot.items);

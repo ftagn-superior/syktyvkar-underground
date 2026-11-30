@@ -67,6 +67,10 @@ export class SimulatedCharacter {
     this.grounded = state?.grounded ?? false;
   }
 
+  get isGrounded(): boolean {
+    return this.grounded;
+  }
+
   set input(value: MoveInput) {
     this.move = normalizeInput(value) ?? NEUTRAL_INPUT;
   }

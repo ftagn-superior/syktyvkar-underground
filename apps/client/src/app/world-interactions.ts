@@ -48,13 +48,14 @@ export function createWorldInteractions(host: WorldInteractionHost) {
       if (!response.ok) throw new Error(`Bus map: HTTP ${response.status}`);
       return (await response.json()) as BusMapBackground;
     },
-    travel: (from, to) => session.busTravel(from, to),
+    travel: (fromPlatformId, toPlatformId, routeId, directionIndex) =>
+      session.busTravel(fromPlatformId, toPlatformId, routeId, directionIndex),
     travelStatus: () => session.busTravelStatus(),
     opened: host.onMapOpen,
     closed: host.onMapClose,
   });
   session.onBusTravelResult = (result) => map.travelResult(result.ok);
-  const busStops = new BusStopSource(network, (stopId) => map.open(stopId));
+  const busStops = new BusStopSource(network, (platformId) => map.open(platformId));
   const pickups = new PickupSource(
     (typeId) => session.definition.itemCatalog.types[typeId]?.name ?? 'Предмет',
     host.view,

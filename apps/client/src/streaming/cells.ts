@@ -1,6 +1,11 @@
 import { abortablePreparation } from './preparation';
 import { GroupGraphics, type FarGroupView } from './groups';
-import type { GraphicsProjection } from './graphics-plan';
+import {
+  GRAPHICS_STREAMING_POLICY,
+  inGraphicsArea,
+  type GraphicsProjection,
+  type GraphicsVisibility,
+} from './graphics-plan';
 import {
   canonicalJson,
   worldPublicationBaseIdentity,
@@ -23,6 +28,7 @@ import {
   type WorldCell,
 } from '@su/contracts';
 import { VerifiedResources } from './resources';
+import type { SessionHistory } from '../diagnostics/session-history';
 
 const preparedModels = (pending: Promise<() => void>, signal: AbortSignal) =>
   abortablePreparation(pending, signal, (release) => release());
@@ -32,7 +38,7 @@ export interface CellPhysics {
   retainStatic(item: StaticItem, version: string, asset?: BuildingPhysicsAsset): void;
   releaseStatic(id: string): void;
 }
-export interface CellGraphics {
+export interface CellGraphics extends GraphicsVisibility {
   recordGraphicsResidency?(): void;
   setGraphicsManifest?(
     manifest: WorldManifest,
@@ -91,7 +97,7 @@ export const STREAMING_LIMITS = {
   preparations: 4,
   frameMs: 2,
   preparationFrameMs: 6,
-  releaseMs: 5000,
+  releaseMs: GRAPHICS_STREAMING_POLICY.releaseMs,
   cacheBytes: 64 * 1024 * 1024,
   // The manifest validates the finite grid; even the entire 256-cell reference is legal.
   requiredCells: 10_000,
@@ -132,15 +138,25 @@ export class CellStreamer {
   private peakOperationMs = 0;
   private peakPumpMs = 0;
   private readonly samples: { cellId: string; action: 'connect' | 'release'; ms: number }[] = [];
+  private readonly diagnosticScope: number | null;
   constructor(
     manifest: WorldManifest,
     resources: VerifiedResources,
     private readonly physics: CellPhysics,
     private readonly graphics: CellGraphics,
     private readonly clock = () => performance.now(),
+    private readonly diagnosticHistory?: SessionHistory,
   ) {
     this.context = Object.freeze({ manifest, resources });
-    this.groups = new GroupGraphics(this.context, graphics, clock);
+    this.diagnosticScope = diagnosticHistory?.nextScope() ?? null;
+    diagnosticHistory?.event('stream.created', { scopeId: this.diagnosticScope });
+    this.groups = new GroupGraphics(
+      this.context,
+      graphics,
+      clock,
+      diagnosticHistory,
+      this.diagnosticScope,
+    );
     graphics.setGraphicsManifest?.(manifest, () => this.graphicsDefinitions());
   }
   get manifest() {
@@ -245,6 +261,32 @@ export class CellStreamer {
     this.refresh();
   }
   private async prepareTransition(transition: Transition): Promise<void> {
+    const frameId = this.diagnosticHistory?.frameId ?? null;
+    this.diagnosticHistory?.event('publication.stage', {
+      scopeId: this.diagnosticScope,
+      mapVersion: transition.context.manifest.mapVersion,
+      count: transition.changed.size,
+    });
+    try {
+      await this.prepareTransitionWork(transition);
+    } finally {
+      this.diagnosticHistory?.measure(
+        'publication.prepare',
+        transition.startedAt,
+        this.clock(),
+        {
+          scopeId: this.diagnosticScope,
+          mapVersion: transition.context.manifest.mapVersion,
+          ok: this.transitionPrepared && this.pendingTransition === transition,
+          code: transition.controller.signal.aborted ? 'ABORTED' : null,
+        },
+        'async-elapsed',
+        frameId,
+        true,
+      );
+    }
+  }
+  private async prepareTransitionWork(transition: Transition): Promise<void> {
     const { manifest, resources } = transition.context;
     const modelResources = this.context.resources;
     const signal = transition.controller.signal;
@@ -321,10 +363,10 @@ export class CellStreamer {
               [...loaded.statics, ...loaded.buildings].map((item) => item.entityId),
             );
         }
-        if ((old.releaseModels || this.graphicsWanted.has(old.id)) && this.groups.enabled) {
+        if (this.graphicsWanted.has(old.id) && this.groups.enabled) {
           cell.releaseModels = () => {};
           cell.graphics = new Set(loaded.statics.map((item) => item.entityId));
-        } else if (old.releaseModels || this.graphicsWanted.has(old.id)) {
+        } else if (this.graphicsWanted.has(old.id)) {
           // Already pinned models have parsed/GPU resources even if their raw bytes left
           // the LRU. Retain them directly instead of downloading a changed pack for them.
           const descriptor = findManifestCell(manifest, old.id)!;
@@ -572,6 +614,21 @@ export class CellStreamer {
       this.cells.clear();
       this.entities.clear();
       transition.reject(error);
+    } finally {
+      this.diagnosticHistory?.measure(
+        'publication.swap',
+        startedAt,
+        this.clock(),
+        {
+          scopeId: this.diagnosticScope,
+          mapVersion: transition.context.manifest.mapVersion,
+          count: transition.changed.size,
+          ok: !this.disposed && this.context === transition.context,
+        },
+        'sync-elapsed',
+        this.diagnosticHistory.frameId,
+        true,
+      );
     }
   }
 
@@ -631,14 +688,32 @@ export class CellStreamer {
     if (explicit) this.visualExplicit = true;
     if (this.disposed) return;
     this.visual = { center: { ...center }, radius: Math.max(125, drawRadius) };
-    const next = new Set([
-      ...this.critical,
-      ...circularCells(this.manifest, center, this.visual.radius + 125),
-    ]);
-    for (const id of this.graphicsWanted)
-      if (cellDistance(this.manifest, id, center) <= this.visual.radius + 300) next.add(id);
+    const next = new Set(this.critical);
+    for (const descriptor of this.manifest.cells) {
+      const held = this.cells.get(descriptor.cellId);
+      const heldGraphics = !!(
+        held?.releaseModels ||
+        (held?.graphicsController && !held.graphicsController.signal.aborted)
+      );
+      if (
+        inGraphicsArea(
+          descriptor.bounds,
+          this.visual,
+          GRAPHICS_STREAMING_POLICY.preloadMargin,
+          this.graphics,
+        ) ||
+        (heldGraphics &&
+          inGraphicsArea(
+            descriptor.bounds,
+            this.visual,
+            GRAPHICS_STREAMING_POLICY.retainMargin,
+            this.graphics,
+          ))
+      )
+        next.add(descriptor.cellId);
+    }
     this.graphicsWanted = next;
-    this.groups.plan(center, this.visual.radius, next);
+    this.groups.plan(center, this.visual.radius);
     this.refresh();
   }
   private refresh() {
@@ -704,6 +779,8 @@ export class CellStreamer {
     }
   }
   private async prepare(cell: Cell) {
+    const diagnosticStarted = this.diagnosticHistory ? this.clock() : 0;
+    const diagnosticFrameId = this.diagnosticHistory?.frameId ?? null;
     const signal = cell.controller.signal;
     const context = this.context,
       generation = this.generation;
@@ -780,6 +857,19 @@ export class CellStreamer {
     } catch (error) {
       if (valid()) cell.error = String(error);
     } finally {
+      this.diagnosticHistory?.measure(
+        'cell.prepare',
+        diagnosticStarted,
+        this.clock(),
+        {
+          scopeId: this.diagnosticScope,
+          cellId: cell.id,
+          ok: valid() && !cell.error,
+          code: signal.aborted ? 'ABORTED' : cell.error ? 'FAILED' : null,
+        },
+        'async-elapsed',
+        diagnosticFrameId,
+      );
       if (this.generation === generation) {
         cell.loading = false;
         this.preparing--;
@@ -936,14 +1026,16 @@ export class CellStreamer {
       (this.groups.enabled ? 0 : (cell.set?.cell.buildings.length ?? 0))
     );
   }
-  private graphicsReady(cell: Cell): boolean {
+  private cellGraphicsReady(cell: Cell): boolean {
     return (
       !!cell.set &&
       !!cell.releaseModels &&
       !cell.error &&
-      cell.graphics.size === this.graphicsCount(cell) &&
-      this.groups.readyCell(cell.id)
+      cell.graphics.size === this.graphicsCount(cell)
     );
+  }
+  private graphicsReady(cell: Cell): boolean {
+    return this.cellGraphicsReady(cell) && this.groups.readyCell(cell.id);
   }
   /** Spend a bounded share of a frame on preparation while movement is not yet active. */
   pumpFrame(deltaSeconds: number) {
@@ -958,6 +1050,22 @@ export class CellStreamer {
     this.pump(budget);
   }
   pump(budgetMs: number = STREAMING_LIMITS.frameMs) {
+    const started = this.diagnosticHistory ? this.clock() : 0;
+    const frameId = this.diagnosticHistory?.frameId ?? null;
+    try {
+      this.pumpWork(budgetMs);
+    } finally {
+      this.diagnosticHistory?.measure(
+        'stream.pump',
+        started,
+        this.clock(),
+        { scopeId: this.diagnosticScope },
+        'sync-elapsed',
+        frameId,
+      );
+    }
+  }
+  private pumpWork(budgetMs: number) {
     if (this.disposed) return;
     this.applyTransition();
     if (this.disposed) return;
@@ -1036,6 +1144,12 @@ export class CellStreamer {
           cell.releasing = true;
         }
         const ms = this.clock() - operationStart;
+        const metric = action === 'release' ? 'cell.release' : 'cell.connect';
+        if (this.diagnosticHistory?.wants(metric, ms))
+          this.diagnosticHistory.measure(metric, operationStart, operationStart + ms, {
+            scopeId: this.diagnosticScope,
+            cellId: cell.id,
+          });
         this.peakOperationMs = Math.max(this.peakOperationMs, ms);
         this.samples.push({
           cellId: cell.id,
@@ -1124,13 +1238,20 @@ export class CellStreamer {
       })
     );
   }
+  groupResidency(): { near: number; far: number } {
+    return this.groups.residency();
+  }
   graphicsReadyRadius(center: Vec3, targetRadius: number): number {
     let radius = targetRadius;
     for (const descriptor of this.manifest.cells) {
+      if (this.graphics.isGraphicsVisible && !this.graphics.isGraphicsVisible(descriptor.bounds))
+        continue;
       const cell = this.cells.get(descriptor.cellId);
-      if (!cell || !this.graphicsReady(cell))
+      if (!cell || !this.cellGraphicsReady(cell))
         radius = Math.min(radius, distanceToBoundsXZ(center, descriptor.bounds));
     }
+    // A visible protruding group can have an owner/coverage cell outside the camera.
+    radius = Math.min(radius, this.groups.readyRadius(center, targetRadius));
     return Math.max(0, radius);
   }
   diagnostics() {

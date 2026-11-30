@@ -1,4 +1,5 @@
 import { CLIENT_CATALOG_VERSIONS } from '../presentation/catalog-versions';
+import { SessionHistory } from '../diagnostics/session-history';
 import {
   Client,
   CloseCode,
@@ -55,14 +56,18 @@ import {
   normalizeChatText,
   parseCommandHelpEffect,
   type CommandHelpEffect,
+  type CommandHelpEntry,
   DEFAULT_DAY_CLOCK,
+  dayClockHour,
   type DayClock,
   TICK_RATE,
   findReaction,
   findAnimation,
+  animationSkinSupport,
   type AnimationId,
   type AnimationRequest,
   DEFAULT_AVATAR_SKIN,
+  resolveAvatarSkinId,
   type AvatarSkinId,
   NEUTRAL_INPUT,
   itemSupportDistance,
@@ -141,6 +146,9 @@ function percentile(values: number[], percentile: number): number {
 }
 
 export class GameSession {
+  readonly diagnosticHistory = new SessionHistory();
+  private diagnosticConnectionNumber = 0;
+  private diagnosticPause?: { atMs: number; frameId: number | null; reason: string };
   accountId?: string;
   guestSkinId: AvatarSkinId = DEFAULT_AVATAR_SKIN;
   inventory: InventoryView = { slots: [] };
@@ -184,13 +192,28 @@ export class GameSession {
   onControlInterruption?: () => void;
   /** Ответ на `/help`: список доступных команд, уже отфильтрованный сервером. */
   onCommandHelp?: (help: CommandHelpEffect, requestId: number) => void;
+  /** Список команд для автодополнения получен или сброшен. */
+  onCommandCatalog?: () => void;
+  private commandCatalog?: CommandHelpEntry[];
+  private commandCatalogRequestedAt = -Infinity;
   /** Ответ на поездку на автобусе: ok — сервер готовит прибытие, иначе код отказа. */
   onBusTravelResult?: (result: ActionResult) => void;
-  /** Игровые часы комнаты; вне комнаты идут по настенному времени. */
+  /** Игровые часы комнаты; вне комнаты синхронизируются по `/api/world` без локального `Date.now()`. */
   dayClock: DayClock = DEFAULT_DAY_CLOCK;
   onDayClock?: (clock: DayClock) => void;
   weather: WorldWeather = DEFAULT_WEATHER;
-  onWeather?: (weather: WorldWeather) => void;
+  onWeather?: (weather: WorldWeather, snap: boolean) => void;
+  private hasAuthoritativeWorldState = false;
+  private weatherSnapPending = true;
+  private worldInfoAnchor?: {
+    worldEpoch: string;
+    startPhaseMs: number;
+    elapsedMs: number;
+    loadedAtPerfMs: number;
+  };
+  private readonly worldInfoSamples = new WeakMap<WorldInfo, { sequence: number; at: number }>();
+  private worldInfoSequence = 0;
+  private acceptedWorldInfoSequence = 0;
   onSpawn?: () => void;
   onActionFeedback?: (cue: 'click' | 'error') => void;
   private readonly worldSounds = new WorldSoundEvents();
@@ -276,6 +299,7 @@ export class GameSession {
     private readonly onNotice: (message: string) => void,
   ) {}
   private setState(state: ConnectionState, message?: string): void {
+    this.diagnosticHistory.setPhase(state);
     if (state !== this.state) this.motionRevision++;
     if (['loading', 'ready', 'error', 'reconnecting'].includes(state)) {
       this.worldSounds.clear();
@@ -321,7 +345,7 @@ export class GameSession {
     this.cancelPhysicsPreparation();
     this.setState('loading');
     try {
-      const info = await discoverWorld();
+      const info = await this.readWorldInfo();
       if (generation !== this.generation) return;
       if (!this.compatibleVersion(info)) this.versionMismatch();
       const publication = await loadWorldPublication(info, this.verifiedBytes);
@@ -331,7 +355,7 @@ export class GameSession {
       }
       this.releaseWorldContext();
       this.installPublication(publication);
-      this.info = info;
+      this.applyWorldInfo(info);
     } catch (error) {
       if (generation !== this.generation) return;
       if (error instanceof WorldVersionMismatch) this.versionMismatch();
@@ -373,7 +397,7 @@ export class GameSession {
     this.publicationTarget = info.mapVersion;
     this.switchingPublication = true;
     this.cancelPhysicsPreparation();
-    this.pausePrediction();
+    this.pausePrediction('publication-change');
     this.neutral();
     this.clearEntityTracking();
     this.predictor?.dispose();
@@ -397,11 +421,14 @@ export class GameSession {
       if (!playing) this.releaseWorldContext();
       this.installPublication(publication);
       this.info = { ...this.info, ...info };
+      if ('dayStartPhaseMs' in info || 'serverElapsedMs' in info) {
+        this.synchronizeWorldTime(info as WorldInfo);
+      }
       if (playing) await this.preparePhysics(generation);
       if (generation !== this.generation) return;
       this.ensureStreamer();
       this.switchingPublication = false;
-      this.resetFrameMeasurements();
+      this.resetFrameMeasurements('publication-change');
       if (playing) this.room?.send('requestArea');
       this.layoutTransitions.push({
         revision: info.layoutRevision,
@@ -475,7 +502,7 @@ export class GameSession {
         publication.resources.dispose();
         if (streamer.failed) {
           this.reloadRequired = true;
-          this.pausePrediction();
+          this.pausePrediction('publication-failed');
           this.physics?.dispose();
           this.physics = undefined;
           if (this.streamer === streamer) this.streamer = undefined;
@@ -546,7 +573,7 @@ export class GameSession {
       for (const id of historyCells) this.layoutHistoryCells.add(id);
       this.layoutPauseStarted ??= performance.now();
       if (this.simulation) this.predictionPauses++;
-      this.pausePrediction();
+      this.pausePrediction('layout-gate');
       this.neutral();
     }
     this.layoutPredictionBlocked = blocked;
@@ -559,11 +586,11 @@ export class GameSession {
     )
       return;
     const generation = this.generation;
-    const info = await discoverWorld();
+    const info = await this.readWorldInfo();
     if (generation !== this.generation) return;
     if (!this.compatibleVersion(info)) this.versionMismatch();
     if (info.mapVersion !== this.info.mapVersion) await this.changePublication(info);
-    else this.info = info;
+    else this.applyWorldInfo(info);
   }
   readStaticAsset(path: string, signal?: AbortSignal) {
     return this.resources!.read(path, signal);
@@ -706,13 +733,18 @@ export class GameSession {
         this.resources,
         this.streamingPhysics,
         this.graphics,
+        undefined,
+        this.diagnosticHistory,
       );
   }
   updateVisualArea(center: Vec3, drawRadius: number): number {
+    const started = performance.now();
     this.visualArea = { center, drawRadius };
     if (!this.room) this.streamer?.setPreview(center, drawRadius);
     else this.streamer?.setVisualArea(center, drawRadius);
-    return this.streamer?.graphicsReadyRadius(center, drawRadius) ?? 0;
+    const radius = this.streamer?.graphicsReadyRadius(center, drawRadius) ?? 0;
+    this.diagnosticHistory.addPlanning(performance.now() - started);
+    return radius;
   }
   get areaProblem(): string | undefined {
     return this.streamer?.problem ?? this.streamer?.backgroundProblem;
@@ -753,7 +785,7 @@ export class GameSession {
     let generation = ++this.generation;
     this.setState(restore ? 'reconnecting' : 'connecting');
     try {
-      const info = await discoverWorld();
+      const info = await this.readWorldInfo();
       if (generation !== this.generation) return;
       if (!this.compatibleVersion(info)) this.versionMismatch();
       if (info.mapVersion !== this.info.mapVersion) {
@@ -765,7 +797,7 @@ export class GameSession {
         if (generation !== this.generation) return;
         this.setState(restore ? 'reconnecting' : 'connecting');
       }
-      this.info = info;
+      this.applyWorldInfo(info);
       // Advisory preflight improves feedback; the server still reserves atomically.
       if (!restore && !info.available) throw new Error('WORLD_FULL');
       await this.preparePhysics(generation);
@@ -799,7 +831,7 @@ export class GameSession {
       if (generation !== this.generation) return;
       if (!retried && error instanceof Error && error.message.includes('VERSION_MISMATCH')) {
         try {
-          const latest = await discoverWorld();
+          const latest = await this.readWorldInfo();
           if (generation !== this.generation) return;
           if (!this.compatibleVersion(latest)) this.reloadRequired = true;
           else if (latest.mapVersion !== this.info.mapVersion) {
@@ -827,22 +859,30 @@ export class GameSession {
   }
   private attachRoom(room: Room<WorldState>): void {
     this.room = room;
+    this.hasAuthoritativeWorldState = false;
+    this.weatherSnapPending = true;
+    this.forgetCommandCatalog();
     this.preparationConfirmed = false;
     this.terminalNotice = undefined;
     this.ensureStreamer();
-    room.reconnection.minUptime = 0;
+    // SDK compares Date.now() with join time: even a zero gate rejects a backward clock jump.
+    room.reconnection.minUptime = Number.NEGATIVE_INFINITY;
     room.reconnection.maxRetries = 30;
     room.reconnection.minDelay = 300;
     room.reconnection.maxDelay = 1500;
     room.reconnection.maxEnqueuedMessages = 0;
     this.save();
+    this.diagnosticHistory.event('connection.join', {
+      connectionNumber: ++this.diagnosticConnectionNumber,
+    });
     room.onStateChange(() => {
       if (this.room === room) this.receiveState();
     });
     room.onDrop(() => {
       if (this.room !== room) return;
+      this.diagnosticHistory.event('connection.drop');
       this.stalled = true;
-      this.pausePrediction();
+      this.pausePrediction('connection-drop');
       this.clearEntityTracking();
       this.plan = undefined;
       this.planAcknowledged = undefined;
@@ -852,12 +892,17 @@ export class GameSession {
     });
     room.onReconnect(() => {
       if (this.room !== room) return;
+      this.diagnosticHistory.event('connection.reconnect', {
+        connectionNumber: ++this.diagnosticConnectionNumber,
+      });
+      this.forgetCommandCatalog();
       this.stopRecoveryCheck();
       this.stalled = false;
       this.waitingResync = false;
       this.lastAck = 0;
       this.lastAckAt = performance.now();
-      this.pausePrediction();
+      this.weatherSnapPending = true;
+      this.pausePrediction('reconnect');
       this.clearEntityTracking();
       this.setState('connecting');
       // SDK publishes the replacement token and sends JOIN acknowledgment after this callback.
@@ -870,6 +915,7 @@ export class GameSession {
     });
     room.onLeave((code) => {
       if (this.room !== room) return;
+      this.diagnosticHistory.event('connection.leave', { code });
       const recovering = this.state === 'reconnecting' || code === CloseCode.SERVER_SHUTDOWN;
       this.cleanup(recovering);
       writeStored();
@@ -943,8 +989,15 @@ export class GameSession {
       this.onItemResult?.(result);
       this.onInventoryChange?.();
     });
+    onMessage<unknown>('commands', (value) => {
+      const catalog = parseCommandHelpEffect(value);
+      if (!catalog) return;
+      this.commandCatalog = catalog.commands;
+      this.onCommandCatalog?.();
+    });
     onMessage<ActionResult>('actionResult', (result) => this.receiveActionResult(result));
     onMessage<{ code: string }>('problem', ({ code }) => {
+      this.diagnosticHistory.event('connection.problem', { code });
       if (
         ['PREPARE_TIMEOUT', 'SPAWN_UNAVAILABLE', 'VERSION_MISMATCH', 'STALE_WORLD'].includes(code)
       )
@@ -954,7 +1007,7 @@ export class GameSession {
     onMessage<PrepareArea>('prepareArea', (plan) => this.prepareArea(room, plan));
     onMessage<AreaResult>('areaResult', (result) => this.receiveAreaResult(room, result));
     onMessage<{ serverTick: number }>('resync', (message) => {
-      this.pausePrediction();
+      this.pausePrediction('server-resync');
       this.waitingResync = true;
       this.resyncTick = message.serverTick;
     });
@@ -1004,6 +1057,14 @@ export class GameSession {
     if (
       this.chatRequest.settle(result, this.pendingChatCommand ? 0 : ACTIVITY_FLOOD_MAX_COOLDOWN_MS)
     ) {
+      // Правила могли измениться со времени получения каталога.
+      if (
+        !result.ok &&
+        (result.code === 'UNKNOWN_COMMAND' ||
+          result.code === 'AUTH_REQUIRED' ||
+          result.code === 'ADMIN_REQUIRED')
+      )
+        this.forgetCommandCatalog();
       const help = result.ok ? parseCommandHelpEffect(result.effect) : undefined;
       if (help) this.onCommandHelp?.(help, result.requestId);
       if (result.message) this.onNotice(result.message);
@@ -1069,13 +1130,27 @@ export class GameSession {
       return;
     }
     if (this.plan?.prepareId === plan.prepareId) return;
+    this.diagnosticHistory.event('area.plan', {
+      prepareId: plan.prepareId,
+      reason: plan.reason,
+      spawnSource: plan.spawnSource ?? null,
+      mapVersion: plan.mapVersion,
+      layoutRevision: plan.layoutRevision,
+    });
     if (plan.reason === 'spawn') {
-      if (this.savedSpawnPending && plan.spawnSource === 'default')
+      if (this.savedSpawnPending && plan.spawnSource === 'default') {
+        this.diagnosticHistory.event('spawn.fallback', {
+          from: 'saved',
+          to: 'default',
+          prepareId: plan.prepareId,
+          reason: 'server-plan',
+        });
         this.onNotice('Не удалось вернуться на прежнее место. Появляемся на старте');
+      }
       this.savedSpawnPending = plan.spawnSource === 'saved';
     }
     this.pendingSpawnSound = false;
-    this.pausePrediction();
+    this.pausePrediction('area-prepare');
     this.waitingTarget = undefined;
     this.preparationConfirmed = false;
     this.plan = plan;
@@ -1094,8 +1169,39 @@ export class GameSession {
       result.mapVersion !== this.info.mapVersion ||
       result.layoutRevision !== this.info.layoutRevision ||
       result.worldEpoch !== this.info.worldEpoch
-    )
+    ) {
+      this.diagnosticHistory.event('area.result-ignored', {
+        prepareId: result.prepareId,
+        ok: result.ok,
+        code: result.code ?? null,
+        mapVersion: result.mapVersion,
+        layoutRevision: result.layoutRevision,
+        reason: result.prepareId !== this.plan?.prepareId ? 'stale-plan' : 'stale-publication',
+      });
       return;
+    }
+    this.diagnosticHistory.measure(
+      'area.prepare',
+      this.prepareStartedAt,
+      performance.now(),
+      {
+        prepareId: result.prepareId,
+        reason: this.plan.reason,
+        spawnSource: this.plan.spawnSource ?? null,
+        ok: result.ok,
+        code: result.code ?? null,
+      },
+      'async-elapsed',
+      null,
+      true,
+    );
+    this.diagnosticHistory.event('area.result', {
+      prepareId: result.prepareId,
+      reason: this.plan.reason,
+      spawnSource: this.plan.spawnSource ?? null,
+      ok: result.ok,
+      code: result.code ?? null,
+    });
     this.preparations.push({
       reason: this.plan.reason,
       spawnSource: this.plan.spawnSource,
@@ -1207,20 +1313,37 @@ export class GameSession {
     }
     if (this.persistencePaused !== room.state.paused) {
       this.persistencePaused = room.state.paused;
+      this.diagnosticHistory.event('prediction.server-pause', {
+        storagePaused: this.persistencePaused,
+        reason: room.state.pauseReason,
+      });
       if (this.persistencePaused) this.onControlInterruption?.();
       this.simulation?.reset();
       if (room.state.pauseReason === 'STORAGE_UNAVAILABLE')
         this.onNotice(messages.STORAGE_UNAVAILABLE);
     }
+    const snapWeather = this.weatherSnapPending;
+    this.hasAuthoritativeWorldState = true;
+    this.weatherSnapPending = false;
     this.setDayClock({
       offsetMs: room.state.dayOffsetMs,
       frozenHour: room.state.dayFrozenHour,
     });
-    this.setWeather({
-      clouds: room.state.weatherClouds,
-      precipitation: precipitationFromCode(room.state.weatherPrecipitation),
-      fog: room.state.weatherFog,
-    });
+    // Retain the latest room sample when recovery temporarily removes the SDK room.
+    this.worldInfoAnchor = {
+      worldEpoch: room.state.worldEpoch,
+      startPhaseMs: room.state.dayStartPhaseMs,
+      elapsedMs: room.clock.renderNow(),
+      loadedAtPerfMs: performance.now(),
+    };
+    this.setWeather(
+      {
+        clouds: room.state.weatherClouds,
+        precipitation: precipitationFromCode(room.state.weatherPrecipitation),
+        fog: room.state.weatherFog,
+      },
+      snapWeather,
+    );
     this.physics?.syncRemote(toLocalSimulationSnapshot(room.state), self?.entityId ?? '');
     const previousRevision = self && this.interpolation.revisionOf(self.entityId);
     if (
@@ -1229,8 +1352,86 @@ export class GameSession {
       previousRevision !== undefined &&
       previousRevision !== self.revision
     )
-      this.pausePrediction();
+      this.pausePrediction('snapshot-revision');
     if (this.predictor) this.interpolation.sync(this.predictor, room.state);
+  }
+  /** Единый источник времени игровых суток для неба и HUD; не зависит от `Date.now()` клиента. */
+  worldTimeMs(perfNow = performance.now()): number {
+    const roomClock = this.room?.clock;
+    if (this.hasAuthoritativeWorldState && this.room && roomClock) {
+      const hasSample =
+        typeof roomClock.lastServerTime === 'function' ? roomClock.lastServerTime() > 0 : true;
+      if (hasSample) {
+        const startPhaseMs =
+          this.room.state?.dayStartPhaseMs ?? this.worldInfoAnchor?.startPhaseMs ?? 0;
+        const elapsedMs =
+          typeof roomClock.renderNow === 'function' ? roomClock.renderNow() : roomClock.serverNow();
+        return startPhaseMs + elapsedMs;
+      }
+    }
+    if (this.worldInfoAnchor) {
+      return (
+        this.worldInfoAnchor.startPhaseMs +
+        this.worldInfoAnchor.elapsedMs +
+        Math.max(0, perfNow - this.worldInfoAnchor.loadedAtPerfMs)
+      );
+    }
+    return Math.max(0, perfNow);
+  }
+  currentHour(perfNow = performance.now()): number {
+    return dayClockHour(this.dayClock, this.worldTimeMs(perfNow));
+  }
+  private applyWorldInfo(info: WorldInfo): void {
+    const sample = this.worldInfoSamples.get(info);
+    if (sample && sample.sequence < this.acceptedWorldInfoSequence) return;
+    if (sample) this.acceptedWorldInfoSequence = sample.sequence;
+    if (
+      this.info?.mapVersion !== info.mapVersion ||
+      this.info?.layoutRevision !== info.layoutRevision
+    )
+      this.diagnosticHistory.event('publication.info', {
+        mapVersion: info.mapVersion,
+        layoutRevision: info.layoutRevision,
+        layoutHash: info.layoutHash,
+        worldEpoch: info.worldEpoch,
+        assetReleaseVersion: info.assetReleaseVersion,
+      });
+    this.diagnosticHistory.setContext({
+      mapVersion: info.mapVersion,
+      layoutRevision: info.layoutRevision,
+      worldEpoch: info.worldEpoch,
+    });
+    this.info = info;
+    this.synchronizeWorldTime(info);
+  }
+  private async readWorldInfo(): Promise<WorldInfo> {
+    const sequence = ++this.worldInfoSequence;
+    const started = performance.now();
+    const info = await discoverWorld();
+    // Anchor at receipt, before any manifest/physics loading; half the RTT estimates transit.
+    this.worldInfoSamples.set(info, { sequence, at: (started + performance.now()) / 2 });
+    return info;
+  }
+  private synchronizeWorldTime(info: WorldInfo): void {
+    const previous = this.worldInfoAnchor;
+    const sample = this.worldInfoSamples.get(info);
+    // An HTTP response cannot override a live snapshot, nor revive an older discovery sample.
+    if (
+      this.hasAuthoritativeWorldState ||
+      (sample && sample.sequence < this.acceptedWorldInfoSequence) ||
+      (previous?.worldEpoch === info.worldEpoch && (info.serverElapsedMs ?? 0) < previous.elapsedMs)
+    )
+      return;
+    if (sample) this.acceptedWorldInfoSequence = sample.sequence;
+    this.worldInfoAnchor = {
+      worldEpoch: info.worldEpoch,
+      startPhaseMs: info.dayStartPhaseMs ?? 0,
+      elapsedMs: info.serverElapsedMs ?? 0,
+      loadedAtPerfMs: sample?.at ?? performance.now(),
+    };
+    if (!this.hasAuthoritativeWorldState && info.dayClock) {
+      this.setDayClock(info.dayClock);
+    }
   }
   private setDayClock(clock: DayClock): void {
     if (clock.offsetMs === this.dayClock.offsetMs && clock.frozenHour === this.dayClock.frozenHour)
@@ -1238,16 +1439,17 @@ export class GameSession {
     this.dayClock = clock;
     this.onDayClock?.(clock);
   }
-  private setWeather(weather: WorldWeather): void {
+  private setWeather(weather: WorldWeather, snap = false): void {
     const current = this.weather;
     if (
+      !snap &&
       weather.clouds === current.clouds &&
       weather.precipitation === current.precipitation &&
       weather.fog === current.fog
     )
       return;
     this.weather = weather;
-    this.onWeather?.(weather);
+    this.onWeather?.(weather, snap);
   }
   private clearEntityTracking(): void {
     this.interpolation.clear(this.predictor);
@@ -1256,7 +1458,15 @@ export class GameSession {
       this.room?.state?.players?.get(this.room.sessionId)?.entityId ?? '',
     );
   }
-  private pausePrediction(): void {
+  private pausePrediction(reason = 'state-change'): void {
+    if (this.simulation && !this.diagnosticPause) {
+      this.diagnosticPause = {
+        atMs: performance.now(),
+        frameId: this.diagnosticHistory.frameId,
+        reason,
+      };
+      this.diagnosticHistory.event('prediction.pause', { reason });
+    }
     this.motionRevision++;
     // These inputs will not replay after the next authoritative restore.
     this.history.clear();
@@ -1318,6 +1528,19 @@ export class GameSession {
     }
   }
   private startPrediction(): void {
+    if (this.diagnosticPause) {
+      const pause = this.diagnosticPause;
+      this.diagnosticHistory.measure(
+        'prediction.pause',
+        pause.atMs,
+        performance.now(),
+        { reason: pause.reason, to: 'resumed' },
+        'async-elapsed',
+        pause.frameId,
+        true,
+      );
+      this.diagnosticPause = undefined;
+    }
     const room = this.room!;
     const physics = this.physics!;
     const self = room.state.players?.get(room.sessionId)!;
@@ -1371,6 +1594,13 @@ export class GameSession {
             : 0,
         );
         this.correctionCount++;
+        if (this.corrections.at(-1)! >= 0.05)
+          this.diagnosticHistory.event('prediction.correction', {
+            correctionM: this.corrections.at(-1)!,
+            correctionCount: this.correctionCount,
+            replaySteps: this.history.replaySteps,
+            serverTick: room.state.serverTick,
+          });
         if (this.corrections.length > 3600) this.corrections.shift();
         beforeCorrection = undefined;
       },
@@ -1387,6 +1617,62 @@ export class GameSession {
     delta: number,
     command: MoveInput,
   ): { entities: DisplayEntity[]; ownId?: string } {
+    this.diagnosticHistory.hud(
+      document.hidden
+        ? 'hidden'
+        : !Number.isFinite(delta) || delta <= 0
+          ? 'invalid-interval'
+          : this.state !== 'playing'
+            ? 'not-playing'
+            : !this.inputEnabled
+              ? 'input-disabled'
+              : this.discardNextInputFrame
+                ? 'discarded-input'
+                : this.frameWarmupMs < 60_000
+                  ? 'warmup'
+                  : 'included',
+    );
+    if (this.diagnosticHistory.sampleDue('network.sample', now)) {
+      const sampledAtMs = performance.now();
+      this.diagnosticHistory.sampleSafely(
+        'network.sample',
+        () => {
+          const resources = this.resources?.counters(),
+            residency = this.streamer?.groupResidency?.();
+          return {
+            connectionNumber: this.diagnosticConnectionNumber,
+            rttMs: this.room?.clock?.smoothedRtt() ?? null,
+            ack: this.input?.lastProcessed ?? null,
+            pendingInputs: this.input?.pendingCount ?? null,
+            ackAgeMs: this.input ? now - this.lastAckAt : null,
+            patchAgeMs: this.room ? now - this.lastPatchAt : null,
+            serverTick: this.room?.state?.serverTick ?? null,
+            serverStepMs: this.room?.state?.stepMs ?? null,
+            predictionPauses: this.predictionPauses,
+            replaySteps: this.history.replaySteps,
+            correctionCount: this.correctionCount,
+            stalled: this.stalled,
+            waitingResync: this.waitingResync,
+            storagePaused: this.persistencePaused,
+            inputEnabled: this.inputEnabled,
+            criticalReady: this.streamer?.criticalReady ?? null,
+            backgroundReady: this.streamer?.backgroundReady ?? null,
+            nearGroups: residency?.near ?? null,
+            farGroups: residency?.far ?? null,
+            mapVersion: this.info?.mapVersion ?? null,
+            layoutRevision: this.info?.layoutRevision ?? null,
+            cacheBytes: resources?.cacheBytes ?? null,
+            downloads: resources?.downloads ?? null,
+            cacheHits: resources?.cacheHits ?? null,
+            responseBodyBytes: resources?.responseBodyBytes ?? null,
+            integrityRetries: resources?.integrityRetries ?? null,
+            pendingDownloads: resources?.pending ?? null,
+            httpActive: resources?.httpActive ?? null,
+          };
+        },
+        sampledAtMs,
+      );
+    }
     // Capture the visible render clock independently of gameplay/preparation gates.
     // Diagnostic consumers must not accidentally omit a paused or discarded input frame.
     if (!document.hidden && Number.isFinite(delta) && delta > 0) {
@@ -1417,7 +1703,9 @@ export class GameSession {
     if (this.switchingPublication && !this.livePublication)
       return room ? this.authoritativeDisplay() : { entities: this.preview() };
     this.updateLayoutPredictionGate();
+    const planningStarted = performance.now();
     this.planArea();
+    this.diagnosticHistory.addPlanning(performance.now() - planningStarted);
     this.streamer?.pumpFrame(delta);
     if (!room?.state?.worldEpoch || !this.streamer) return { entities: this.preview() };
     const selfNow = room.state.players?.get(room.sessionId);
@@ -1444,7 +1732,7 @@ export class GameSession {
     if (!ready || this.state === 'reconnecting') {
       if (this.simulation) {
         this.waitingTarget = { ...this.physics!.getState().position };
-        this.pausePrediction();
+        this.pausePrediction('area-not-ready');
         this.predictionPauses++;
         this.waitingResync = true;
         this.resyncTick = undefined;
@@ -1512,7 +1800,7 @@ export class GameSession {
     if (stalled && !this.stalled && this.state === 'playing') {
       this.stalled = true;
       this.onControlInterruption?.();
-      this.pausePrediction();
+      this.pausePrediction('ack-or-patch-stall');
       this.waitingResync = true;
       this.resyncTick = undefined;
       room.send('resync');
@@ -1672,6 +1960,7 @@ export class GameSession {
   /** Pause local controls independently of the connection, e.g. during GPU recovery. */
   setInputEnabled(enabled: boolean): void {
     if (this.inputEnabled === enabled) return;
+    this.diagnosticHistory.event('input.enabled', { inputEnabled: enabled });
     if (!enabled) this.neutral();
     this.inputEnabled = enabled;
     if (!enabled) this.onControlInterruption?.();
@@ -1690,8 +1979,13 @@ export class GameSession {
       remainingMs: Math.max(this.busRequest.remainingMs(), this.respawnRequest.remainingMs()),
     };
   }
-  /** Поездка от остановки, у которой стоит игрок; итог придёт в `onBusTravelResult`. */
-  busTravel(fromStopId: string, toStopId: string): boolean {
+  /** Поездка с конкретной платформы до целевой платформы по выбранному рейсу; итог придёт в `onBusTravelResult`. */
+  busTravel(
+    fromPlatformId: string,
+    toPlatformId: string,
+    routeId: string,
+    directionIndex: number,
+  ): boolean {
     const status = this.busTravelStatus();
     if (
       !this.room ||
@@ -1710,8 +2004,10 @@ export class GameSession {
     this.room.send('requestBusTravel', {
       requestId: this.actionId,
       worldEpoch: this.info.worldEpoch,
-      fromStopId,
-      toStopId,
+      fromPlatformId,
+      toPlatformId,
+      routeId,
+      directionIndex,
     } satisfies BusTravelRequest);
     return true;
   }
@@ -1751,6 +2047,7 @@ export class GameSession {
       moving: this.animationMoving || (!!state && isPlayerMoving(state.velocity)),
       paused: this.persistencePaused,
       message: this.animationRequest.message,
+      skinId: resolveAvatarSkinId(player?.skinId),
     };
   }
   animate(animationId: AnimationId): void {
@@ -1758,6 +2055,7 @@ export class GameSession {
     const definition = findAnimation(animationId);
     if (
       !definition ||
+      animationSkinSupport(definition, status.skinId) === 'unavailable' ||
       !status.available ||
       status.pending ||
       status.busy ||
@@ -1803,12 +2101,32 @@ export class GameSession {
       reactionId,
     } satisfies ReactionRequest);
   }
-  chatStatus(): { pending: boolean; remainingMs: number; available: boolean } {
+  commands(): readonly CommandHelpEntry[] | undefined {
+    if (this.commandCatalog) return this.commandCatalog;
+    if (!this.room || this.state !== 'playing') return undefined;
+    const now = performance.now();
+    if (now - this.commandCatalogRequestedAt >= 1000) {
+      this.commandCatalogRequestedAt = now;
+      this.room.send('requestCommands');
+    }
+    return undefined;
+  }
+
+  private forgetCommandCatalog(): void {
+    const had = this.commandCatalog !== undefined;
+    this.commandCatalog = undefined;
+    this.commandCatalogRequestedAt = -Infinity;
+    if (had) this.onCommandCatalog?.();
+  }
+
+  chatStatus(): { pending: boolean; remainingMs: number; available: boolean; keepOpen: boolean } {
     return {
       pending: this.chatRequest.pending,
       remainingMs: this.chatRequest.remainingMs(),
       available:
         this.state === 'playing' && this.inputEnabled && !this.stalled && !this.persistencePaused,
+      // Prediction can stall one frame before the connection state becomes `waiting`.
+      keepOpen: this.state === 'waiting' || (this.state === 'playing' && this.stalled),
     };
   }
 
@@ -1878,6 +2196,20 @@ export class GameSession {
       });
   }
   private cleanup(preserveRecovery = false): void {
+    if (this.diagnosticPause) {
+      const pause = this.diagnosticPause;
+      this.diagnosticHistory.measure(
+        'prediction.pause',
+        pause.atMs,
+        performance.now(),
+        { reason: pause.reason, to: 'cleanup' },
+        'async-elapsed',
+        pause.frameId,
+        true,
+      );
+      this.diagnosticPause = undefined;
+    }
+    this.forgetCommandCatalog();
     this.streamer?.cancelTransition();
     this.worldSounds.clear();
     this.pendingSpawnSound = false;
@@ -1908,8 +2240,11 @@ export class GameSession {
     this.snapshotWait?.resolve();
     this.snapshotWait = undefined;
     this.persistencePaused = false;
-    this.setDayClock(DEFAULT_DAY_CLOCK);
-    this.setWeather(DEFAULT_WEATHER);
+    this.hasAuthoritativeWorldState = false;
+    this.weatherSnapPending = true;
+    if (!preserveRecovery) {
+      this.setWeather(DEFAULT_WEATHER, true);
+    }
     this.onInventoryChange?.();
     this.respawnRequest.reset();
     this.busRequest.reset();
@@ -1938,10 +2273,11 @@ export class GameSession {
     this.interpolation.clear();
     this.stalled = false;
     this.waitingResync = false;
-    this.resetFrameMeasurements();
+    this.resetFrameMeasurements('session-cleanup');
   }
   /** Start a fresh visible-frame sample window after changing the render configuration. */
-  resetFrameMeasurements(): void {
+  resetFrameMeasurements(reason = 'requested'): void {
+    this.diagnosticHistory.event('hud.reset', { reason, count: this.frames.length });
     this.frames.length = 0;
     this.frameWarmupMs = 0;
   }
@@ -1987,6 +2323,10 @@ export class GameSession {
     const self = room?.state?.players?.get(room.sessionId);
     return {
       connection: this.state,
+      worldTimeMs: this.worldTimeMs(),
+      worldHour: this.currentHour(),
+      dayClock: this.dayClock,
+      weather: this.weather,
       worldEpoch: room?.state?.worldEpoch ?? this.info?.worldEpoch,
       sessionId: room?.sessionId,
       playerCount: this.playerCount,

@@ -26,28 +26,34 @@ export async function getResponse(
       ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
       : AbortSignal.timeout(12_000),
   });
+  signal?.throwIfAborted();
   if (!response.ok) throw new Error(`WORLD_NOT_READY: ${response.status}`);
   return response;
 }
 
-export async function discoverWorld(): Promise<WorldInfo> {
-  const response = await getResponse('/api/world');
-  return response.json();
+export async function discoverWorld(signal: AbortSignal): Promise<WorldInfo> {
+  const response = await getResponse('/api/world', 'no-cache', signal);
+  const info: WorldInfo = await response.json();
+  signal.throwIfAborted();
+  return info;
 }
 
 /** Initial load and live layout changes use the same verified, immutable resource context. */
 export async function loadWorldPublication(
   info: WorldInfo | WorldPublicationInfo,
-  cache?: VerifiedByteCache,
+  cache: VerifiedByteCache,
+  signal: AbortSignal,
 ) {
   const url = new URL(info.manifestUrl, location.href);
-  const raw = await (await getResponse(url.href)).json();
+  const raw = await (await getResponse(url.href, 'no-cache', signal)).json();
+  signal.throwIfAborted();
   if (raw.formatVersion !== WORLD_FORMAT_VERSION) throw new WorldVersionMismatch();
   const manifest = trustWorldManifest(raw);
   const identity = new TextEncoder().encode(canonicalJson(worldManifestIdentity(manifest)));
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', identity))]
     .map((byte) => byte.toString(16).padStart(2, '0'))
     .join('');
+  signal.throwIfAborted();
   if (
     manifest.mapVersion !== info.mapVersion ||
     manifest.simulationConfigHash !== info.simulationConfigHash ||
@@ -56,7 +62,8 @@ export async function loadWorldPublication(
     throw new WorldVersionMismatch();
   const resources = new VerifiedResources(manifest, new URL('.', url).href, { cache });
   try {
-    const definition = await loadWorldHeader(manifest, (path) => resources.read(path));
+    const definition = await loadWorldHeader(manifest, (path) => resources.read(path, signal));
+    signal.throwIfAborted();
     return { url, manifest, resources, definition };
   } catch (error) {
     resources.dispose();

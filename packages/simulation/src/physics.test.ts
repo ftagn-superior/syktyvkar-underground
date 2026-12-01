@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { PhysicsEngine } from '@babylonjs/core/Physics/v2/physicsEngine.js';
 import { physicsFixture as fixture } from './test-fixture.js';
 import { createAuthoritativeWorld, loadServerWasm } from './server.js';
 import { createPredictionWorld } from './prediction.js';
@@ -6,6 +7,20 @@ import { createPhysicsWorld } from './physics-world.js';
 import { NEUTRAL_INPUT } from '@su/contracts';
 
 describe('Havok shared world', () => {
+  it('identifies the character when Havok has no registered controller body', async () => {
+    const world = await createPhysicsWorld(fixture(), await loadServerWasm(), false);
+    const engine = world.scene.getPhysicsEngine() as PhysicsEngine;
+    const registry = vi.spyOn(engine, 'getBodies').mockReturnValueOnce([]);
+    try {
+      expect(() => world.createCharacter('missing-body', { x: 0, y: 1, z: 0 })).toThrow(
+        'Physics body for character controller "missing-body" is missing',
+      );
+      expect(world.characters.has('missing-body')).toBe(false);
+    } finally {
+      registry.mockRestore();
+      world.dispose();
+    }
+  });
   it('reads one player without exposing mutable physics state and handles removal', async () => {
     const world = await createAuthoritativeWorld(fixture());
     try {

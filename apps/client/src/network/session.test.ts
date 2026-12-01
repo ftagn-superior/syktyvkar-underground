@@ -465,7 +465,7 @@ describe('layout prediction gate', () => {
       liveManifestVerified: boolean;
       liveChangedCells: Set<string>;
       layoutHistoryCells: Set<string>;
-      publicationTarget: string;
+      publications: { readonly target?: string };
       history: PredictionHistory;
       simulation?: { dispose(): void };
     };
@@ -484,7 +484,7 @@ describe('layout prediction gate', () => {
   it('keeps a history-only overlap blocked after pausing clears replay history', () => {
     const { instance, context, dispose } = fixture();
     context.livePublication = context.liveManifestVerified = true;
-    context.publicationTarget = info.mapVersion;
+    vi.spyOn(context.publications, 'target', 'get').mockReturnValue(info.mapVersion);
     context.liveChangedCells.add('0_0');
     context.history.record(7, ['0_0'], false);
     context.updateLayoutPredictionGate();
@@ -506,7 +506,7 @@ describe('layout prediction gate', () => {
       expect(context.layoutPredictionBlocked).toBe(true);
       expect(context.history.size).toBe(0);
       context.livePublication = true;
-      context.publicationTarget = state.mapVersion;
+      vi.spyOn(context.publications, 'target', 'get').mockReturnValue(state.mapVersion);
       context.updateLayoutPredictionGate();
       expect(context.layoutPredictionBlocked).toBe(true);
       context.liveChangedCells.add('0_0');
@@ -528,7 +528,7 @@ describe('layout prediction gate', () => {
   it('blocks a near change and leaves a distant character with unrelated history running', () => {
     const { instance, context, state, dispose } = fixture();
     context.livePublication = context.liveManifestVerified = true;
-    context.publicationTarget = info.mapVersion;
+    vi.spyOn(context.publications, 'target', 'get').mockReturnValue(info.mapVersion);
     context.liveChangedCells.add('0_0');
     context.history.record(7, ['3_3'], false);
     context.updateLayoutPredictionGate();
@@ -664,7 +664,8 @@ describe('live publication reconciliation', () => {
       changePublication: (info: WorldInfo, change: LayoutChanged) => Promise<void>;
       updateLayoutPredictionGate: () => void;
       layoutPredictionBlocked: boolean;
-      snapshotWait?: { resolve: () => void };
+      liveManifestVerified: boolean;
+      publications: { receiveSnapshot(revision: number): void };
       streamer: { pump: () => void };
     };
     const change: LayoutChanged = {
@@ -686,10 +687,9 @@ describe('live publication reconciliation', () => {
       pump(): void;
     };
     const switching = context.changePublication(publication, change);
-    const rejected = expect(switching).rejects.toMatchObject({ name: 'AbortError' });
     await until(() => stream.transitioning);
     await instance.leave();
-    await rejected;
+    await switching;
     stream.pump();
     expect(instance.manifest).toBe(previous);
     expect(stream.manifest).toBe(previous);
@@ -706,11 +706,11 @@ describe('live publication reconciliation', () => {
       }
       const switching = context.changePublication(publication, change);
       if (!snapshotFirst) {
-        await until(() => !!context.snapshotWait);
+        await until(() => context.liveManifestVerified);
         expect(instance.info.layoutRevision).toBe(1);
         state.layoutRevision = 2;
         state.mapVersion = publication.mapVersion;
-        context.snapshotWait!.resolve();
+        context.publications.receiveSnapshot(state.layoutRevision);
       }
       let done = false;
       void switching.then(() => {
@@ -886,7 +886,7 @@ describe('lazy gameplay physics', () => {
         const path = new URL(String(url), 'http://localhost/').pathname;
         if (path === '/api/world') return Response.json(retry && discoveries++ === 0 ? info : next);
         if (path === next.manifestUrl) {
-          requestedManifest();
+          requestedManifest(init?.signal);
           return delayed.promise;
         }
         if (path.startsWith('/worlds/layout-b/')) {
@@ -899,6 +899,7 @@ describe('lazy gameplay physics', () => {
       const joining = instance.join();
       await until(() => requestedManifest.mock.calls.length === 1);
       await instance.leave();
+      expect(requestedManifest.mock.calls[0][0]?.aborted).toBe(true);
       delayed.resolve(Response.json(publicationB.manifest));
       await joining;
       expect(instance.info.mapVersion).toBe(info.mapVersion);
@@ -941,6 +942,7 @@ describe('lazy gameplay physics', () => {
       layoutRevision: 2,
     };
     const cancelled = context.changePublication(next);
+    await until(() => manifests === 1);
     await instance.leave();
     const current = context.changePublication(next);
     await until(() => manifests === 2);
@@ -977,7 +979,7 @@ describe('lazy gameplay physics', () => {
     });
     sessionStorage.setItem('su:static-operation:account', 'pending-request');
     instance.state = 'reconnecting';
-    (instance as unknown as { beginRecoveryCheck: () => void }).beginRecoveryCheck();
+    (instance as unknown as { connection: { beginRecovery(): void } }).connection.beginRecovery();
     await until(() => instance.state === 'ready');
     expect(instance.reloadRequired).toBe(false);
     await instance.join();
@@ -1213,6 +1215,22 @@ describe('lazy gameplay physics', () => {
     expect(current.dispose).not.toHaveBeenCalled();
     expect(mocks.reserve).toHaveBeenCalledTimes(1);
     expect(instance.diagnostics().predictionWorlds).toBe(1);
+  });
+
+  it('releases a room that finishes the SDK handshake after the player left', async () => {
+    const pending = deferred<NonNullable<GameSession['room']>>();
+    const leave = vi.fn(async () => {});
+    mocks.reserve.mockReturnValueOnce(pending.promise);
+    const instance = session();
+    await instance.load();
+    const joining = instance.join();
+    await until(() => mocks.reserve.mock.calls.length > 0);
+    await instance.leave();
+    pending.resolve({ leave } as unknown as NonNullable<GameSession['room']>);
+    await joining;
+    expect(leave).toHaveBeenCalledOnce();
+    expect(instance.room).toBeUndefined();
+    expect(instance.state).toBe('ready');
   });
 });
 

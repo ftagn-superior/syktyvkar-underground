@@ -1411,8 +1411,10 @@ export class WorldView {
       this.labels.append(label);
       return { root, label, avatar };
     }
-    const type = this.definition.itemCatalog.types[entity.typeId];
-    const material = this.material(`material-${entity.entityId}`, '#ffffff');
+    const types = this.definition.itemCatalog.types;
+    const type = Object.hasOwn(types, entity.typeId) ? types[entity.typeId] : undefined;
+    const color = type ? '#ffffff' : (entity.color ?? '#ffffff');
+    const material = this.material(`material-${entity.entityId}`, color);
     const mesh = createItemMesh(`item-${entity.entityId}`, type, this.scene);
     // Bevels and board seams provide the crate's silhouette without a screen-space outline.
     mesh.parent = root;

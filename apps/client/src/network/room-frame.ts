@@ -96,7 +96,7 @@ export function buildRoomFrame(
       state.position = interpolatedPosition(prediction.predictor, item);
       state.rotation = interpolatedRotation(prediction.predictor, item);
     }
-    entities.push({ ...state, color: catalog.types[item.typeId].color });
+    entities.push({ ...state, color: catalog.types[item.typeId]?.color ?? '#8793a1' });
   }
   return { entities, ownId: self?.entityId };
 }

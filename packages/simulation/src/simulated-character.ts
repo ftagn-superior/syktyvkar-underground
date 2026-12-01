@@ -56,9 +56,14 @@ export class SimulatedCharacter {
     controller.maxSlopeCosine = MAX_PLAYER_SLOPE_COSINE;
     controller.setVelocity(vector(state?.velocity ?? Vector3.ZeroReadOnly));
     // The public registry identifies the controller's engine-owned proxy without accessing private fields.
-    this.body = (scene.getPhysicsEngine() as PhysicsEngine)
+    const body = (scene.getPhysicsEngine() as PhysicsEngine)
       .getBodies()
-      .find((candidate) => candidate.shape === controller.shape)!;
+      .find((candidate) => candidate.shape === controller.shape);
+    if (!body) {
+      controller.dispose();
+      throw new Error(`Physics body for character controller "${entityId}" is missing.`);
+    }
+    this.body = body;
     this.body.transformNode.name = entityId;
     this.controller = controller;
     const q = state?.rotation;

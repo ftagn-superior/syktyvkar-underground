@@ -248,6 +248,7 @@ export class ItemRuntime {
   }
   /** Stop gameplay before final snapshots, retaining the world ownership connection. */
   beginClose() {
+    if (this.closing) return;
     this.closing = true;
     this.statusChanged();
   }

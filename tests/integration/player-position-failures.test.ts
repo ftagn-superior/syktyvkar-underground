@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Client, type Room } from '@colyseus/sdk';
+import { Client, CloseCode, type Room } from '@colyseus/sdk';
 import type { ActionResult, InventoryView, WorldInfo } from '../../packages/contracts/src/index.js';
-import type { WorldState } from '../../packages/protocol/src/index.js';
+import { MoveInputSchema, type WorldState } from '../../packages/protocol/src/index.js';
+import type { AuthoritativeWorld } from '../../packages/simulation/src/server.js';
 import { ItemRuntime } from '../../apps/server/src/items/runtime.js';
 import { ItemStore } from '../../apps/server/src/items/store.js';
 import { PlayerPositionRuntime } from '../../apps/server/src/players/position-runtime.js';
@@ -83,6 +84,55 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)(
         client.release();
       }
     }
+
+    it('saves the last player and item poses before closing a room after three consecutive tick errors', async () => {
+      const owner = await join('tick-failure-owner');
+      const world = (app.room as unknown as { world: AuthoritativeWorld }).world;
+      const playerId = owner.room.state.players.get(owner.room.sessionId)!.entityId;
+      const start = world.getPlayerState(playerId)!.position;
+      const input = owner.room.input({ type: MoveInputSchema, mode: 'reliable' });
+      input.data.moveX = 1;
+      await until(() => {
+        input.send();
+        return world.getPlayerState(playerId)!.position.x > start.x + 0.4;
+      });
+      input.data.moveX = 0;
+      input.send();
+      const [item] = world.getSnapshot().items;
+      world.replaceItems([{ ...item, position: { ...item.position, y: item.position.y + 0.3 } }]);
+      const originalStep = world.step.bind(world);
+      let finalSnapshot: ReturnType<AuthoritativeWorld['getSnapshot']> | undefined;
+      const failure = new Error('test fixed timestep failure');
+      const fail = () => {
+        throw failure;
+      };
+      vi.spyOn(world, 'step')
+        .mockImplementationOnce(fail)
+        .mockImplementationOnce((dt) => {
+          originalStep(dt);
+          finalSnapshot = world.getSnapshot();
+        })
+        .mockImplementation(fail);
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const disconnected = new Promise<number>((resolve) => owner.room.onLeave(resolve));
+      await until(() => app.room.diagnostics().disposed);
+      expect(await disconnected).toBe(CloseCode.SERVER_SHUTDOWN);
+      const ticks = log.mock.calls
+        .filter(([message]) => message === 'World tick failed')
+        .map(([, details]) => details as { tick: number; failures: number; error: Error });
+      expect(ticks.map(({ failures }) => failures)).toEqual([1, 1, 2, 3]);
+      expect(ticks.map(({ tick }) => tick - ticks[0].tick)).toEqual([0, 2, 3, 4]);
+      expect(ticks[0].error).toBe(failure);
+      expect((await fetch(app.url + '/health/ready')).status).toBe(503);
+      expect((await fetch(app.url + '/health/live')).status).toBe(200);
+      const player = await fixture.pool.query('SELECT x, y, z FROM player_positions');
+      expect(player.rows).toEqual([finalSnapshot!.players[0].position]);
+      const items = await fixture.pool.query('SELECT physical FROM item_instances WHERE id=$1', [
+        item.entityId,
+      ]);
+      expect(items.rows[0].physical).toMatchObject({ position: finalSnapshot!.items[0].position });
+      await assertOwnershipReleased();
+    });
 
     it('propagates a final position error after still flushing items and releasing world ownership', async () => {
       const owner = await join('position-final-save-error');

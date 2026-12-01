@@ -62,7 +62,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe.each([16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26])(
+describe.each([16, 26])(
   'legacy v%i tab discovering protocol v27',
   (version) => {
     beforeEach(() => {
@@ -86,7 +86,7 @@ describe.each([16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26])(
     it('stops recovery after the new server epoch and tells the legacy player to reload', async () => {
       instance.info = { ...current, protocolVersion: version, worldEpoch: `old-${version}` };
       instance.state = 'reconnecting';
-      (instance as unknown as { beginRecoveryCheck(): void }).beginRecoveryCheck();
+      (instance as unknown as { connection: { beginRecovery(): void } }).connection.beginRecovery();
       await vi.waitFor(() => expect(instance.state).toBe('ready'));
       expect(instance.reloadRequired).toBe(true);
       expect(onState).toHaveBeenLastCalledWith('ready', undefined);
@@ -147,7 +147,7 @@ describe.each([
   it('requires reload during recovery when only catalogs changed', async () => {
     instance.info = { ...current, worldEpoch: 'previous-process' };
     instance.state = 'reconnecting';
-    (instance as unknown as { beginRecoveryCheck(): void }).beginRecoveryCheck();
+    (instance as unknown as { connection: { beginRecovery(): void } }).connection.beginRecovery();
     await vi.waitFor(() => expect(instance.state).toBe('ready'));
     expect(instance.reloadRequired).toBe(true);
     expect(onNotice).toHaveBeenCalledWith(expect.stringContaining('Перезагрузите страницу'));

@@ -186,6 +186,7 @@ it('shares variants by SHA, reuses them after restart and collects files after r
   await expect(stat(encoded.path(hash(unique), 'gzip'))).rejects.toMatchObject({ code: 'ENOENT' });
   await expect(stat(encoded.path(oldManifest, 'br'))).rejects.toMatchObject({ code: 'ENOENT' });
   expect(await stat(sharedPath)).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
+  expect(encoded.diagnostics()).toEqual({ working: false, ready: 4, skipped: 0, total: 4 });
 });
 
 it('never makes a failed round trip visible and can retry with the correct source', async () => {

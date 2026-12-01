@@ -88,7 +88,8 @@ describe('downloaded diagnostic JSON v3', () => {
     // Supported but not opted in (`?gpuTiming=1`): no per-frame GPU values exist.
     expect(report.measurements.gpuTimer).toMatchObject({ status: 'not-collected' });
     expect(report.measurements.gpuTimer).not.toHaveProperty('samples');
-    expect(report.history.frames.samples.every((row) => row.at(-1) === null)).toBe(true);
+    const { columns, samples } = report.history.frames;
+    expect(samples.every((row) => row[columns.indexOf('gpuRenderElapsedMs')] === null)).toBe(true);
     expect(report.measurements.gpuUtilization.value).toBeNull();
     expect(report.measurements.cpuUtilization.value).toBeNull();
     expect(report.measurements.physicalVram.value).toBeNull();

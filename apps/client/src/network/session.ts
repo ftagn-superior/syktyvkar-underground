@@ -1213,11 +1213,20 @@ export class GameSession {
   private startPrediction(): void {
     if (this.diagnosticPause) {
       const pause = this.diagnosticPause;
+      const resumedAt = performance.now();
+      const preparedAt =
+        pause.reason === 'area-not-ready' ? this.streamer?.lastCriticalPreparationAt : undefined;
       this.diagnosticHistory.measure(
         'prediction.pause',
         pause.atMs,
-        performance.now(),
-        { reason: pause.reason, to: 'resumed' },
+        resumedAt,
+        {
+          reason: pause.reason,
+          to: 'resumed',
+          preparedDuringPause: preparedAt === undefined ? undefined : preparedAt >= pause.atMs,
+          prepareToResumeMs:
+            preparedAt === undefined ? undefined : resumedAt - Math.max(pause.atMs, preparedAt),
+        },
         'async-elapsed',
         pause.frameId,
         true,
@@ -1389,7 +1398,7 @@ export class GameSession {
     const planningStarted = performance.now();
     this.planArea();
     this.diagnosticHistory.addPlanning(performance.now() - planningStarted);
-    this.streamer?.pumpFrame(delta);
+    this.streamer?.pumpFrame(delta, this.diagnosticPause?.reason === 'area-not-ready');
     if (!room?.state?.worldEpoch || !this.streamer) return { entities: this.preview() };
     const selfNow = room.state.players?.get(room.sessionId);
     if (this.plan && this.streamer.problem && this.planFailed !== this.plan.prepareId) {

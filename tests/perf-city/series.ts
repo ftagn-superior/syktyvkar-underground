@@ -215,7 +215,13 @@ const metrics = {
   renderSubmitP95Ms: (p: Passage) => p.frames.renderSubmitMs.p95,
   renderSubmitMaxMs: (p: Passage) => p.frames.renderSubmitMs.max,
   reconcileMaxMs: (p: Passage) => p.reconcile.maxMs,
+  reconcileFrameMaxMs: (p: Passage) => p.reconcile.reconcileFrameMaxMs,
+  reconcileFrameOutsidePauseMaxMs: (p: Passage) => p.reconcile.reconcileFrameOutsidePauseMaxMs,
+  reconcileFrameSyncPauseMaxMs: (p: Passage) => p.reconcile.reconcileFrameSyncPauseMaxMs,
+  slowReconcileOutsidePause: (p: Passage) => p.reconcile.slowReconcileOutsidePause,
+  slowReconcileSyncPause: (p: Passage) => p.reconcile.slowReconcileSyncPause,
   pauseMs: (p: Passage) => p.predictionPause.totalMs,
+  pausePrepareToResumeMaxMs: (p: Passage) => p.predictionPause.prepareToResumeMaxMs,
 };
 type Metric = keyof typeof metrics;
 const metricNames = Object.keys(metrics) as Metric[];
@@ -590,11 +596,11 @@ export function summaryMarkdown(series: Series) {
     '',
     `Мир ${series.settings.route.world}, layout ${series.layout.revision}, SHA-256 \`${series.layout.sha256}\`. Статус ${series.status}.`,
     '',
-    '| Ref | Режим | Вход | Отрезок | Валидные повторы | GPU p50, мс | Покрытие GPU в записях | rAF p95, мс |',
-    '|---|---|---|---|---:|---:|---:|---:|',
+    '| Ref | Режим | Вход | Отрезок | Валидные повторы | GPU p50, мс | Покрытие GPU в записях | rAF p95, мс | Reconcile вне пауз max, мс | Синхронно в паузах max, мс | Длинные reconcile вне пауз / синхронно, max | От подготовки до снятия паузы max, мс |',
+    '|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|',
     ...series.byLabel.map(
       (a) =>
-        `| ${a.label} (${a.sha.slice(0, 8)}) | ${a.mode} | ${a.entry} | ${a.window} | ${a.n}/${a.total} | ${number(a.metrics.gpuP50Ms.p50)} | ${pct(a.observedGpuCoverage.p50)} | ${number(a.metrics.intervalP95Ms.p50)} |`,
+        `| ${a.label} (${a.sha.slice(0, 8)}) | ${a.mode} | ${a.entry} | ${a.window} | ${a.n}/${a.total} | ${number(a.metrics.gpuP50Ms.p50)} | ${pct(a.observedGpuCoverage.p50)} | ${number(a.metrics.intervalP95Ms.p50)} | ${number(a.metrics.reconcileFrameOutsidePauseMaxMs.max)} | ${number(a.metrics.reconcileFrameSyncPauseMaxMs.max)} | ${a.metrics.slowReconcileOutsidePause.max ?? '—'}/${a.metrics.slowReconcileSyncPause.max ?? '—'} | ${number(a.metrics.pausePrepareToResumeMaxMs.max)} |`,
     ),
     '',
     '## Полоса шума GPU',
@@ -609,7 +615,19 @@ export function summaryMarkdown(series: Series) {
     ...series.comparisons.flatMap((c) =>
       c.metrics
         .filter((m) =>
-          ['gpuP50Ms', 'gpuMovingP50Ms', 'intervalP95Ms', 'reconcileMaxMs'].includes(m.metric),
+          [
+            'gpuP50Ms',
+            'gpuMovingP50Ms',
+            'intervalP95Ms',
+            'reconcileMaxMs',
+            'reconcileFrameMaxMs',
+            'reconcileFrameOutsidePauseMaxMs',
+            'reconcileFrameSyncPauseMaxMs',
+            'slowReconcileOutsidePause',
+            'slowReconcileSyncPause',
+            'pauseMs',
+            'pausePrepareToResumeMaxMs',
+          ].includes(m.metric),
         )
         .map(
           (m) =>

@@ -47,6 +47,9 @@ export class FarGroups {
       disposed = false;
     const metadata = [] as ReturnType<typeof validateGroupRenderParts>[];
     const view: FarGroupView = {
+      get active() {
+        return active && !disposed && meshes.some((mesh) => mesh.isEnabled());
+      },
       activate: () => {
         if (disposed || active) return;
         active = true;

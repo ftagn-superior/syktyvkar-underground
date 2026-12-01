@@ -91,6 +91,31 @@ const FIELD_NAMES = [
   'contextSampledAtMs',
   'activateMs',
   'reconcileMs',
+  'reconcileCount',
+  'retainOpMaxMs',
+  'retainAsset1',
+  'retainAsset1Ms',
+  'retainAsset2',
+  'retainAsset2Ms',
+  'retainAsset3',
+  'retainAsset3Ms',
+  'budgetOverrunMs',
+  'attached',
+  'remaining',
+  'gating',
+  'cover',
+  'pauseSync',
+  'prepareToResumeMs',
+  'preparedDuringPause',
+  'signatureMs',
+  'nearReleaseMs',
+  'retainMs',
+  'nearMembers',
+  'nearPrevious',
+  'released',
+  'retained',
+  'transferred',
+  'nearResident',
   'residencyMs',
   'releaseMs',
   'antialias',
@@ -168,6 +193,9 @@ const FRAME_COLUMNS = [
   'graphicsFrameCalls',
   'projectionRebuilds',
   'gpuRenderElapsedMs',
+  'reconcileElapsedMs',
+  'reconcileSlices',
+  'reconcilePauseSync',
 ] as const;
 const F = Object.fromEntries(FRAME_COLUMNS.map((name, i) => [name, i])) as Record<
   (typeof FRAME_COLUMNS)[number],
@@ -301,6 +329,7 @@ export class SessionHistory {
     row[offset + F.intervalMs] = interval;
     row[offset + F.workElapsedMs] = row[offset + F.renderSubmitElapsedMs] = NaN;
     row[offset + F.gpuRenderElapsedMs] = NaN;
+    row[offset + F.reconcileElapsedMs] = NaN;
     row[offset + F.phase] = FRAME_PHASES.indexOf(this.phase as (typeof FRAME_PHASES)[number]);
     this.activeOffset = offset;
     this.active = true;
@@ -312,6 +341,13 @@ export class SessionHistory {
   /** Synchronous area/visual planning wall time inside the current callback. */
   addPlanning(ms: number): void {
     if (this.active && ms >= 0) this.frames[this.activeOffset + F.planningElapsedMs] += ms;
+  }
+  addReconcile(ms: number, pauseSync: boolean): void {
+    if (!this.active || !Number.isFinite(ms) || ms < 0) return;
+    const index = this.activeOffset + F.reconcileElapsedMs;
+    this.frames[index] = (this.frames[index] || 0) + ms;
+    this.frames[this.activeOffset + F.reconcileSlices]++;
+    if (pauseSync) this.frames[this.activeOffset + F.reconcilePauseSync] = 1;
   }
   /** Called on every camera-frame lookup; costs one increment, no clock read. */
   countGraphicsFrame(rebuilt: boolean): void {

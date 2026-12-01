@@ -795,20 +795,35 @@ export class WorldView {
       throw error;
     }
   }
-  retainStatic(item: StaticEntityDefinition | BuildingInstance, version: string) {
+  retainStatic(
+    item: StaticEntityDefinition | BuildingInstance,
+    version: string,
+    { hidden = false } = {},
+  ) {
     let root;
-    if ('assetId' in item) root = this.buildings.add(item, version);
+    if ('assetId' in item) root = this.buildings.add(item, version, hidden);
     else {
       this.statics.add(item, version);
       root =
         this.scene.getTransformNodeByName(item.entityId) ?? this.scene.getMeshByName(item.entityId);
     }
-    if (root) {
+    if (!root) return;
+    try {
       const meshes = root instanceof TransformNode ? root.getChildMeshes() : [];
       if ('material' in root)
         meshes.push(root as import('@babylonjs/core/Meshes/abstractMesh').AbstractMesh);
-      for (const mesh of meshes) applyRadialFog(mesh, this.radial, performance.now());
+      const born = hidden ? this.radial.time - this.radial.appearMs : performance.now();
+      for (const mesh of meshes) applyRadialFog(mesh, this.radial, born);
+    } catch (error) {
+      this.releaseStatic(item.entityId);
+      throw error;
     }
+  }
+  revealStatics(ids: readonly string[]): void {
+    this.buildings.reveal(ids);
+  }
+  isStaticVisible(id: string): boolean {
+    return this.buildings.isVisible(id);
   }
   releaseStatic(entityId: string) {
     this.buildings.remove(entityId);

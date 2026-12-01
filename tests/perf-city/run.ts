@@ -149,6 +149,9 @@ async function main(signal: AbortSignal) {
               'gpuMs',
               'gpuStatus',
               'window',
+              'reconcileMs',
+              'reconcileSlices',
+              'reconcilePauseSync',
             ] as const;
             await writeJson(join(out, 'frames.json'), {
               schema: 'su.perf-city.frames/1',

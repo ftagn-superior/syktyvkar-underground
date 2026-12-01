@@ -52,6 +52,7 @@ type Instance = {
   batches: Batch[];
   shadow: boolean;
   visible: boolean;
+  hidden: boolean;
 };
 type Batch = {
   key: string;
@@ -59,6 +60,7 @@ type Batch = {
   mesh: Mesh;
   template: Template;
   instances: Set<Instance>;
+  waiting: number;
   capacity: number;
   matrices: Float32Array;
   states: Float32Array;
@@ -236,10 +238,19 @@ export class GlbInstances {
   has(id: string) {
     return this.instances.has(id);
   }
+  isVisible(id: string): boolean {
+    const instance = this.instances.get(id);
+    return (
+      !!instance &&
+      instance.visible &&
+      !instance.hidden &&
+      instance.batches.some((batch) => batch.mesh.isEnabled())
+    );
+  }
 
   selection(id: string) {
     const instance = this.instances.get(id);
-    if (!instance?.visible) return;
+    if (!instance?.visible || instance.hidden) return;
     return staticObjectSelection(instance.definition, instance.minimum, instance.maximum);
   }
 
@@ -250,6 +261,7 @@ export class GlbInstances {
       if (
         protectedIds.has(id) ||
         !instance.visible ||
+        instance.hidden ||
         !ray.intersectsBoxMinMax(instance.minimum, instance.maximum)
       )
         continue;
@@ -274,7 +286,7 @@ export class GlbInstances {
     return nearest;
   }
 
-  add(definition: BuildingInstance, version: string, signature: string) {
+  add(definition: BuildingInstance, version: string, signature: string, hidden = false) {
     const previous = this.instances.get(definition.entityId);
     if (previous) {
       if (previous.signature !== signature)
@@ -308,7 +320,11 @@ export class GlbInstances {
       signature,
       asset,
       matrix,
-      born: this.radial ? performance.now() : 0,
+      born: this.radial
+        ? hidden
+          ? this.radial.time - this.radial.appearMs
+          : performance.now()
+        : 0,
       references: 1,
       minimum,
       maximum,
@@ -316,6 +332,7 @@ export class GlbInstances {
       batches: [],
       shadow: false,
       visible: asset.continuous || size >= this.minimumVisibleSize,
+      hidden,
     };
     this.instances.set(definition.entityId, instance);
     this.index.add(definition.entityId, { min: plain(minimum), max: plain(maximum) });
@@ -327,24 +344,39 @@ export class GlbInstances {
       throw error;
     }
   }
+  reveal(id: string): void {
+    const instance = this.instances.get(id);
+    if (!instance?.hidden) return;
+    instance.hidden = false;
+    for (const batch of instance.batches) {
+      batch.waiting--;
+      batch.instances.add(instance);
+      this.dirty.add(batch);
+    }
+  }
   remove(id: string, force = false) {
     const instance = this.instances.get(id);
     if (!instance || (!force && --instance.references > 0)) return;
-    for (const batch of instance.batches) {
-      batch.instances.delete(instance);
-      this.dirty.add(batch);
-    }
+    this.detach(instance);
     this.instances.delete(id);
     this.index.remove(id);
     this.shadowed.delete(id);
   }
 
-  private assign(instance: Instance) {
+  private detach(instance: Instance) {
     for (const batch of instance.batches) {
-      batch.instances.delete(instance);
-      this.dirty.add(batch);
+      if (instance.hidden) {
+        batch.waiting--;
+        if (!batch.waiting && !batch.instances.size) this.dirty.add(batch);
+      } else {
+        batch.instances.delete(instance);
+        this.dirty.add(batch);
+      }
     }
     instance.batches = [];
+  }
+  private assign(instance: Instance) {
+    this.detach(instance);
     if (!instance.visible) return;
     const { definition, asset } = instance;
     const chunk = `${Math.floor(definition.position.x / 125)},${Math.floor(definition.position.z / 125)}`;
@@ -374,6 +406,7 @@ export class GlbInstances {
           mesh.makeGeometryUnique();
           mesh.doNotSyncBoundingInfo = true;
           mesh.isPickable = false;
+          mesh.setEnabled(false);
           mesh.receiveShadows = true;
           mesh.freezeWorldMatrix(Matrix.Identity());
           if (this.radial) applyRadialFog(mesh, this.radial, 0);
@@ -384,6 +417,7 @@ export class GlbInstances {
             mesh,
             template,
             instances: new Set(),
+            waiting: 0,
             capacity: 0,
             matrices: new Float32Array(0),
             states: new Float32Array(0),
@@ -407,9 +441,12 @@ export class GlbInstances {
           throw error;
         }
       }
-      batch.instances.add(instance);
       instance.batches.push(batch);
-      this.dirty.add(batch);
+      if (instance.hidden) batch.waiting++;
+      else {
+        batch.instances.add(instance);
+        this.dirty.add(batch);
+      }
     }
   }
 
@@ -483,7 +520,10 @@ export class GlbInstances {
   flush() {
     for (const batch of this.dirty) {
       if (!batch.instances.size) {
-        this.retire(batch);
+        if (batch.waiting) {
+          batch.mesh.setEnabled(false);
+          batch.mesh.thinInstanceCount = 0;
+        } else this.retire(batch);
         continue;
       }
       const grew = batch.instances.size > batch.capacity;

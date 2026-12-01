@@ -114,6 +114,45 @@ const batches = (scene: Scene) =>
   );
 
 describe('static GLB thin instances', () => {
+  it('reserves hidden placements without adding them to visible batch buffers', async () => {
+    const f = fixture();
+    try {
+      const release = await f.views.prepareAssets(f.manifest, [assetId], f.read);
+      const live = f.add('live', 5);
+      f.views.add({ ...live, entityId: 'staged' }, f.descriptor.version, true);
+      f.views.add(
+        { ...live, entityId: 'cancelled', position: { ...live.position, x: 510 } },
+        f.descriptor.version,
+        true,
+      );
+      f.update();
+      expect(f.views.isVisible('staged')).toBe(false);
+      expect(f.views.selection('staged')).toBeUndefined();
+      expect(f.views.hasMembers(['staged'])).toBe(false);
+      expect(
+        batches(f.scene)
+          .filter((mesh) => mesh.isEnabled())
+          .map((mesh) => mesh.thinInstanceCount),
+      ).toEqual([1, 1]);
+      f.views.remove('cancelled');
+      f.views.reveal(['staged']);
+      f.update();
+      expect(f.views.isVisible('staged')).toBe(true);
+      expect(f.views.hasMembers(['staged', 'live'])).toBe(true);
+      expect(
+        batches(f.scene)
+          .filter((mesh) => mesh.isEnabled())
+          .map((mesh) => mesh.thinInstanceCount),
+      ).toEqual([2, 2]);
+      f.views.remove('live');
+      f.views.remove('staged');
+      release();
+      expect(batches(f.scene)).toHaveLength(0);
+    } finally {
+      f.dispose();
+    }
+  });
+
   it('groups multiple parts, isolates chunk buffers, compacts slots and preserves shared-cell ownership', async () => {
     const f = fixture();
     try {

@@ -5,6 +5,7 @@ export const GRAPHICS_LOD_POLICY = Object.freeze({
   demotePixels: 240,
 });
 export const GRAPHICS_STREAMING_POLICY = Object.freeze({
+  nearFrameMs: 3,
   preloadMargin: 125,
   retainMargin: 250,
   releaseMs: 5000,

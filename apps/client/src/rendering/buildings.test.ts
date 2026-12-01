@@ -79,6 +79,33 @@ async function modelBatch(count = 10) {
 }
 
 describe('building rendering from the real world bundle', () => {
+  it('keeps cloned detail disabled through scale changes until the group reveals it', async () => {
+    const f = fixture();
+    try {
+      const release = await f.buildings.prepareAssets(manifest, ['house-a'], readBytes);
+      const version = manifest.assets['house-a'].version;
+      const definition = {
+        entityId: 'staged-house',
+        assetId: 'house-a',
+        position: { x: 0, y: 0, z: 0 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
+      };
+      const root = f.buildings.add(definition, version, true)!;
+      f.buildings.setDetailScale(20);
+      f.buildings.setDetailScale(0);
+      expect(root.getChildMeshes().some((mesh) => mesh.isEnabled())).toBe(false);
+      expect(f.buildings.hasMembers([definition.entityId])).toBe(false);
+      f.buildings.reveal([definition.entityId]);
+      expect(root.getChildMeshes().some((mesh) => mesh.isEnabled())).toBe(true);
+      expect(f.buildings.hasMembers([definition.entityId])).toBe(true);
+      f.buildings.remove(definition.entityId);
+      release();
+      expect(root.isDisposed()).toBe(true);
+    } finally {
+      f.dispose();
+    }
+  });
+
   it('shares GLB geometry, fades every blocking building independently, restores shadows and releases instances', async () => {
     const rotation = { x: 0, y: 0, z: 0, w: 1 };
     const world = {

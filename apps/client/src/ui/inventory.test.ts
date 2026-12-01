@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InventoryView } from '@su/contracts';
-import { groupInventory, inventoryTotal } from './inventory';
+import { focusTargetGroup, groupInventory, inventoryTotal, scrollDeltaToReveal } from './inventory';
 
 const item = (itemId: string, typeId: string, properties: Record<string, unknown> = {}) =>
   ({ itemId, typeId, properties }) as InventoryView['slots'][number]['items'][number];
@@ -30,5 +30,23 @@ describe('backpack grouping', () => {
       ],
     } as InventoryView;
     expect(groupInventory(inventory)).toHaveLength(3);
+  });
+});
+
+describe('backpack focus', () => {
+  it('prefers the last choice while it exists and falls back to the first enabled tile', () => {
+    expect(focusTargetGroup(['first', 'last'], 'last')).toBe('last');
+    expect(focusTargetGroup(['first'], 'last')).toBe('first');
+    expect(focusTargetGroup(['first'])).toBe('first');
+    expect(focusTargetGroup([], 'last')).toBeUndefined();
+  });
+
+  it.each([
+    [{ top: 20, bottom: 60 }, 0],
+    [{ top: -15, bottom: 20 }, -15],
+    [{ top: 75, bottom: 114 }, 14],
+    [{ top: 15, bottom: 116 }, 15],
+  ])('scrolls only as far as needed to reveal the selected tile (%#)', (tile, delta) => {
+    expect(scrollDeltaToReveal({ top: 0, bottom: 100 }, tile)).toBe(delta);
   });
 });

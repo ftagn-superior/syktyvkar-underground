@@ -2,12 +2,61 @@ import assert from 'node:assert/strict';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Pool } from 'pg';
+import type { Page } from 'playwright';
 import { createGameServer } from './helpers/game-server.js';
-import { createAccountFixture } from './helpers/account-fixture.js';
+import { createAccountFixture, loginAccount, responseCookie } from './helpers/account-fixture.js';
 import { launchTestBrowser } from './helpers/browser.js';
 import { buildWorld } from '../tools/world-build/src/index.js';
 import { rotateCamera } from './helpers/camera.js';
 import { hudClick } from './helpers/hud.js';
+
+async function seedInventoryGroups(pool: Pool, accountId: string, count: number) {
+  // Insert the slots and their members together so deferred stack checks see complete slots.
+  await pool.query(
+    `WITH slots AS (
+      INSERT INTO inventory_slots(id,account_id,position)
+      SELECT gen_random_uuid(),$1,n FROM generate_series(0,$2::integer-1) n
+      RETURNING id,position
+    )
+    INSERT INTO item_instances(id,type_id,properties,slot_id,placement_version)
+    SELECT gen_random_uuid()::text,
+      CASE WHEN position=0 THEN 'giant-soap' ELSE 'wooden-crate' END,
+      jsonb_build_object('group',position),id,1
+    FROM slots`,
+    [accountId, count],
+  );
+}
+
+async function aimForPlacement(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  const confirm = page.getByRole('button', { name: 'Поставить', exact: true });
+  for (const y of [-30, -50, -10, 10, 30, 50, 70])
+    for (const x of [-60, -40, -20, 20, 40, 60]) {
+      await page.mouse.move(width / 2 + x, height / 2 + y);
+      await page.waitForTimeout(50);
+      if (await confirm.isEnabled()) return confirm;
+    }
+  throw new Error('No supported free placement pose within reach');
+}
+
+async function focusedTileIsVisible(page: Page, group: string) {
+  await page.waitForFunction((key) => {
+    const tile = document.activeElement as HTMLElement | null;
+    const tiles = document.querySelector('#inventory-panel .tiles');
+    if (!tiles || !tile || tile.dataset.group !== key) return false;
+    const bounds = tiles.getBoundingClientRect();
+    const rect = tile.getBoundingClientRect();
+    return (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      rect.top >= bounds.top - 1 &&
+      rect.left >= bounds.left - 1 &&
+      rect.bottom <= bounds.bottom + 1 &&
+      rect.right <= bounds.right + 1
+    );
+  }, group);
+}
 
 if (!process.env.SU_TEST_DATABASE_URL) throw new Error('Use pnpm test:items:browser.');
 const fixture = await createAccountFixture(process.env.SU_TEST_DATABASE_URL);
@@ -164,20 +213,7 @@ try {
   const afterRotation = await controls();
   assert.ok(distance(afterRotation.position, beforeRotation.position) < 0.03);
   assert.ok(Math.abs(afterRotation.camera - beforeRotation.camera) < 0.001);
-  const confirm = page.getByRole('button', { name: 'Поставить', exact: true });
-  let found = false;
-  for (const y of [420, 400, 440, 460, 480]) {
-    for (const x of [580, 600, 620, 660, 680, 700]) {
-      await page.mouse.move(x, y);
-      await page.waitForTimeout(50);
-      if (await confirm.isEnabled()) {
-        found = true;
-        break;
-      }
-    }
-    if (found) break;
-  }
-  assert.ok(found, 'preview finds a supported free pose within reach');
+  const confirm = await aimForPlacement(page);
   await page.screenshot({ path: 'output/playwright/items-placement.png' });
   await confirm.click();
   await page.waitForFunction(() => (window as any).__SU_DEBUG__.snapshot().items.length === 1);
@@ -244,6 +280,107 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'output/playwright/items-inventory-small.png' });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await hudClick(page, '#leave');
+  await page.close();
+
+  const groupCount = 105;
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 800, height: 600 },
+  ]) {
+    const dense = await browser.newPage({ viewport });
+    dense.on('pageerror', (error) => errors.push(error.message));
+    await dense.addInitScript(() => localStorage.setItem('su:render-quality:v1', 'economy'));
+    const { result } = await loginAccount(app.url, `inventory-focus-${viewport.width}`);
+    const [, token] = responseCookie(result, 'su_session').split('=');
+    const account = await fixture.store.authenticate(token);
+    assert.ok(account);
+    await seedInventoryGroups(fixture.pool, account.accountId, groupCount);
+    await dense.context().addCookies([{ name: 'su_session', value: token, url: app.url }]);
+    await dense.goto(app.url + '/?diagnostics=1');
+    await dense.locator('#join:not([disabled])').click();
+    await dense.waitForFunction(() => {
+      const state = (window as any).__SU_DEBUG__.snapshot();
+      return state.connection === 'playing' && !state.storagePaused;
+    });
+
+    await dense.keyboard.press('x');
+    const tiles = dense.locator('#inventory-panel .tiles');
+    const choices = tiles.locator('.inventory-choice');
+    const first = choices.first();
+    const last = choices.last();
+    await last.waitFor({ state: 'visible' });
+    assert.equal(await choices.count(), groupCount);
+    const firstGroup = (await first.getAttribute('data-group'))!;
+    const lastGroup = (await last.getAttribute('data-group'))!;
+    const scrollTop = () => tiles.evaluate((element) => element.scrollTop);
+    await focusedTileIsVisible(dense, firstGroup);
+    for (let index = 0; index < 9; index++)
+      assert.equal(await choices.nth(index).getAttribute('aria-keyshortcuts'), String(index + 1));
+
+    // Scrolling alone should not change the default focus on reopen.
+    await tiles.hover();
+    await dense.mouse.wheel(0, 4000);
+    await dense.waitForFunction(
+      () => document.querySelector('#inventory-panel .tiles')!.scrollTop > 0,
+    );
+    await dense.keyboard.press('Escape');
+    assert.equal(await dense.locator('#world:focus').count(), 1);
+    await dense.keyboard.press('x');
+    await focusedTileIsVisible(dense, firstGroup);
+    assert.equal(await scrollTop(), 0);
+
+    for (const [index, key] of (
+      await choices.evaluateAll((elements) =>
+        elements.map((tile) => (tile as HTMLElement).dataset.group),
+      )
+    ).entries()) {
+      if (index === 0) continue;
+      await dense.keyboard.press('Tab');
+      assert.equal(
+        await choices.evaluateAll((elements) =>
+          elements.findIndex((tile) => tile === document.activeElement),
+        ),
+        index,
+        `Tab order at ${viewport.width}×${viewport.height}: ${key}`,
+      );
+    }
+    await focusedTileIsVisible(dense, lastGroup);
+    await dense.keyboard.press('Enter');
+    await dense.locator('#item-placement').waitFor({ state: 'visible' });
+    await dense.keyboard.press('Escape');
+    await dense.keyboard.press('x');
+    await focusedTileIsVisible(dense, lastGroup);
+    assert.ok((await scrollTop()) > 0);
+    await dense.screenshot({ path: `output/playwright/items-focus-${viewport.width}.png` });
+
+    await dense.keyboard.press('1');
+    await dense.locator('#item-placement').waitFor({ state: 'visible' });
+    assert.equal(
+      await dense.locator('#item-placement b').textContent(),
+      await first.getAttribute('title'),
+      '1 selects the first type in DOM order while scrolled to the last group',
+    );
+    await dense.keyboard.press('Escape');
+    await dense.keyboard.press('x');
+    await last.click();
+    await (await aimForPlacement(dense)).click();
+    await dense.waitForFunction((expected) => {
+      const state = (window as any).__SU_DEBUG__.snapshot();
+      return (
+        state.inventory.slots.length === expected && !state.itemPending && !state.storagePaused
+      );
+    }, groupCount - 1);
+    await dense.keyboard.press('x');
+    assert.equal(await choices.count(), groupCount - 1);
+    await focusedTileIsVisible(dense, firstGroup);
+    assert.equal(await scrollTop(), 0);
+    await hudClick(dense, '#leave');
+    await dense.close();
+    console.log(
+      `Backpack focus passed: ${groupCount} groups at ${viewport.width}×${viewport.height}.`,
+    );
+  }
   assert.deepEqual(errors, []);
   await writeFile(
     'output/playwright/items.json',
@@ -266,6 +403,7 @@ try {
           'restart',
           'private inventory restore',
           '390px layout',
+          '105 groups at 1280×720 and 800×600: Tab, Enter, Escape, X, wheel scrolling, hotkeys and focus after placing the last group',
         ],
         browserErrors: errors,
       },
@@ -284,6 +422,15 @@ try {
             .evaluate(() => ({
               snapshot: (window as any).__SU_DEBUG__?.snapshot(),
               panel: document.querySelector('.inventory-panel')?.outerHTML,
+              backpackFocus: {
+                group: (document.activeElement as HTMLElement | null)?.dataset.group,
+                tile: document.activeElement?.getBoundingClientRect().toJSON(),
+                viewport: document
+                  .querySelector('#inventory-panel .tiles')
+                  ?.getBoundingClientRect()
+                  .toJSON(),
+                scrollTop: document.querySelector('#inventory-panel .tiles')?.scrollTop,
+              },
               notice: document.querySelector('#notice')?.textContent,
             }))
             .catch(() => null),

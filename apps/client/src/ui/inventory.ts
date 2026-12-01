@@ -37,6 +37,19 @@ export function groupInventory(inventory: InventoryView): InventoryGroup[] {
 export const inventoryTotal = (inventory: InventoryView): number =>
   inventory.slots.reduce((total, slot) => total + slot.items.length, 0);
 
+export function focusTargetGroup(keys: readonly string[], preferred?: string): string | undefined {
+  return preferred !== undefined && keys.includes(preferred) ? preferred : keys[0];
+}
+
+export function scrollDeltaToReveal(
+  container: Pick<DOMRect, 'top' | 'bottom'>,
+  tile: Pick<DOMRect, 'top' | 'bottom'>,
+): number {
+  if (tile.top < container.top || tile.bottom - tile.top > container.bottom - container.top)
+    return tile.top - container.top;
+  return Math.max(0, tile.bottom - container.bottom);
+}
+
 /**
  * Рюкзак: кнопка в доке со счётчиком и лоток с плиткой на каждый тип. Выбор плитки закрывает
  * лоток и включает размещение; подсказка размещения — плашка наверху. Стопок, ячеек, разделения
@@ -60,6 +73,7 @@ export class InventoryPanel {
   private readonly confirm = document.createElement('button');
   private groups: InventoryGroup[] = [];
   private selected?: InventoryItem;
+  private lastChosenGroup?: string;
   private pendingPickup?: { name: string; icon: string };
   private rotation = Quaternion.Identity();
   private pose?: ItemPose;
@@ -201,10 +215,28 @@ export class InventoryPanel {
     if (open) {
       this.signature = '';
       this.update();
-      this.tiles.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({
-        preventScroll: true,
-      });
+      this.focusGroup(this.lastChosenGroup);
     } else if (wasOpen && restoreFocus) this.canvas.focus({ preventScroll: true });
+  }
+  private focusGroup(preferred?: string) {
+    const buttons = [
+      ...this.tiles.querySelectorAll<HTMLButtonElement>('[data-group]:not(:disabled)'),
+    ];
+    const key = focusTargetGroup(
+      buttons.map((tile) => tile.dataset.group!),
+      preferred,
+    );
+    if (key === undefined) return;
+    const target = buttons.find((tile) => tile.dataset.group === key)!;
+    if (key !== preferred) this.tiles.scrollTop = 0;
+    target.focus({ preventScroll: true });
+    const container = this.tiles.getBoundingClientRect();
+    if (container.height > 0) {
+      // The pop-in animation scales the viewport; scrollTop uses layout pixels.
+      const delta = scrollDeltaToReveal(container, target.getBoundingClientRect());
+      const layoutHeight = Number.parseFloat(getComputedStyle(this.tiles).height);
+      this.tiles.scrollTop += (delta * layoutHeight) / container.height;
+    }
   }
   close(): void {
     this.panel.hidden = true;
@@ -250,6 +282,7 @@ export class InventoryPanel {
     const group = this.groups.find((entry) => entry.key === key);
     if (!group || !this.placementAllowed || !this.enabled) return;
     const type = this.session.definition.itemCatalog.types[group.typeId];
+    this.lastChosenGroup = key;
     this.open(false, false);
     this.selected = group.item;
     this.rotation = Quaternion.Identity();
@@ -365,12 +398,7 @@ export class InventoryPanel {
         return tile;
       }),
     );
-    if (focused && !this.panel.hidden)
-      (
-        this.tiles.querySelector<HTMLButtonElement>(
-          `[data-group="${CSS.escape(focused)}"]:not(:disabled)`,
-        ) ?? this.tiles.querySelector<HTMLButtonElement>('button:not(:disabled)')
-      )?.focus({ preventScroll: true });
+    if (focused && !this.panel.hidden) this.focusGroup(focused);
   }
   frame(view: WorldView) {
     if (!this.enabled || !this.selected || this.session.state !== 'playing') {

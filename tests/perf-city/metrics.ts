@@ -50,6 +50,10 @@ export type Frame = {
   reconcileSlices: number | null;
   reconcilePauseSync: boolean;
   planningMs: number | null;
+  graphicsFrameCalls: number | null;
+  projectionRebuilds: number | null;
+  cameraMatrixReads: number | null;
+  viewportReads: number | null;
   outcome: string;
   phase: string;
   callbackMs: number | null;
@@ -158,6 +162,10 @@ function matchFrames(histories: History[], windows: Window[], probe: Probe | nul
     const planning = index('planningElapsedMs'),
       outcome = index('renderOutcome'),
       phase = index('phase');
+    const calls = index('graphicsFrameCalls'),
+      builds = index('projectionRebuilds'),
+      matrices = index('cameraMatrixReads'),
+      viewport = index('viewportReads');
     for (const row of frames.samples) {
       byId.set(row[id]!, {
         frameId: row[id]!,
@@ -169,6 +177,10 @@ function matchFrames(histories: History[], windows: Window[], probe: Probe | nul
         reconcileSlices: row[slices] ?? null,
         reconcilePauseSync: row[pauseSync] === 1,
         planningMs: row[planning],
+        graphicsFrameCalls: row[calls] ?? null,
+        projectionRebuilds: row[builds] ?? null,
+        cameraMatrixReads: row[matrices] ?? null,
+        viewportReads: row[viewport] ?? null,
         outcome: frames.renderOutcomes[row[outcome]!] ?? 'unknown',
         phase: frames.phases[row[phase]!] ?? 'unknown',
       });
@@ -440,6 +452,10 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
         workElapsedMs: stats(rows.map((r) => r.workElapsedMs)),
         renderSubmitMs: stats(rows.map((r) => r.renderSubmitMs)),
         planningMs: stats(rows.map((r) => r.planningMs)),
+        graphicsFrameCalls: stats(rows.map((r) => r.graphicsFrameCalls)),
+        projectionRebuilds: stats(rows.map((r) => r.projectionRebuilds)),
+        cameraMatrixReads: stats(rows.map((r) => r.cameraMatrixReads)),
+        viewportReads: stats(rows.map((r) => r.viewportReads)),
       },
       gpu,
       reconcile: {

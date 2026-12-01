@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseItemCommand, validateItemCatalog, validPose } from './items.js';
+import { itemCatalogIssues, parseItemCommand, validateItemCatalog, validPose } from './items.js';
 import catalog from '../../../content/items/catalog.json';
 import type { ItemCatalog } from './items.js';
 import { itemPhysicsDefinition, itemSupportDistance } from './item-shapes.js';
@@ -38,6 +38,36 @@ describe('item command boundaries', () => {
       invalid.types['wooden-crate'].maxStack = maxStack;
       expect(() => validateItemCatalog(invalid as ItemCatalog)).toThrow('Invalid item type');
     }
+  });
+  it('reports all invalid fields while preserving the runtime error', () => {
+    const invalid = structuredClone(catalog);
+    Object.assign(invalid.types['wooden-crate'], {
+      size: { x: 0, y: 1, z: '1' },
+      mass: 10001,
+      friction: -1,
+      maxStack: 1.5,
+    });
+    expect(itemCatalogIssues(invalid).map((issue) => issue.path.join('.'))).toEqual([
+      'types.wooden-crate.size.x',
+      'types.wooden-crate.size.z',
+      'types.wooden-crate.mass',
+      'types.wooden-crate.friction',
+      'types.wooden-crate.maxStack',
+    ]);
+    expect(() => validateItemCatalog(invalid as ItemCatalog)).toThrow(
+      'Invalid item type wooden-crate',
+    );
+  });
+  it('keeps accepting legacy keys, empty icons and extra metadata at runtime', () => {
+    const typeId = 'LEGACY_box';
+    const legacy = {
+      version: 'legacy_1',
+      types: {
+        [typeId]: { ...catalog.types['wooden-crate'], typeId, icon: '', notes: 'old fixture' },
+      },
+    };
+    expect(itemCatalogIssues(legacy)).toEqual([]);
+    expect(() => validateItemCatalog(legacy as ItemCatalog)).not.toThrow();
   });
   it('keeps saved crate physics compatible while recording geometry for the new models', () => {
     const types = (catalog as ItemCatalog).types;

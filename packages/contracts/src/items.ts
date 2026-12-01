@@ -3,11 +3,12 @@ import type { EntityState, Quat, Vec3 } from './simulation.js';
 export const ITEM_REACH = 3;
 export const ITEM_SAVE_INTERVAL_MS = 1000;
 export const ITEM_GIVE_COOLDOWN_MS = 2000;
+export const ITEM_MODELS = ['box', 'soap', 'domino', 'watermelon', 'monument'] as const;
 export interface ItemType {
   typeId: string;
   name: string;
   icon: string;
-  model: 'box' | 'soap' | 'domino' | 'watermelon' | 'monument';
+  model: (typeof ITEM_MODELS)[number];
   size: Vec3;
   mass: number;
   friction: number;
@@ -116,44 +117,76 @@ export function parseItemCommand(v: unknown): ItemCommand | undefined {
   )
     return c;
 }
+export interface ItemCatalogIssue {
+  path: string[];
+  message: string;
+}
+
+export function itemCatalogIssues(value: unknown): ItemCatalogIssue[] {
+  if (!value || typeof value !== 'object')
+    return [{ path: [], message: 'ожидается объект каталога' }];
+  const { version, types } = value as ItemCatalog;
+  const issues: ItemCatalogIssue[] = [];
+  if (!id(version))
+    issues.push({ path: ['version'], message: 'от 1 до 64 латинских букв, цифр, знаков - и _' });
+  if (!types || typeof types !== 'object' || Array.isArray(types))
+    return [...issues, { path: ['types'], message: 'ожидается объект типов' }];
+
+  for (const [key, type] of Object.entries(types)) {
+    const path = ['types', key];
+    const issue = (field: string, message: string) =>
+      issues.push({ path: [...path, field], message });
+    if (!id(key)) issues.push({ path, message: 'от 1 до 64 латинских букв, цифр, знаков - и _' });
+    if (!type || typeof type !== 'object') {
+      issues.push({ path, message: 'ожидается объект типа предмета' });
+      continue;
+    }
+    if (type.typeId !== key) issue('typeId', 'должен совпадать с ключом типа');
+    if (typeof type.name !== 'string' || !type.name.trim() || type.name.length > 80)
+      issue('name', 'непустая строка длиной до 80 символов');
+    if (typeof type.icon !== 'string' || type.icon.length > 32)
+      issue('icon', 'строка длиной до 32 символов');
+    if (!ITEM_MODELS.includes(type.model))
+      issue('model', `допустимые модели: ${ITEM_MODELS.join(', ')}`);
+
+    const { size, model, mass, friction, restitution, color, maxStack } = type;
+    if (!size || typeof size !== 'object') {
+      issue('size', 'ожидаются размеры x, y, z в метрах');
+    } else {
+      const axisIssues = (['x', 'y', 'z'] as const).filter(
+        (axis) => !Number.isFinite(size[axis]) || size[axis] <= 0 || size[axis] > 100,
+      );
+      for (const axis of axisIssues)
+        issues.push({ path: [...path, 'size', axis], message: 'число > 0 и ≤ 100' });
+      for (const [key, value] of Object.entries(size))
+        if (!['x', 'y', 'z'].includes(key) && (value <= 0 || value > 100))
+          issues.push({ path: [...path, 'size', key], message: 'число > 0 и ≤ 100' });
+      if (axisIssues.length === 0) {
+        if (model === 'watermelon' && (size.x !== size.y || size.x !== size.z))
+          issue('size', 'у арбуза x, y и z равны');
+        if (model === 'monument' && (size.x < size.z || size.y < size.z))
+          issue('size', 'у памятника x и y не меньше z');
+      }
+    }
+
+    if (!Number.isFinite(mass) || mass <= 0 || mass > 10_000) issue('mass', 'число > 0 и ≤ 10000');
+    if (!Number.isFinite(friction) || friction < 0 || friction > 10)
+      issue('friction', 'число от 0 до 10');
+    if (!Number.isFinite(restitution) || restitution < 0 || restitution > 1)
+      issue('restitution', 'число от 0 до 1');
+    if (typeof color !== 'string' || !/^#[a-f\d]{6}$/i.test(color))
+      issue('color', 'цвет в формате #RRGGBB');
+    if (!Number.isSafeInteger(maxStack) || maxStack < 1)
+      issue('maxStack', 'положительное безопасное целое число');
+  }
+  return issues;
+}
+
 export function validateItemCatalog(value: ItemCatalog): void {
-  if (
-    !value ||
-    !id(value.version) ||
-    !value.types ||
-    typeof value.types !== 'object' ||
-    Array.isArray(value.types)
-  )
-    throw new Error('Invalid item catalog');
-  for (const [key, t] of Object.entries(value.types)) {
-    if (
-      !t ||
-      !id(key) ||
-      t.typeId !== key ||
-      typeof t.name !== 'string' ||
-      !t.name.trim() ||
-      t.name.length > 80 ||
-      typeof t.icon !== 'string' ||
-      t.icon.length > 32 ||
-      !['box', 'soap', 'domino', 'watermelon', 'monument'].includes(t.model) ||
-      !validVector(t.size) ||
-      Object.values(t.size).some((n) => n <= 0 || n > 100) ||
-      (t.model === 'watermelon' && (t.size.x !== t.size.y || t.size.x !== t.size.z)) ||
-      (t.model === 'monument' && (t.size.x < t.size.z || t.size.y < t.size.z)) ||
-      !Number.isFinite(t.mass) ||
-      t.mass <= 0 ||
-      t.mass > 10000 ||
-      !Number.isFinite(t.friction) ||
-      t.friction < 0 ||
-      t.friction > 10 ||
-      !Number.isFinite(t.restitution) ||
-      t.restitution < 0 ||
-      t.restitution > 1 ||
-      !/^#[a-f\d]{6}$/i.test(t.color) ||
-      !Number.isSafeInteger(t.maxStack) ||
-      t.maxStack < 1
-    )
-      throw new Error(`Invalid item type ${key}`);
+  const [issue] = itemCatalogIssues(value);
+  if (issue) {
+    const key = issue.path[1];
+    throw new Error(key === undefined ? 'Invalid item catalog' : `Invalid item type ${key}`);
   }
 }
 export function initialItemState(seed: InitialItem, itemId = seed.seedId): ItemState {

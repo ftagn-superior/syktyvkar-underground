@@ -18,6 +18,7 @@ import {
   WORLD_FORMAT_VERSION,
   GRAPHICS_POLICY_VERSION,
   type WorldManifest,
+  type ItemCatalog,
   validateWorld,
   validateWorldCell,
   validateBuildingPhysicsAsset,
@@ -78,6 +79,7 @@ import { buildTerrainAuthoring } from './terrain-authoring.js';
 import {
   readTerrainReleaseSource,
   assertTerrainReleaseIdentity,
+  type TerrainReleaseIdentity,
 } from './terrain-release-source.js';
 import {
   readWorldModelSources,
@@ -230,11 +232,12 @@ export interface BuildWorldOptions {
   };
 }
 
-export async function buildWorld(
+/** Compile source inputs in memory. Canonical pins are checked only when publishing. */
+export async function prepareWorldBuild(
   source = 'content/worlds/ring-block/world.json',
   output?: string,
   options: BuildWorldOptions = {},
-): Promise<WorldManifest> {
+) {
   const authored = (await readJson(source)) as WorldSource;
   if (
     authored.formatVersion !== WORLD_FORMAT_VERSION ||
@@ -282,7 +285,8 @@ export async function buildWorld(
   }
   if (authored.terrain && authored.generator)
     throw new Error('Terrain and world generators cannot compete');
-  const itemCatalog = await readJson(resolve(sourceDirectory, authored.itemCatalog));
+  const itemCatalogFile = resolve(sourceDirectory, authored.itemCatalog);
+  const itemCatalog = await readJson(itemCatalogFile);
   const bounds = options.groundTerrain?.header?.bounds ?? authored.bounds;
   const grid = createWorldGrid(bounds, authored.cellSize ?? 125);
   const terrain = authored.terrain
@@ -312,7 +316,9 @@ export async function buildWorld(
       : {}),
     ...(authored.routes ? { routes: authored.routes } : {}),
   };
-  validateWorldHeader(base);
+  // For a canonical release, the catalog used to validate seed references is
+  // chosen at publication time. It can be a historical catalog during items:sync.
+  if (!canonicalTerrain) validateWorldHeader(base);
   const outputDirectory = output ?? `dist/worlds/${base.worldId}`;
   const catalogPath = resolve(sourceDirectory, authored.assetCatalog);
   const modelSources = await readWorldModelSources(catalogPath);
@@ -556,12 +562,13 @@ export async function buildWorld(
   for (const rule of supportRules ?? [])
     if (!compiled.has(rule.assetId))
       throw new Error(`Terrain support requires a published model asset: ${rule.assetId}`);
-  const world: WorldDefinition = validateWorld({
+  const world: WorldDefinition = {
     ...base,
     entities: options.groundTerrain?.statics ?? merged.statics,
     buildings,
     buildingAssets: Object.fromEntries([...compiled].map(([id, asset]) => [id, asset.physics])),
-  });
+  };
+  if (!canonicalTerrain) validateWorld(world);
   const visualSource: VisualSource = {
     formatVersion: 1,
     policyVersion: GRAPHICS_POLICY_VERSION,
@@ -573,12 +580,44 @@ export async function buildWorld(
   const graphics = buildGraphics
     ? new VisualGroupBuilder().build(world, grid, visualSource, visualHash)
     : undefined;
-  const publication = createWorldPublication(world, grid, Object.fromEntries(compiled), {
-    graphics,
-    physicsPacks: options.physicsPacks,
-  });
   const terrainBytes = privateTerrain ? jsonBytes(privateTerrain) : undefined;
   const terrainHash = terrainBytes ? hash(terrainBytes) : undefined;
+  return {
+    world,
+    grid,
+    compiled: Object.fromEntries(compiled),
+    physicsPacks: options.physicsPacks,
+    graphics,
+    fixedInstanceIds,
+    terrainBytes,
+    terrainHash,
+    visualBytes,
+    visualHash,
+    canonicalTerrain,
+    itemCatalogFile,
+    sourceDirectory,
+    outputDirectory,
+    modelSources,
+    runtimeAssetIds,
+    terrainAssetIds: [...(terrain?.assets.keys() ?? [])],
+    policySource,
+    modelCatalogDirectory:
+      options.modelCatalogOutput ??
+      (output ? resolve(outputDirectory, 'model-catalog') : `dist/model-catalogs/${base.worldId}`),
+  };
+}
+
+type PreparedWorldBuild = Awaited<ReturnType<typeof prepareWorldBuild>>;
+
+function preparedPublication(
+  prepared: PreparedWorldBuild,
+  itemCatalog = prepared.world.itemCatalog,
+) {
+  const { grid, compiled, graphics, physicsPacks, fixedInstanceIds, terrainHash, visualHash } =
+    prepared;
+  // The world publication validates the definition, including seed references and the header budget.
+  const world = { ...prepared.world, itemCatalog };
+  const publication = createWorldPublication(world, grid, compiled, { graphics, physicsPacks });
   const metadata = authoringMetadata(
     world,
     publication.manifest,
@@ -588,22 +627,57 @@ export async function buildWorld(
       ? { file: `private/visual-source.${visualHash}.json`, sha256: visualHash }
       : undefined,
   );
-  if (canonicalTerrain)
-    assertTerrainReleaseIdentity(
-      { ...metadata, mapVersion: publication.manifest.mapVersion },
-      canonicalTerrain.expected,
-    );
+  const identity: TerrainReleaseIdentity = {
+    assetReleaseVersion: metadata.assetReleaseVersion,
+    seedVersion: metadata.seedVersion,
+    mapVersion: publication.manifest.mapVersion,
+  };
+  return { world, publication, identity };
+}
+
+/** Reuse the compiled city when proving a catalog change against a canonical pin. */
+export function releaseIdentity(
+  prepared: PreparedWorldBuild,
+  itemCatalog: ItemCatalog,
+): TerrainReleaseIdentity {
+  if (!prepared.canonicalTerrain)
+    throw new Error('Catalog substitution requires a canonical terrain release');
+  return preparedPublication(prepared, itemCatalog).identity;
+}
+
+export async function buildWorld(
+  source = 'content/worlds/ring-block/world.json',
+  output?: string,
+  options: BuildWorldOptions = {},
+): Promise<WorldManifest> {
+  const prepared = await prepareWorldBuild(source, output, options);
+  const { world, publication, identity } = preparedPublication(prepared);
+  const {
+    canonicalTerrain,
+    compiled,
+    fixedInstanceIds,
+    modelSources,
+    runtimeAssetIds,
+    terrainAssetIds,
+    policySource,
+    sourceDirectory,
+    outputDirectory,
+    terrainBytes,
+    visualBytes,
+    modelCatalogDirectory,
+  } = prepared;
+  if (canonicalTerrain) assertTerrainReleaseIdentity(identity, canonicalTerrain.expected);
   const modelCatalog = createWorldModelCatalog(
     modelSources,
     publication.manifest,
-    metadata.assetReleaseVersion,
+    identity.assetReleaseVersion,
     runtimeAssetIds,
-    [...(terrain?.assets.keys() ?? [])],
+    terrainAssetIds,
   );
   const placementPolicy: WorldPlacementPolicy | undefined = policySource
     ? {
         formatVersion: 1,
-        worldId: base.worldId,
+        worldId: world.worldId,
         assetReleaseVersion: modelCatalog.assetReleaseVersion,
         assetIds: [...policySource.assetIds].sort(),
       }
@@ -615,7 +689,7 @@ export async function buildWorld(
       publication.manifest,
       world,
       Object.fromEntries(
-        [...compiled].map(([assetId, asset]) => [
+        Object.entries(compiled).map(([assetId, asset]) => [
           assetId,
           JSON.parse(new TextDecoder().decode(asset.parts)),
         ]),
@@ -632,12 +706,7 @@ export async function buildWorld(
     visualBytes,
   );
   await writeBusFiles(sourceDirectory, outputDirectory);
-  await writeWorldModelCatalog(
-    modelCatalog,
-    options.modelCatalogOutput ??
-      (output ? resolve(outputDirectory, 'model-catalog') : `dist/model-catalogs/${base.worldId}`),
-    placementPolicy,
-  );
+  await writeWorldModelCatalog(modelCatalog, modelCatalogDirectory, placementPolicy);
   const manifest = publication.manifest;
   return manifest;
 }

@@ -161,11 +161,10 @@ try {
   assert.equal(matchmakingRequests, beforeMatchmaking);
   assert.equal(app.room.diagnostics().sessions, 0);
   assert.equal(app.room.state.players.size, 0);
-  await broken.locator('#area-retry').waitFor();
-  await broken.waitForFunction(
-    () => document.querySelector('#area-retry')?.textContent === 'Обновить страницу',
-  );
-  await Promise.all([broken.waitForEvent('load'), broken.locator('#area-retry').click()]);
+  const retry = broken.locator('#area-retry');
+  await retry.waitFor();
+  assert.equal(await retry.textContent(), 'Повторить загрузку');
+  await broken.reload();
   await broken.waitForFunction(
     () => (window as any).__SU_DEBUG__?.snapshot().connection === 'ready',
   );
@@ -175,11 +174,22 @@ try {
     0,
     'a corrupt graphics pack never activates a character after reload',
   );
+  corrupt = false;
+  const requestsBeforeRetry = assetRequests;
+  await retry.click();
+  await broken.waitForFunction(() => {
+    const state = (window as any).__SU_DEBUG__.snapshot();
+    return state.connection === 'ready' && state.streaming?.backgroundReady && !state.areaProblem;
+  });
+  await retry.waitFor({ state: 'hidden' });
+  assert.ok(assetRequests > requestsBeforeRetry, 'Retry fetched fresh graphics');
+  assert.equal(matchmakingRequests, beforeMatchmaking);
   await brokenContext.close();
 
   // Legacy manifests still use independently hashed GLB files. The same actual
   // browser HTTP cache must recover once, and reject permanently damaged bytes.
   targetPath = publicationPath + modelFile;
+  corrupt = true;
   const legacyManifest = {
     ...manifest,
     cells: manifest.cells.map(({ graphicsPacks: _packs, ...cell }) => cell),
@@ -243,6 +253,7 @@ try {
       'A corrupt immutable graphics pack in the HTTP cache is replaced by one verified network retry.',
       'The recovered world can enter and leave a real multiplayer session.',
       'Persistent graphics pack corruption leaves static preview without reserving a seat or spawning, including after reload.',
+      'The retry button recovers the preview when the graphics pack is available again.',
       'Legacy individual GLB files recover from cached corruption with one reload and reject persistent corruption with one retry.',
     ],
     legacy: { recovered: legacyRecovery.ok, rejectedPermanentDamage: !legacyFailure.ok },

@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import type { WorldManifest } from '../packages/contracts/src/index.js';
 import { createGameServer } from './helpers/game-server.js';
 import { buildStreamingFixture } from './helpers/streaming-world.js';
 import { launchTestBrowser } from './helpers/browser.js';
+import { hudClick } from './helpers/hud.js';
 
 const output = process.env.SU_STREAMING_OUTPUT ?? 'output/large-map/l5/failures';
 await mkdir(output, { recursive: true });
@@ -36,13 +38,18 @@ const [slow, good] = pages;
 let release: () => void = () => {};
 try {
   const info = await fetch(app.url + '/api/world').then((r) => r.json());
-  const publicationPath = new URL('.', new URL(info.manifestUrl, app.url)).pathname;
+  const manifestUrl = new URL(info.manifestUrl, app.url);
+  const manifest: WorldManifest = await fetch(manifestUrl).then((response) => response.json());
+  const publicationPath = new URL('.', manifestUrl).pathname;
   let assetRequested = false;
+  const house = manifest.assets['house-a'];
   const blockedPaths = new Set(
-    fixture.manifest.cells
-      .filter((cell) => cell.assetIds.includes('house-a'))
-      .flatMap((cell) => cell.graphicsPacks ?? [fixture.manifest.assets['house-a'].modelFile])
-      .map((path) => publicationPath + path),
+    [
+      house.modelFile!,
+      ...manifest.cells
+        .filter((cell) => cell.assetIds.includes(house.assetId))
+        .flatMap((cell) => cell.graphicsPacks ?? []),
+    ].map((path) => publicationPath + path),
   );
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -79,7 +86,7 @@ try {
   phases.loading = app.room.diagnostics();
   assert.equal(app.room.diagnostics().players, 1);
   assert.equal(app.room.diagnostics().preparing, 1);
-  await slow.locator('#leave').click();
+  await hudClick(slow, '#leave');
   release();
   await slow.waitForFunction(
     () => {
@@ -104,16 +111,19 @@ try {
   await slow.unrouteAll({ behavior: 'wait' });
   let failing = true,
     requests = 0;
-  await slow.route('**/worlds/streaming-lab/cells/**', async (route) => {
-    requests++;
-    if (failing) await route.fulfill({ status: 503, body: 'temporary test failure' });
-    else await route.continue();
-  });
+  await slow.route(
+    (url) => blockedPaths.has(url.pathname),
+    async (route) => {
+      requests++;
+      if (failing) await route.fulfill({ status: 503, body: 'temporary test failure' });
+      else await route.continue();
+    },
+  );
   await slow.reload();
   await slow.locator('#join:not([disabled])').click();
   await slow.locator('#area-retry:not([hidden])').waitFor();
   assert.ok(requests > 0);
-  assert.equal(app.room.diagnostics().players, 1, 'Failed cell must not create an actor');
+  assert.equal(app.room.diagnostics().players, 1, 'A failed model must not create an actor');
   failing = false;
   await slow.locator('#area-retry').click();
   await slow.waitForFunction(
@@ -164,7 +174,7 @@ try {
   );
   assert.deepEqual(errors, []);
   await slow.screenshot({ path: join(output, 'recovered.png') });
-  for (const page of pages) await page.locator('#leave').click();
+  for (const page of pages) await hudClick(page, '#leave');
   await slow.waitForTimeout(200);
   assert.equal(app.room.diagnostics().players, 0);
   assert.deepEqual(app.room.diagnostics().interest, {

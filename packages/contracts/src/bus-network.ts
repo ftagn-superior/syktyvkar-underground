@@ -490,10 +490,10 @@ export function busPlatformNear(
   let best: { stop: BusStop; platform: BusPlatform; distance: number } | undefined;
   for (const stop of network.stops) {
     for (const platform of stop.platforms) {
-      const distance = Math.hypot(
-        platform.position[0] - position.x,
-        platform.position[1] - position.z,
-      );
+      const dx = platform.position[0] - position.x;
+      const dz = platform.position[1] - position.z;
+      if (Math.abs(dx) > range || Math.abs(dz) > range) continue;
+      const distance = Math.hypot(dx, dz);
       if (distance <= range && (!best || distance < best.distance))
         best = { stop, platform, distance };
     }

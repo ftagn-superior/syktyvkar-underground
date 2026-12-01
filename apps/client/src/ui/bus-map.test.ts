@@ -171,16 +171,16 @@ describe('BusStopSource platforms', () => {
       () => network,
       (platformId) => opened.push(platformId),
     );
-    const items = [...source.candidates({ x: 0, y: 0, z: 9 })];
-    expect(items.map((i) => i.id)).toContain('bus-stop:p-a');
-    expect(items.map((i) => i.id)).toContain('bus-stop:p-a-opp');
-    const platA = items.find((i) => i.id === 'bus-stop:p-a')!;
-    const platOpp = items.find((i) => i.id === 'bus-stop:p-a-opp')!;
+    const platA = source.nearest({ x: 0, y: 0, z: 9 })!;
+    const platOpp = source.nearest({ x: 0, y: 0, z: -9 })!;
+    expect(platA.id).toBe('bus-stop:p-a');
+    expect(platOpp.id).toBe('bus-stop:p-a-opp');
+    expect(platOpp.objectName).toBe('Остановка «СГУ» (→ Рынок)');
     expect(platA.objectName).toBe('Остановка «СГУ» (→ Поликлиника №3)');
     expect(platA.getDistance({ x: 0, y: 0, z: 9 })).toBeCloseTo(1, 3);
     expect(platOpp.getDistance({ x: 0, y: 0, z: 9 })).toBeCloseTo(19, 3);
     platA.onActivate({ x: 0, y: 0, z: 9 });
-    platOpp.onActivate({ x: 0, y: 0, z: 9 });
+    platOpp.onActivate({ x: 0, y: 0, z: -9 });
     expect(opened).toEqual(['p-a', 'p-a-opp']);
   });
 });

@@ -30,6 +30,11 @@ export async function getResponse(
   return response;
 }
 
+export async function discoverWorld(): Promise<WorldInfo> {
+  const response = await getResponse('/api/world');
+  return response.json();
+}
+
 /** Initial load and live layout changes use the same verified, immutable resource context. */
 export async function loadWorldPublication(
   info: WorldInfo | WorldPublicationInfo,

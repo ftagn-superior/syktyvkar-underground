@@ -14,6 +14,7 @@ import {
   loadWorldCell,
   worldNeighborhood,
   worldCellBounds,
+  findManifestCell,
   cellsIntersectingCircle,
   distanceToBoundsXZ,
   type Bounds,
@@ -368,13 +369,13 @@ export class CellStreamer {
         } else if (this.graphicsWanted.has(old.id)) {
           // Already pinned models have parsed/GPU resources even if their raw bytes left
           // the LRU. Retain them directly instead of downloading a changed pack for them.
-          const descriptor = manifest.cells.find((entry) => entry.cellId === old.id)!;
+          const descriptor = findManifestCell(manifest, old.id)!;
           if (descriptor.assetIds.some((id) => !heldVersions.has(manifest.assets[id].version)))
             await resources.prefetchGraphics(old.id, signal, this.priority(old));
           const release = await preparedModels(
             this.graphics.prepareCellAssets(
               manifest,
-              manifest.cells.find((entry) => entry.cellId === old.id)!.assetIds,
+              descriptor.assetIds,
               // Base models can acquire an ordinary old-context consumer during
               // staging. New/changed generated supports belong to the next context.
               (path, modelSignal) => {
@@ -645,8 +646,7 @@ export class CellStreamer {
       ...this.historyRequired,
     ]);
     for (const id of this.critical)
-      if (!this.manifest.cells.some((cell) => cell.cellId === id))
-        throw new Error(`Unknown history cell: ${id}`);
+      if (!findManifestCell(this.manifest, id)) throw new Error(`Unknown history cell: ${id}`);
     const next = new Set([
       ...this.critical,
       ...circularCells(this.manifest, authoritative, 500),
@@ -830,7 +830,7 @@ export class CellStreamer {
         cell.graphicsController = controller;
         const graphicsSignal = AbortSignal.any([signal, controller.signal]);
         try {
-          const descriptor = context.manifest.cells.find((item) => item.cellId === cell.id)!;
+          const descriptor = findManifestCell(context.manifest, cell.id)!;
           await context.resources.prefetchGraphics(cell.id, graphicsSignal, this.priority(cell));
           if (!valid() || graphicsSignal.aborted) return;
           const release = await preparedModels(
@@ -1248,7 +1248,7 @@ export class CellStreamer {
         continue;
       const cell = this.cells.get(descriptor.cellId);
       if (!cell || !this.cellGraphicsReady(cell))
-        radius = Math.min(radius, cellDistance(this.manifest, descriptor.cellId, center));
+        radius = Math.min(radius, distanceToBoundsXZ(center, descriptor.bounds));
     }
     // A visible protruding group can have an owner/coverage cell outside the camera.
     radius = Math.min(radius, this.groups.readyRadius(center, targetRadius));

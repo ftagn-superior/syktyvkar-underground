@@ -273,10 +273,11 @@ export class GamepadInput {
     this.previousButtons = new Set(COMMAND_INDICES.filter((index) => pad.buttons[index].pressed));
   }
   private publishStatus(): void {
+    if (!this.options.onStatus) return;
     const status = JSON.stringify(this.snapshot());
     if (status === this.lastStatus) return;
     this.lastStatus = status;
-    this.options.onStatus?.();
+    this.options.onStatus();
   }
   private interrupt(reason: GamepadInterruption): void {
     this.reset();
@@ -308,6 +309,9 @@ export class GamepadInput {
     if (this.disposed || !this.isReady || this.activeIndex === null || !this.pageActive)
       return { ...NEUTRAL_INPUT };
     return { ...screenMovement(this.left.x, -this.left.y, cameraAngle), sprint: this.sprint };
+  }
+  get ready(): boolean {
+    return this.isReady;
   }
   get cameraX(): number {
     return this.isReady && this.activeIndex !== null && this.pageActive ? this.rightX : 0;

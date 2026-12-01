@@ -398,6 +398,24 @@ meta.ftagn.xyz {
 
 Caddy обслуживает HTTPS и перенаправляет HTTP на HTTPS. [Обычный `reverse_proxy` поддерживает WebSocket](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming), поэтому отдельные маршруты для игрового соединения не нужны. Перезапуск игры и пересборка не требуют перезагрузки Caddy.
 
+### Сжатие ресурсов мира
+
+После запуска и публикации планировки Node в фоне готовит Brotli (уровень 5) и gzip в `dist/worlds/<world>/encoded/`. Имя варианта содержит SHA-256 исходных байтов. Сервер пропускает файлы меньше 1 КиБ и варианты с экономией менее 10%. Пока подходящий вариант готовится, запрос получает исходные байты с `Cache-Control: no-cache`. В `/api/diagnostics` поле `worldEncodings` показывает ход подготовки. Сервер удаляет варианты после того, как на них перестают ссылаться обслуживаемые публикации.
+
+После выката дождитесь `worldEncodings.working: false`, затем проверьте через публичный URL по одному сжатому GLB и physics pack. Для выбранных файлов `Content-Encoding` должен содержать одно значение `br`, `Vary` — `Accept-Encoding`, а SHA-256 распакованных тел должен совпадать с `files` манифеста. Повторите с `Accept-Encoding: gzip` для проверки запасного варианта.
+
+```sh
+origin=https://meta.ftagn.xyz
+manifest=$(curl -fsS "$origin/api/world" | jq -er .manifestUrl)
+# Выберите из files достаточно большой .glb или physics/*.pack.
+file='physics/<sha>.pack'
+curl -fsS "$origin$manifest" | jq -er --arg file "$file" '.files[$file]'
+curl --compressed -fsS -D /dev/stderr -H 'Accept-Encoding: br' \
+  "$origin${manifest%/*}/$file" | sha256sum
+```
+
+Для полного отката запустите предыдущую сборку. Каталог `encoded/` можно удалить при остановленном сервере. Текущая сборка подготовит его снова при запуске.
+
 ## Постоянные аккаунты через Telegram
 
 Сервер автоматически читает `.env` из текущего рабочего каталога. Для мира всегда нужен `DATABASE_URL`. Чтобы включить аккаунты, дополнительно задайте все три параметра: `PUBLIC_ORIGIN`, `CLIENT_ID`, `CLIENT_SECRET`:

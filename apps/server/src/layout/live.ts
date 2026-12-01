@@ -26,6 +26,7 @@ import { expectedStaticChange, staticChangeIds } from './static-change.js';
 import { resolveStaticPlacement, StaticPlacementRejected } from './placement-pose.js';
 import { LayoutPreparation, LayoutPreparationError } from './preparation.js';
 import type { PreparedLayout } from './preparation-types.js';
+import type { WorldEncodings } from './encoded.js';
 import {
   hasPlacementGround,
   hasTerrainPlacementGround,
@@ -52,7 +53,10 @@ export class LayoutPublications {
   previous?: Publication;
   private owned = new Set<string>();
   private redundantStaging = new Map<Publication, string>();
-  constructor(readonly prepared: Prepared) {
+  constructor(
+    readonly prepared: Prepared,
+    private readonly encodings?: WorldEncodings,
+  ) {
     this.current = prepared;
   }
   info(epoch: string): WorldPublicationInfo {
@@ -128,9 +132,13 @@ export class LayoutPublications {
   activate(p: Publication) {
     this.previous = this.current;
     this.current = p;
+    this.encodings?.update(this.current, this.previous);
   }
   async cleanup() {
-    this.previous = undefined;
+    if (this.previous) {
+      this.previous = undefined;
+      this.encodings?.update(this.current);
+    }
     for (const publication of [...this.redundantStaging.keys()])
       await this.discardStaging(publication);
     for (const directory of [...this.owned])

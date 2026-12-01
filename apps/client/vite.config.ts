@@ -43,6 +43,7 @@ export default defineConfig(async () => {
       emptyOutDir: true,
       target: 'es2022',
       assetsInlineLimit: 0,
+      manifest: true,
     },
   };
 });

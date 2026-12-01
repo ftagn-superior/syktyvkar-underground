@@ -109,6 +109,7 @@ export class BuildingViews {
   private minimumVisibleSize = 0;
   /** Число владельцев экземпляров со своими фонарями: источник света один на экземпляр. */
   private readonly lit = new Map<string, number>();
+  private readonly hidden = new Map<string, { definition: BuildingInstance; version: string }>();
   private readonly lifecycle = { modelImports: 0, instancesCreated: 0, instancesRemoved: 0 };
 
   constructor(
@@ -283,18 +284,36 @@ export class BuildingViews {
       throw error;
     }
   }
-  add(definition: BuildingInstance, version: string): TransformNode | undefined {
+  add(definition: BuildingInstance, version: string, hidden = false): TransformNode | undefined {
     if (this.disposed) throw new Error('Building views disposed');
-    const root = this.addView(definition, version);
+    const id = definition.entityId;
+    if (this.hidden.has(id) || (hidden && this.has(id)))
+      throw new Error(`Conflicting staged building: ${id}`);
+    const root = this.addView(definition, version, hidden);
+    if (hidden) this.hidden.set(id, { definition, version });
+    else {
+      try {
+        this.retainLights(definition, version);
+      } catch (error) {
+        this.remove(id);
+        throw error;
+      }
+    }
+    return root;
+  }
+  private retainLights(definition: BuildingInstance, version: string): void {
     const lights = this.assets.get(version)?.parts.lights;
     if (lights && this.nightLights) {
       const owners = this.lit.get(definition.entityId) ?? 0;
       if (!owners) this.nightLights.retainSources(definition, lights);
       this.lit.set(definition.entityId, owners + 1);
     }
-    return root;
   }
-  private addView(definition: BuildingInstance, version: string): TransformNode | undefined {
+  private addView(
+    definition: BuildingInstance,
+    version: string,
+    hidden: boolean,
+  ): TransformNode | undefined {
     const signature = version + canonicalJson(definition);
     const previous = this.references.get(definition.entityId);
     if (previous) {
@@ -310,7 +329,7 @@ export class BuildingViews {
       if (this.glbs.has(definition.entityId))
         throw new Error(`Conflicting building/version: ${definition.entityId}`);
       const existed = this.trees.has(definition.entityId);
-      this.trees.add(definition, asset.descriptor, asset.parts.tree, signature);
+      this.trees.add(definition, asset.descriptor, asset.parts.tree, signature, hidden);
       if (!existed) this.lifecycle.instancesCreated++;
       return;
     }
@@ -318,14 +337,14 @@ export class BuildingViews {
       throw new Error(`Conflicting building/version: ${definition.entityId}`);
     if (asset.parts.renderMode === 'thin-instance') {
       const existed = this.glbs.has(definition.entityId);
-      this.glbs.add(definition, version, signature);
+      this.glbs.add(definition, version, signature, hidden);
       if (!existed) this.lifecycle.instancesCreated++;
       return;
     }
     if (this.glbs.has(definition.entityId))
       throw new Error(`Conflicting building/version: ${definition.entityId}`);
     const view = this.instantiate(definition, asset);
-    if (view.size < this.minimumVisibleSize) view.root.setEnabled(false);
+    if (hidden || view.size < this.minimumVisibleSize) view.root.setEnabled(false);
     this.instances.push(view);
     this.references.set(definition.entityId, { count: 1, signature, view });
     this.lifecycle.instancesCreated++;
@@ -333,7 +352,32 @@ export class BuildingViews {
     this.shadowed.add(definition.entityId);
     return view.root;
   }
+  reveal(ids: readonly string[]): void {
+    let updateShadows = false;
+    for (const id of ids) {
+      const staged = this.hidden.get(id);
+      if (!staged) continue;
+      this.retainLights(staged.definition, staged.version);
+      this.hidden.delete(id);
+      this.glbs.reveal(id);
+      this.trees.reveal(id);
+      const view = this.references.get(id)?.view;
+      if (view && view.size >= this.minimumVisibleSize) {
+        view.root.setEnabled(true);
+        updateShadows = true;
+      }
+    }
+    if (updateShadows) this.shadow.getShadowMap()?.resetRefreshCounter();
+  }
+  isVisible(id: string): boolean {
+    return (
+      this.references.get(id)?.view.root.isEnabled() ||
+      this.glbs.isVisible(id) ||
+      this.trees.isVisible(id)
+    );
+  }
   remove(id: string): void {
+    this.hidden.delete(id);
     const owners = this.lit.get(id);
     if (owners !== undefined) {
       if (owners > 1) this.lit.set(id, owners - 1);
@@ -412,7 +456,7 @@ export class BuildingViews {
     this.glbs.setDetailScale(minimum);
     let changed = false;
     for (const view of this.instances) {
-      const enabled = view.size >= minimum;
+      const enabled = !this.hidden.has(view.definition.entityId) && view.size >= minimum;
       if (view.root.isEnabled(false) === enabled) continue;
       view.root.setEnabled(enabled);
       changed = true;
@@ -653,7 +697,7 @@ export class BuildingViews {
     if (test) this.lastOcclusionTest = now;
     for (const id of selected) {
       const instance = this.references.get(id)?.view;
-      if (!instance) continue;
+      if (!instance || this.hidden.has(id)) continue;
       // A long overview ray can cross a distant cell; restore before changing its alpha.
       const candidates = test
         ? rays.filter(
@@ -705,8 +749,11 @@ export class BuildingViews {
       (a) => a.container?.meshes.filter((m): m is Mesh => m instanceof Mesh) ?? [],
     );
   }
+  private has(id: string): boolean {
+    return this.references.has(id) || this.trees.has(id) || this.glbs.has(id);
+  }
   hasMembers(ids: string[]): boolean {
-    return ids.every((id) => this.references.has(id) || this.trees.has(id) || this.glbs.has(id));
+    return ids.every((id) => !this.hidden.has(id) && this.has(id));
   }
   aggregateDiagnostics() {
     const trees = this.trees.aggregateDiagnostics();
@@ -770,6 +817,7 @@ export class BuildingViews {
       entry.count = 1;
       this.remove(id);
     }
+    this.hidden.clear();
     for (const entry of this.cache.values()) entry.controller.abort();
     for (const { container } of this.assets.values()) container?.dispose();
     for (const asset of this.staging) asset.container?.dispose();

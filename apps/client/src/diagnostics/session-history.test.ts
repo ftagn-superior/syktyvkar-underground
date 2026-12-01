@@ -71,6 +71,9 @@ describe('real-session diagnostic history contract', () => {
       0,
       0,
       null,
+      null,
+      0,
+      0,
     ]);
     expect(frame.samples[1]).toEqual([
       2,
@@ -85,6 +88,9 @@ describe('real-session diagnostic history contract', () => {
       0,
       0,
       null,
+      null,
+      0,
+      0,
     ]);
     expect(frame.coveredDurationMs).toBe(30);
   });

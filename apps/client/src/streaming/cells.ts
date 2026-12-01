@@ -58,7 +58,9 @@ export interface CellGraphics extends GraphicsVisibility {
     read: (path: string, requestSignal?: AbortSignal) => Promise<Uint8Array>,
     signal?: AbortSignal,
   ): Promise<() => void>;
-  retainStatic(item: StaticItem, version: string): void;
+  retainStatic(item: StaticItem, version: string, options?: { hidden: boolean }): void;
+  revealStatics?(ids: readonly string[]): void;
+  isStaticVisible?(id: string): boolean;
   releaseStatic(id: string): void;
 }
 type PublicationContext = Readonly<{ manifest: WorldManifest; resources: VerifiedResources }>;
@@ -93,6 +95,7 @@ type Cell = {
   error?: string;
   startedAt: number;
   preparedMs?: number;
+  preparedAt?: number;
 };
 export const STREAMING_LIMITS = {
   http: 4,
@@ -435,7 +438,8 @@ export class CellStreamer {
   private transitionPrepared = false;
   private applyTransition(): void {
     const transition = this.pendingTransition;
-    if (!transition || !this.transitionPrepared || !transition.cells) return;
+    if (!transition || !this.transitionPrepared || !transition.cells || !this.groups.canAdopt)
+      return;
     const startedAt = this.clock();
     const previous = this.context;
     const next = transition.cells;
@@ -861,6 +865,7 @@ export class CellStreamer {
     } catch (error) {
       if (valid()) cell.error = String(error);
     } finally {
+      if (valid() && !cell.error) cell.preparedAt = this.clock();
       this.diagnosticHistory?.measure(
         'cell.prepare',
         diagnosticStarted,
@@ -1042,7 +1047,7 @@ export class CellStreamer {
     return this.cellGraphicsReady(cell) && this.groups.readyCell(cell.id);
   }
   /** Spend a bounded share of a frame on preparation while movement is not yet active. */
-  pumpFrame(deltaSeconds: number) {
+  pumpFrame(deltaSeconds: number, areaNotReadyPause = false) {
     const preparing = this.critical.size === 0 || !this.criticalReady;
     const budget =
       preparing && Number.isFinite(deltaSeconds) && deltaSeconds > 0
@@ -1051,13 +1056,17 @@ export class CellStreamer {
             Math.max(STREAMING_LIMITS.frameMs, deltaSeconds * 1000 * 0.25),
           )
         : STREAMING_LIMITS.frameMs;
-    this.pump(budget);
+    this.pump(budget, areaNotReadyPause, GRAPHICS_STREAMING_POLICY.nearFrameMs);
   }
-  pump(budgetMs: number = STREAMING_LIMITS.frameMs) {
+  pump(
+    budgetMs: number = STREAMING_LIMITS.frameMs,
+    areaNotReadyPause = false,
+    groupBudgetMs = budgetMs,
+  ) {
     const started = this.diagnosticHistory ? this.clock() : 0;
     const frameId = this.diagnosticHistory?.frameId ?? null;
     try {
-      this.pumpWork(budgetMs);
+      this.pumpWork(budgetMs, groupBudgetMs, areaNotReadyPause);
     } finally {
       this.diagnosticHistory?.measure(
         'stream.pump',
@@ -1069,7 +1078,7 @@ export class CellStreamer {
       );
     }
   }
-  private pumpWork(budgetMs: number) {
+  private pumpWork(budgetMs: number, groupBudgetMs: number, areaNotReadyPause: boolean) {
     if (this.disposed) return;
     this.applyTransition();
     if (this.disposed) return;
@@ -1078,7 +1087,7 @@ export class CellStreamer {
     const start = this.clock();
     // Prepared groups get a turn before city-wide cell bookkeeping. Cells still
     // execute their first indivisible operation, so critical physics also progresses.
-    this.groups.pump(start + budgetMs);
+    this.groups.pump(start + groupBudgetMs, areaNotReadyPause);
     const needsWork = (cell: Cell) => {
       if (cell.operations) return true;
       if (!cell.set) return false;
@@ -1225,6 +1234,14 @@ export class CellStreamer {
         );
       })
     );
+  }
+  get lastCriticalPreparationAt(): number | undefined {
+    let latest = this.groups.lastPlayerPreparationAt;
+    for (const id of this.critical) {
+      const preparedAt = this.cells.get(id)?.preparedAt;
+      if (preparedAt !== undefined) latest = Math.max(latest ?? -Infinity, preparedAt);
+    }
+    return latest;
   }
   get ready(): boolean {
     return this.criticalReady;

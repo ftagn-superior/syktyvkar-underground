@@ -92,8 +92,10 @@ async function checkNearHandoffs(
   const tracker = await page.evaluateHandle((ids) => {
     const tracked = new Set(ids);
     const coveredByFar = new Set<string>();
+    const slicedWithCover = new Set<string>();
     const promoted = new Set<string>();
     const gaps = new Set<string>();
+    const overlaps = new Set<string>();
     let frames = 0;
     let request = 0;
     const tracking = {
@@ -102,9 +104,13 @@ async function checkNearHandoffs(
         const groups = (window as any).__SU_DEBUG__.snapshot().streaming?.groups ?? [];
         for (const group of groups) {
           if (!tracked.has(group.id) || !group.visible || group.wanted !== 'near') continue;
-          if (group.current === 'far') coveredByFar.add(group.id);
+          if (group.current === 'far' && group.farActive) coveredByFar.add(group.id);
           else if (group.current === 'near' && group.nearInstances > 0) promoted.add(group.id);
           else gaps.add(group.id);
+          if (group.activating?.cover === 'far' && group.activating.attached > 0) {
+            slicedWithCover.add(group.id);
+            if (group.activating.displayed > 0) overlaps.add(group.id);
+          }
         }
       },
       tick() {
@@ -116,20 +122,59 @@ async function checkNearHandoffs(
     return () => {
       cancelAnimationFrame(request);
       tracking.sample();
-      return { frames, coveredByFar: [...coveredByFar], promoted: [...promoted], gaps: [...gaps] };
+      return {
+        frames,
+        coveredByFar: [...coveredByFar],
+        slicedWithCover: [...slicedWithCover],
+        promoted: [...promoted],
+        gaps: [...gaps],
+        overlaps: [...overlaps],
+      };
     };
   }, farIds);
   let continuity;
   try {
     await zoom(page, target);
-    await finishTransition();
+    await Promise.all([
+      finishTransition(),
+      page
+        .waitForFunction(
+          (ids) =>
+            (window as any).__SU_DEBUG__
+              .snapshot()
+              .streaming?.groups.some(
+                (group: any) =>
+                  ids.includes(group.id) &&
+                  group.visible &&
+                  group.farActive &&
+                  group.activating?.cover === 'far' &&
+                  group.activating.attached > 0,
+              ),
+          farIds,
+          { timeout },
+        )
+        .then(async (sample) => {
+          await sample.dispose();
+          await page.screenshot({ path: join(output, `zoom-${target}-covered.png`) });
+        }),
+    ]);
   } finally {
     continuity = await tracker.evaluate((stop) => stop()).finally(() => tracker.dispose());
   }
   observations.push({ phase: `zoom-${target}-near-continuity`, ...continuity });
+  await writeFile(join(output, 'observations.json'), JSON.stringify(observations, null, 2) + '\n');
   assert.ok(continuity.frames > 1, `zoom=${target} samples successive frames`);
+  assert.ok(
+    continuity.slicedWithCover.length,
+    `zoom=${target} samples partial attaches under far cover`,
+  );
   assert.ok(continuity.promoted.length, `zoom=${target} promotes visible far groups`);
   assert.deepEqual(continuity.gaps, [], `zoom=${target} keeps a representation during promotion`);
+  assert.deepEqual(
+    continuity.overlaps,
+    [],
+    `zoom=${target} keeps partial detail hidden under far cover`,
+  );
   await record(page, `zoom-${target}-near`, true);
 }
 

@@ -162,7 +162,7 @@ describe('perf-city measurements', () => {
       maxMs: 20,
       reconcileFrameMaxMs: 11,
     });
-    expect(result.windows[0].frames.slow).toEqual([
+    expect(result.windows[0].frames.slow).toMatchObject([
       {
         frameId: 2,
         intervalMs: 115,
@@ -173,6 +173,66 @@ describe('perf-city measurements', () => {
         lastCommitGroupId: 'north',
       },
     ]);
+  });
+
+  it('keeps exact per-frame totals and reports synchronous pause frames separately', () => {
+    let now = 0;
+    const history = new SessionHistory({ clock: () => now });
+    now = 10;
+    history.beginFrame(now, 10, true);
+    history.addReconcile(2, false);
+    history.addReconcile(3, false);
+    history.endFrame('rendered', 1);
+    now = 20;
+    history.event('prediction.pause', { reason: 'area-not-ready' });
+    now = 30;
+    history.beginFrame(now, 20, true);
+    history.addReconcile(70, true);
+    now = 100;
+    history.measure('group.handoff', 30, now, {
+      groupId: 'gating',
+      reconcileMs: 70,
+      pauseSync: true,
+      retainOpMaxMs: 62,
+      retainAsset1: 'house',
+      retainAsset1Ms: 62,
+    });
+    history.endFrame('rendered', 2);
+    now = 155;
+    history.beginFrame(now, 125, true);
+    history.endFrame('rendered', 3);
+    now = 160;
+    history.measure('prediction.pause', 20, now, {
+      reason: 'area-not-ready',
+      prepareToResumeMs: 30,
+      to: 'resumed',
+    });
+    now = 180;
+    const window: Window = {
+      name: 'pass',
+      keys: ['KeyW'],
+      requestedMs: 165,
+      keyHoldWallMs: 165,
+      start: { atMs: 5, utcMs: 5, position: null },
+      end: { atMs: 170, utcMs: 170, position: null },
+    };
+    const [pass] = measure([history.snapshot()], [window], null).windows;
+    expect(pass.reconcile).toMatchObject({
+      count: 3,
+      sumMs: 75,
+      reconcileFrameMaxMs: 70,
+      reconcileFrameOutsidePauseMaxMs: 5,
+      reconcileFrameSyncPauseMaxMs: 70,
+      syncPauseFrames: [{ frameId: 2, reconcileMs: 70 }],
+      slowReconcileOutsidePause: 0,
+      slowReconcileSyncPause: 1,
+      retainOpMaxMs: 62,
+      expensiveRetainAssets: [{ assetId: 'house', ms: 62 }],
+    });
+    expect(pass.frames.slow).toMatchObject([
+      { frameId: 3, previousReconcileMs: 70, previousReconcilePauseSync: true, cause: 'reconcile' },
+    ]);
+    expect(pass.predictionPause).toMatchObject({ totalMs: 140, prepareToResumeMaxMs: 30 });
   });
 
   it('counts missing GPU results against rendered frames and never replaces absent samples with zero', () => {

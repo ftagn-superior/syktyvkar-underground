@@ -274,6 +274,7 @@ function nearFixture() {
   };
   const live = new Map<string, { item: contracts.BuildingInstance; version: string }>();
   const far = new Set<string>();
+  const hidden = new Set<string>();
   const pins = new Set<symbol>();
   const operations: string[] = [];
   const pixels = new Map<string, number>();
@@ -300,14 +301,24 @@ function nearFixture() {
         far.delete(group.version);
       },
     }),
-    retainStatic(item, version) {
+    retainStatic(item, version, options) {
       if (!('assetId' in item) || live.has(item.entityId)) throw new Error('conflicting instance');
       operations.push('retain:' + item.entityId);
       live.set(item.entityId, { item, version });
+      if (options?.hidden) hidden.add(item.entityId);
+    },
+    revealStatics(ids) {
+      for (const id of ids) {
+        if (!hidden.delete(id)) throw new Error('revealing an instance that is not staged');
+      }
+    },
+    isStaticVisible(id) {
+      return live.has(id) && !hidden.has(id);
     },
     releaseStatic(id) {
       if (!live.delete(id)) throw new Error('unowned instance');
       operations.push('release:' + id);
+      hidden.delete(id);
     },
   };
   let now = 0;
@@ -327,12 +338,21 @@ function nearFixture() {
     groupOf,
     live,
     far,
+    hidden,
     pins,
     operations,
     pixels,
     graphics,
     groups,
     history,
+    frame(budget = 3, paused = false) {
+      history.beginFrame(now, 16, true);
+      try {
+        groups.pump(now + budget, paused);
+      } finally {
+        history.endFrame('rendered', 0);
+      }
+    },
     prepare,
     advance: (ms: number) => (now += ms),
     stage: (publication: typeof original) =>
@@ -343,6 +363,176 @@ function nearFixture() {
     },
   };
 }
+
+describe('frame-budgeted near activation', () => {
+  it('prioritizes the player gate and records the one operation that crosses the deadline', async () => {
+    const f = nearFixture();
+    const east = f.groupOf('east');
+    const retain = f.graphics.retainStatic;
+    f.graphics.retainStatic = (item, version, options) => {
+      retain(item, version, options);
+      f.advance(10);
+    };
+    const residency = vi.fn(() => {
+      f.advance(3);
+    });
+    f.graphics.recordGraphicsResidency = residency;
+    try {
+      await f.prepare();
+      expect(residency).not.toHaveBeenCalled();
+      f.frame();
+      expect(f.operations).toEqual(['retain:west']);
+      f.groups.setPlayers([f.east.position]);
+      f.operations.length = 0;
+      f.frame();
+      expect(f.operations).toEqual(['retain:east']);
+      expect(f.groups.playerReady).toBe(false);
+      expect(f.groups.diagnostics().find((g) => g.id === east.groupId)).toMatchObject({
+        activating: { attached: 1, total: 2, cover: 'none', displayed: 1, gating: true },
+      });
+      const { frames, events } = f.history.snapshot();
+      expect(frames.samples[1][frames.columns.indexOf('reconcileElapsedMs')]).toBe(10);
+      expect(events.records.at(-1)).toMatchObject({
+        name: 'group.handoff',
+        frameId: 2,
+        fields: {
+          groupId: east.groupId,
+          stage: 'attach',
+          gating: true,
+          cover: 'none',
+          pauseSync: false,
+          reconcileMs: 10,
+          retainOpMaxMs: 10,
+          retainAsset1: 'house',
+          budgetOverrunMs: 7,
+          remaining: 1,
+        },
+      });
+      expect(residency).not.toHaveBeenCalled();
+      f.frame();
+      expect(f.operations).toEqual(['retain:east', 'retain:east-extra']);
+      expect(f.groups.playerReady).toBe(false);
+      f.frame();
+      expect(f.groups.playerReady).toBe(true);
+      expect(residency).toHaveBeenCalledTimes(1);
+      expect(f.groups.lastPlayerPreparationAt).toBe(0);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  it('drains a prepared player gate in an existing pause and keeps the ordinary budget', async () => {
+    const f = nearFixture();
+    const retain = f.graphics.retainStatic;
+    f.graphics.retainStatic = (item, version, options) => {
+      retain(item, version, options);
+      f.advance(5);
+    };
+    try {
+      f.groups.setPlayers([f.east.position]);
+      await f.prepare();
+      f.frame(3, true);
+      expect(f.groups.playerReady).toBe(true);
+      expect(f.operations).toEqual(['retain:east', 'retain:east-extra']);
+      const { frames, events } = f.history.snapshot();
+      expect(frames.samples[0][frames.columns.indexOf('reconcileElapsedMs')]).toBe(10);
+      expect(frames.samples[0][frames.columns.indexOf('reconcilePauseSync')]).toBe(1);
+      expect(events.records.at(-1)?.fields).toMatchObject({
+        stage: 'commit',
+        gating: true,
+        pauseSync: true,
+        retainOpMaxMs: 5,
+        remaining: 0,
+      });
+      f.frame(3, true);
+      expect(f.operations).toHaveLength(3);
+      expect(f.history.snapshot().events.records.at(-1)?.fields).toMatchObject({
+        stage: 'attach',
+        gating: false,
+        pauseSync: false,
+        budgetOverrunMs: 2,
+      });
+    } finally {
+      f.dispose();
+    }
+    expect(f.live.size).toBe(0);
+    expect(f.pins.size).toBe(0);
+  });
+
+  it('cancels a partially attached near group without exposing it or dropping far', async () => {
+    const f = nearFixture();
+    const east = f.groupOf('east');
+    const retain = f.graphics.retainStatic;
+    f.pixels.set(east.groupId, 0);
+    try {
+      await f.prepare();
+      f.groups.pump(Infinity);
+      const committed = new Map(f.live);
+      const pins = new Set(f.pins);
+      f.graphics.retainStatic = (item, version, options) => {
+        retain(item, version, options);
+        f.advance(3);
+      };
+      f.pixels.set(east.groupId, 400);
+      await f.prepare();
+      f.frame();
+      expect(f.hidden).toEqual(new Set(['east']));
+      expect(f.far).toEqual(new Set([east.version]));
+      expect(f.groups.diagnostics().find((g) => g.id === east.groupId)).toMatchObject({
+        current: 'far',
+        farActive: true,
+        activating: { attached: 1, displayed: 0, cover: 'far' },
+      });
+      f.pixels.set(east.groupId, 0);
+      await f.prepare();
+      expect(f.hidden.size).toBe(1);
+      f.frame();
+      expect(f.live).toEqual(committed);
+      expect(f.pins).toEqual(pins);
+      expect(f.hidden.size).toBe(0);
+      expect(f.far).toEqual(new Set([east.version]));
+      expect(f.groups.ready).toBe(true);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  it('rolls back a partial attachment before adopting a staged publication', async () => {
+    const f = nearFixture();
+    const east = f.groupOf('east');
+    const retain = f.graphics.retainStatic;
+    f.pixels.set(east.groupId, 0);
+    try {
+      await f.prepare();
+      f.groups.pump(Infinity);
+      f.graphics.retainStatic = (item, version, options) => {
+        retain(item, version, options);
+        f.advance(3);
+      };
+      f.pixels.set(east.groupId, 400);
+      await f.prepare();
+      f.frame();
+      expect(f.hidden).toEqual(new Set(['east']));
+      f.east.position.x += 1;
+      const next = f.publish();
+      await f.stage(next);
+      expect(f.groups.canAdopt).toBe(false);
+      expect(() => f.groups.adopt()).toThrow('rollback must finish');
+      expect(f.far).toEqual(new Set([east.version]));
+      f.frame();
+      expect(f.hidden.size).toBe(0);
+      expect(f.live.has('east')).toBe(false);
+      expect(f.groups.canAdopt).toBe(true);
+      expect(f.far).toEqual(new Set([east.version]));
+      f.groups.adopt();
+      expect(f.live.get('east')?.item.position).toEqual(f.east.position);
+      expect(f.far.size).toBe(0);
+    } finally {
+      f.dispose();
+    }
+    expect(f.pins.size).toBe(0);
+  });
+});
 
 describe('near reconcile', () => {
   it('only reads the previous and next members of the group being activated or released', async () => {
@@ -479,16 +669,20 @@ describe('near reconcile', () => {
       await f.prepare();
       const retain = f.graphics.retainStatic;
       let attempts = 0;
-      f.graphics.retainStatic = (item, version) => {
+      f.graphics.retainStatic = (item, version, options) => {
         expect(f.far.has(east.version)).toBe(true);
         expect(f.groups.diagnostics().find((g) => g.id === east.groupId)?.current).toBe('far');
         if (++attempts === 2) throw new Error('second attach failed');
-        retain(item, version);
+        retain(item, version, options);
+        if (attempts === 1) f.advance(3);
       };
-      expect(() => f.groups.pump(Infinity)).toThrow('second attach failed');
+      f.frame();
+      expect(f.hidden.size).toBe(1);
+      expect(() => f.frame()).toThrow('second attach failed');
       expect(f.groups.problem).toContain('second attach failed');
       expect(f.live).toEqual(previous);
       expect(f.pins).toEqual(previousPins);
+      expect(f.hidden.size).toBe(0);
       expect(f.far).toEqual(new Set([east.version]));
       expect(f.groups.diagnostics().find((g) => g.id === east.groupId)?.current).toBe('far');
 

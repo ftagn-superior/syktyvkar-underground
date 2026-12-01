@@ -42,12 +42,14 @@ type Tree = {
   born: number;
   fade: OcclusionFade;
   batch: Batch;
+  hidden: boolean;
 };
 type Batch = {
   key: string;
   variant: string;
   mesh: Mesh;
   trees: Set<Tree>;
+  waiting: number;
   capacity: number;
   matrices: Float32Array;
   attributes: Float32Array[];
@@ -87,16 +89,25 @@ export class TreeViews {
   has(id: string) {
     return this.trees.has(id);
   }
+  isVisible(id: string): boolean {
+    const tree = this.trees.get(id);
+    return !!tree && !tree.hidden && tree.batch.mesh.isEnabled();
+  }
   selection(id: string) {
     const tree = this.trees.get(id);
-    if (!tree) return;
+    if (!tree || tree.hidden) return;
     return staticObjectSelection(tree.definition, tree.minimum, tree.maximum);
   }
   pick(ray: Ray, protectedIds: ReadonlySet<string>): StaticObjectHit | undefined {
     let nearest: StaticObjectHit | undefined;
     for (const id of this.index.query(staticRayBounds(ray))) {
       const tree = this.trees.get(id)!;
-      if (protectedIds.has(id) || !ray.intersectsBoxMinMax(tree.minimum, tree.maximum)) continue;
+      if (
+        tree.hidden ||
+        protectedIds.has(id) ||
+        !ray.intersectsBoxMinMax(tree.minimum, tree.maximum)
+      )
+        continue;
       const distance = treeRayDistance(tree.recipe, Ray.Transform(ray, tree.inverse));
       if (
         distance !== undefined &&
@@ -115,6 +126,7 @@ export class TreeViews {
     descriptor: BuildingAssetManifest,
     recipe: TreeRenderRecipe,
     signature: string,
+    hidden = false,
   ) {
     const previous = this.trees.get(definition.entityId);
     if (previous) {
@@ -143,14 +155,43 @@ export class TreeViews {
       inverse: Matrix.Invert(matrix),
       minimum: vector(bounds.min),
       maximum: vector(bounds.max),
-      born: this.radial ? performance.now() : 0,
+      born: this.radial
+        ? hidden
+          ? this.radial.time - this.radial.appearMs
+          : performance.now()
+        : 0,
       fade: new OcclusionFade(),
       batch: this.batch(definition, recipe, false, false),
+      hidden,
     };
-    tree.batch.trees.add(tree);
-    this.dirty.add(tree.batch);
+    this.attach(tree);
     this.trees.set(definition.entityId, tree);
     this.index.add(definition.entityId, bounds);
+  }
+  reveal(id: string): void {
+    const tree = this.trees.get(id);
+    if (!tree?.hidden) return;
+    tree.batch.waiting--;
+    tree.hidden = false;
+    this.attach(tree);
+    if (this.shadowed.has(id)) this.shadowDirty = true;
+  }
+  private attach(tree: Tree) {
+    if (tree.hidden) tree.batch.waiting++;
+    else {
+      tree.batch.trees.add(tree);
+      this.dirty.add(tree.batch);
+    }
+  }
+  private detach(tree: Tree) {
+    const batch = tree.batch;
+    if (tree.hidden) {
+      batch.waiting--;
+      if (!batch.waiting && !batch.trees.size) this.dirty.add(batch);
+    } else {
+      batch.trees.delete(tree);
+      this.dirty.add(batch);
+    }
   }
   remove(id: string, force = false) {
     const tree = this.trees.get(id);
@@ -160,8 +201,7 @@ export class TreeViews {
     this.fading.delete(id);
     if (this.shadowed.has(id)) this.shadowDirty = true;
     this.shadowed.delete(id);
-    tree.batch.trees.delete(tree);
-    this.dirty.add(tree.batch);
+    this.detach(tree);
   }
   private warming = new Map<string, { promise: Promise<void>; controller: AbortController }>();
   private recipeOwners = new Map<string, Set<object>>();
@@ -317,6 +357,7 @@ export class TreeViews {
     mesh.doNotSyncBoundingInfo = true;
     mesh.material = material;
     mesh.isPickable = false;
+    mesh.setEnabled(false);
     mesh.receiveShadows = true;
     mesh.freezeWorldMatrix();
     if (this.radial) applyRadialFog(mesh, this.radial, 0);
@@ -326,6 +367,7 @@ export class TreeViews {
       variant,
       mesh,
       trees: new Set(),
+      waiting: 0,
       capacity: 0,
       matrices: new Float32Array(0),
       attributes: [],
@@ -371,12 +413,14 @@ export class TreeViews {
     for (const id of selected) {
       const tree = this.trees.get(id);
       if (!tree) continue;
-      const blocked = rays.some(
-        (ray) =>
-          ray.length > 0 &&
-          ray.intersectsBoxMinMax(tree.minimum, tree.maximum) &&
-          treeIntersectsRay(tree.recipe, Ray.Transform(ray, tree.inverse)),
-      );
+      const blocked =
+        !tree.hidden &&
+        rays.some(
+          (ray) =>
+            ray.length > 0 &&
+            ray.intersectsBoxMinMax(tree.minimum, tree.maximum) &&
+            treeIntersectsRay(tree.recipe, Ray.Transform(ray, tree.inverse)),
+        );
       const previousOpacity = tree.fade.opacity;
       if (opaque) tree.fade.clear();
       const opacity = tree.fade.update(blocked, now, seconds);
@@ -384,11 +428,9 @@ export class TreeViews {
       const transparent = opacity < 1;
       const batch = this.batch(tree.definition, tree.recipe, shadow, transparent);
       if (batch !== tree.batch) {
-        tree.batch.trees.delete(tree);
-        this.dirty.add(tree.batch);
+        this.detach(tree);
         tree.batch = batch;
-        batch.trees.add(tree);
-        this.dirty.add(batch);
+        this.attach(tree);
       } else if (opacity !== previousOpacity) this.dirty.add(batch);
       if (transparent || tree.fade.blocked) this.fading.add(id);
       else this.fading.delete(id);
@@ -434,7 +476,10 @@ export class TreeViews {
     for (const batch of this.dirty) {
       const { mesh, trees } = batch;
       if (!trees.size) {
-        this.retire(batch);
+        if (batch.waiting) {
+          mesh.setEnabled(false);
+          mesh.thinInstanceCount = 0;
+        } else this.retire(batch);
         continue;
       }
       const grew = trees.size > batch.capacity;

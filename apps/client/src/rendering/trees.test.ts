@@ -199,14 +199,14 @@ describe('tree instancing', () => {
       engine.dispose();
       throw error;
     }
-    const add = (entityId: string, x = 0, z = 0) => {
+    const add = (entityId: string, x = 0, z = 0, hidden = false) => {
       const item: BuildingInstance = {
         entityId,
         assetId: sampleId,
         position: { x, y: 0, z },
         rotation: { x: 0, y: 0, z: 0, w: 1 },
       };
-      views.add(item, descriptor.version);
+      views.add(item, descriptor.version, hidden);
       return item;
     };
     const update = (own?: Vector3, now = 1000) =>
@@ -227,6 +227,35 @@ describe('tree instancing', () => {
       },
     };
   }
+
+  it('keeps hidden trees out of render batches through updates and cancels their reservations', async () => {
+    const f = await fixture();
+    const visibleTrees = () =>
+      f.scene.meshes.flatMap((mesh) =>
+        mesh instanceof Mesh && mesh.name.startsWith('tree-batch:') && mesh.isEnabled()
+          ? [mesh.thinInstanceCount]
+          : [],
+      );
+    try {
+      f.add('live', 10);
+      f.add('staged', 20, 0, true);
+      f.add('cancelled', 510, 0, true);
+      f.update();
+      expect(visibleTrees()).toEqual([1]);
+      expect(f.views.selection('staged')).toBeUndefined();
+      f.views.remove('cancelled');
+      f.views.reveal(['staged']);
+      f.update();
+      expect(visibleTrees()).toEqual([2]);
+      expect(f.views.isVisible('staged')).toBe(true);
+      f.views.remove('live');
+      f.views.remove('staged');
+      f.release();
+      expect(visibleTrees()).toEqual([]);
+    } finally {
+      f.dispose();
+    }
+  });
 
   it('skips GLBs, batches nearby trees, isolates chunk buffers and retains shared-cell ownership', async () => {
     const f = await fixture();

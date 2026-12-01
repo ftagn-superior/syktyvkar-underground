@@ -62,7 +62,7 @@ export const DIAGNOSTIC_SEMANTICS = {
   correlation:
     'frameId identifies a visible callback; async completion between callbacks has frameId=null and lastFrameId as a reference, not causal attribution. Peaks include last sampled render context, which can be older than the span.',
   eventSampling:
-    'group.handoff and area results are always retained; handoff records carry activate/reconcile/residency/release durations. Separate stage, cell and pump spans retain >=4 ms and new maxima. Corrections log >=0.05 m, all observations still contribute to cumulative count.',
+    'Completed group handoffs and area results are retained. Partial near slices retain details for errors, synchronous pause work, reconcile >=8 ms or a retain operation over budget. All visible callbacks retain reconcileElapsedMs, reconcileSlices and reconcilePauseSync. Other stage, cell and pump spans retain >=4 ms and new maxima. Corrections log >=0.05 m, all observations still contribute to cumulative count.',
   sampleFields: {
     current:
       'quality/camera/zoom, render dimensions (pixels), radii (world meters), hour, weather mix (0..1), RTT/ack/patch ages and server step (ms), readiness/connection flags, pending counts and cacheBytes (bytes).',

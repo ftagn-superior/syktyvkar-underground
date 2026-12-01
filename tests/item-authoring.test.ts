@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import sourceCatalog from '../content/items/catalog.json';
 import { ITEM_CATALOG_FILE } from '../tools/items/catalog.js';
+import { replaceItemFiles } from '../tools/items/files.js';
 
 const command = resolve('tools/items/command.ts');
 let root: string, file: string;
@@ -119,5 +120,83 @@ describe('items:check', () => {
     expect(await readFile(file, 'utf8')).toBe(JSON.stringify(catalog));
     expect(run('check', '--base', 'missing-revision').stderr).toContain('ITEM_BASE_INVALID');
     expect(run('check', '--force').status).toBe(2);
+  });
+});
+
+describe('items:add', () => {
+  const args = ['add', '--id', 'red-crate', '--from', 'wooden-crate', '--name', 'Красный ящик'];
+  it('appends a formatted variant without rewriting the surrounding JSON', async () => {
+    const original = (await readFile(file, 'utf8')).replaceAll('\n', '\r\n');
+    await writeFile(file, original);
+    const flags = ['--color', '#cc4444', '--max-stack', '3', '--size', '2,1,1', '--mass', '15'];
+    const dryRun = run(...args, ...flags, '--dry-run');
+    expect(dryRun.status, dryRun.stderr).toBe(0);
+    expect(dryRun.stdout).toContain('"model": "box"');
+    expect(await readFile(file, 'utf8')).toBe(original);
+    const result = run(...args, ...flags);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('ITEM_ADDED types.red-crate');
+    const after = await readFile(file, 'utf8');
+    const offset = original.lastIndexOf('\r\n  }\r\n}');
+    expect(after.startsWith(original.slice(0, offset) + ',\r\n' + '    "red-crate": {')).toBe(true);
+    expect(after.endsWith(original.slice(offset))).toBe(true);
+    const newCatalog = JSON.parse(after);
+    expect(newCatalog).toEqual({
+      ...sourceCatalog,
+      types: {
+        ...sourceCatalog.types,
+        'red-crate': {
+          ...sourceCatalog.types['wooden-crate'],
+          typeId: 'red-crate',
+          name: 'Красный ящик',
+          size: { x: 2, y: 1, z: 1 },
+          color: '#cc4444',
+          maxStack: 3,
+          mass: 15,
+        },
+      },
+    });
+    expect(run('check').status).toBe(0);
+    expect(await readdir(dirname(file))).toEqual(['catalog.json']);
+    expect(await readdir(root)).toEqual(['content']);
+  });
+
+  it.each([
+    [['--id', 'wooden-crate'], 'ITEM_EXISTS types.wooden-crate'],
+    [['--from', 'missing'], 'ITEM_SOURCE_UNKNOWN types.missing'],
+    [['--id', 'bad_id'], 'ITEM_ID_FORMAT types.bad_id'],
+    [['--size', '1,-2,3'], 'ITEM_FIELD_INVALID types.red-crate.size.y'],
+    [['--friction=-1'], 'ITEM_FIELD_INVALID types.red-crate.friction'],
+    [['--icon', ''], 'ITEM_ICON_EMPTY types.red-crate.icon'],
+  ])(
+    'refuses invalid additions and leaves the original bytes intact (%#)',
+    async (extra, failure) => {
+      const before = await readFile(file);
+      const result = run(...args, ...extra);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(failure);
+      expect(await readFile(file)).toEqual(before);
+      expect(await readdir(root)).toEqual(['content']);
+      expect(await readdir(dirname(file))).toEqual(['catalog.json']);
+    },
+  );
+
+  it('respects the shared lock and refuses to overwrite a concurrently edited catalog', async () => {
+    const original = await readFile(file);
+    const lock = join(root, '.items.lock');
+    await writeFile(lock, 'existing lock');
+    expect(run(...args).stderr).toContain('ITEM_LOCKED');
+    expect(await readFile(lock, 'utf8')).toBe('existing lock');
+    expect(await readFile(file)).toEqual(original);
+    await rm(lock);
+
+    const concurrent = Buffer.concat([original, Buffer.from('\n')]);
+    await writeFile(file, concurrent);
+    await expect(
+      replaceItemFiles([{ file, original, updated: Buffer.from('new catalog') }], [], 1),
+    ).rejects.toThrow('ITEM_CONCURRENT_CHANGE');
+    expect(await readFile(file)).toEqual(concurrent);
+    expect(await readdir(dirname(file))).toEqual(['catalog.json']);
+    expect(run(...args, '--model', 'pyramid').status).toBe(2);
   });
 });

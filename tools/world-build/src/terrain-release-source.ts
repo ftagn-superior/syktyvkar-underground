@@ -9,12 +9,29 @@ export interface TerrainReleaseIdentity {
   seedVersion: string;
   mapVersion: string;
 }
+export const TERRAIN_RELEASE_IDENTITY_KEYS = [
+  'assetReleaseVersion',
+  'seedVersion',
+  'mapVersion',
+] as const satisfies readonly (keyof TerrainReleaseIdentity)[];
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
-const keys = (value: object, allowed: string[]) =>
+const keys = (value: object, allowed: readonly string[]) =>
   Object.keys(value).every((key) => allowed.includes(key));
 const digest = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+
+export function isTerrainReleaseIdentity(value: unknown): value is TerrainReleaseIdentity {
+  return (
+    record(value) &&
+    keys(value, TERRAIN_RELEASE_IDENTITY_KEYS) &&
+    TERRAIN_RELEASE_IDENTITY_KEYS.every((key) => digest(value[key]))
+  );
+}
+
+export function sameTerrainReleaseIdentity(a: TerrainReleaseIdentity, b: TerrainReleaseIdentity) {
+  return TERRAIN_RELEASE_IDENTITY_KEYS.every((key) => a[key] === b[key]);
+}
 
 function localFile(directory: string, file: unknown) {
   if (
@@ -44,11 +61,7 @@ export async function readTerrainReleaseSource(
     source.worldId !== worldId ||
     typeof source.physicsPacks !== 'boolean' ||
     !record(source.groundTerrain) ||
-    !record(source.expected) ||
-    !keys(source.expected, ['assetReleaseVersion', 'seedVersion', 'mapVersion']) ||
-    !['assetReleaseVersion', 'seedVersion', 'mapVersion'].every((key) =>
-      digest((source.expected as Record<string, unknown>)[key]),
-    )
+    !isTerrainReleaseIdentity(source.expected)
   )
     throw new Error('Invalid canonical terrain release source');
   const ground = source.groundTerrain;
@@ -82,7 +95,7 @@ export async function readTerrainReleaseSource(
   if (grid.spacing !== ground.spacing) throw new Error('Canonical terrain grid spacing mismatch');
   return {
     file,
-    expected: source.expected as unknown as TerrainReleaseIdentity,
+    expected: source.expected,
     options: {
       physicsPacks: source.physicsPacks,
       groundTerrain: { ...ground, grid },
@@ -94,9 +107,13 @@ export function assertTerrainReleaseIdentity(
   actual: TerrainReleaseIdentity,
   expected: TerrainReleaseIdentity,
 ) {
-  for (const key of ['assetReleaseVersion', 'seedVersion', 'mapVersion'] as const)
-    if (actual[key] !== expected[key])
-      throw new Error(
-        `Canonical terrain ${key} changed; review and update the accepted authoring release`,
-      );
+  const changed = TERRAIN_RELEASE_IDENTITY_KEYS.find((key) => actual[key] !== expected[key]);
+  if (changed)
+    throw new Error(
+      `Canonical terrain ${changed} changed; review the accepted authoring release.\n` +
+        TERRAIN_RELEASE_IDENTITY_KEYS.map(
+          (key) => `  ${key}: expected ${expected[key]}, actual ${actual[key]}`,
+        ).join('\n') +
+        '\nFor a change to the item catalog, run pnpm items:sync.',
+    );
 }

@@ -161,10 +161,6 @@ export class ItemStore {
       // A fresh database is populated once by initialize(), after all startup checks pass.
       if (!found.rowCount) return { from: null, to, changed: false };
       const from = found.rows[0].compatibility_hash;
-      if (from === to && !validateUnchangedGeometry) {
-        if (!dryRun) await afterValidation?.();
-        return { from, to, changed: false };
-      }
 
       const catalog = physicsCatalog(this.definition.itemCatalog);
       const used = await this.db.query<{ id: string; physics: unknown }>(
@@ -176,6 +172,11 @@ export class ItemStore {
           canonicalJson(type.physics) !== canonicalJson(catalog[type.id])
         )
           throw new Error(`Saved item type is incompatible: ${type.id}`);
+
+      if (from === to && !validateUnchangedGeometry) {
+        if (!dryRun) await afterValidation?.();
+        return { from, to, changed: false };
+      }
 
       const items = await this.worldItems();
       const world = await createAuthoritativeWorld({ ...this.definition, initialItems: [] });

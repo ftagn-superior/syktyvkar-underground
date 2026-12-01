@@ -83,7 +83,7 @@ async function run() {
         ? `World ${worldId} has no saved state. It will be initialized when the server starts.`
         : result.changed
           ? `World ${worldId} migrated: ${result.from} -> ${result.to}. Items and inventories preserved.`
-          : `World ${worldId} already matches the built map.`,
+          : `World ${worldId}: geometry unchanged; saved item types compatible; asset release ${prepared.snapshot.assetReleaseVersion.slice(0, 12)} accepted.`,
     );
   } catch (error) {
     if (reportFile)

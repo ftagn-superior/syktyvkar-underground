@@ -67,6 +67,10 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('database static placement', 
       worlds: (await fixture.pool.query('SELECT * FROM persistent_worlds ORDER BY id')).rows,
       items: (await fixture.pool.query('SELECT * FROM item_instances ORDER BY id')).rows,
       slots: (await fixture.pool.query('SELECT * FROM inventory_slots ORDER BY id')).rows,
+      itemTypes: (await fixture.pool.query('SELECT * FROM item_types ORDER BY id')).rows,
+      itemOperations: (
+        await fixture.pool.query('SELECT * FROM item_operations ORDER BY operation_id')
+      ).rows,
       layouts: (await fixture.pool.query('SELECT * FROM world_layouts ORDER BY world_id')).rows,
       instances: (
         await fixture.pool.query('SELECT * FROM world_static_instances ORDER BY entity_id')
@@ -470,6 +474,34 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('database static placement', 
     expect((await new StaticLayoutStore(owner, initial.release).readCandidate()).initialized).toBe(
       true,
     );
+  });
+  it('rejects a release with incompatible saved item physics before publishing or accepting it', async () => {
+    const initial = await initialize();
+    const before = await rows();
+    const typeId = before.items[0].type_id;
+    const catalog = structuredClone(initial.definition.itemCatalog);
+    catalog.types[typeId].mass += 1;
+
+    const source = join(temporary, 'content/worlds/physics-lab/world.json');
+    const changedSource = resolve(source, '../incompatible-world.json');
+    const changedDirectory = join(temporary, 'incompatible-release');
+    const authored = JSON.parse(await readFile(source, 'utf8'));
+    await writeFile(resolve(source, '../incompatible-items.json'), JSON.stringify(catalog));
+    await writeFile(
+      changedSource,
+      JSON.stringify({ ...authored, itemCatalog: 'incompatible-items.json' }),
+    );
+    await buildWorld(changedSource, changedDirectory);
+
+    const owner = new WorldOwnership(fixture.pool, 'physics-lab', randomUUID());
+    owners.push(owner);
+    await expect(prepareLayoutWorld(changedDirectory, owner, true)).rejects.toThrow(
+      `Saved item type is incompatible: ${typeId}`,
+    );
+    expect(await rows()).toEqual(before);
+    await expect(readFile(join(changedDirectory, 'layouts'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
   });
   it('refuses the v3-to-v4 schema upgrade while an old world owner is active', async () => {
     const p = await prepared();

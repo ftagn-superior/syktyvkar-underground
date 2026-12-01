@@ -10,7 +10,7 @@ import {
   type ItemCatalog,
   type ItemType,
 } from '../../packages/contracts/src/index.js';
-import { ItemAuthoringError, isRecord, jsonDocument } from './json.js';
+import { decodeJson, ItemAuthoringError, isRecord, jsonDocument } from './json.js';
 
 export const ITEM_CATALOG_FILE = 'content/items/catalog.json';
 const itemFields = {
@@ -75,7 +75,7 @@ export async function readItemCatalog(root: string) {
       `ITEM_JSON_INVALID ${ITEM_CATALOG_FILE}: ${(error as Error).message}`,
     );
   }
-  return { ...inspectItemCatalog(original.toString('utf8')), file, original };
+  return { ...inspectItemCatalog(decodeJson(original, ITEM_CATALOG_FILE)), file, original };
 }
 
 export function incompatibleItemTypes(previous: ItemCatalog, current: ItemCatalog): string[] {

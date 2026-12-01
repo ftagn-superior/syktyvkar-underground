@@ -9,6 +9,14 @@ export class ItemAuthoringError extends Error {
   }
 }
 
+export function decodeJson(bytes: Uint8Array, file: string) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new ItemAuthoringError(1, `ITEM_JSON_INVALID ${file}: требуется UTF-8`);
+  }
+}
+
 export function jsonDocument(text: string, file: string) {
   let value: unknown;
   try {

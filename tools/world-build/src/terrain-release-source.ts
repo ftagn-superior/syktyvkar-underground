@@ -46,14 +46,19 @@ function localFile(directory: string, file: unknown) {
   return path;
 }
 
+export function terrainReleasePath(worldFile: string, reference: unknown) {
+  return localFile(dirname(resolve(worldFile)), reference);
+}
+
 /** Canonical authoring depends only on committed files, never a database or a saved layout export. */
 export async function readTerrainReleaseSource(
   worldFile: string,
   worldId: string,
   reference: unknown,
 ) {
-  const file = localFile(dirname(resolve(worldFile)), reference);
-  const source: unknown = JSON.parse(await readFile(file, 'utf8'));
+  const file = terrainReleasePath(worldFile, reference);
+  const sourceBytes = await readFile(file);
+  const source: unknown = JSON.parse(sourceBytes.toString('utf8'));
   if (
     !record(source) ||
     !keys(source, ['formatVersion', 'worldId', 'physicsPacks', 'groundTerrain', 'expected']) ||
@@ -95,6 +100,7 @@ export async function readTerrainReleaseSource(
   if (grid.spacing !== ground.spacing) throw new Error('Canonical terrain grid spacing mismatch');
   return {
     file,
+    sourceBytes,
     expected: source.expected,
     options: {
       physicsPacks: source.physicsPacks,

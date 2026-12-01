@@ -16,7 +16,7 @@ $layout = (Resolve-Path .\output\ring-block-layout-r21027.json).Path
 $layoutSha = 'dddab3cd209b2cdc15d982e3d997671c7ebfa5ee4e79310b2f75aea6e5e60113'
 if ((Get-FileHash $layout -Algorithm SHA256).Hash -ne $layoutSha) { throw 'Layout SHA-256 mismatch' }
 $base = '1104c52b5c8b4b8cb599978fc6883c5b917b48fa'
-pnpm perf:city --ref $base --ref $base --layout $layout --layout-sha256 $layoutSha --quality standard --repeats 3 --mode gpu,control --out output/perf-city/t480-baseline
+pnpm perf:city --ref $base --ref $base --layout $layout --layout-sha256 $layoutSha --quality standard --repeats 3 --mode 'gpu,control' --out output/perf-city/t480-baseline
 pnpm perf:city --ref $base --layout $layout --layout-sha256 $layoutSha --quality standard --repeats 1 --mode cpu --entries warm --out output/perf-city/t480-cpu
 ```
 

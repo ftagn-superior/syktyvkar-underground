@@ -104,6 +104,77 @@ describe('perf-city measurements', () => {
     });
   });
 
+  it('sums every reconcile in the same frame once, including adoption', () => {
+    let now = 0;
+    const history = new SessionHistory({ clock: () => now });
+    const handoff = (
+      startMs: number,
+      endMs: number,
+      groupId: string,
+      reconcileMs: number,
+      reconcileCount?: number,
+    ) => {
+      now = endMs;
+      history.measure(
+        'group.handoff',
+        startMs,
+        endMs,
+        { groupId, reconcileMs, reconcileCount, to: 'near' },
+        'sync-elapsed',
+        history.frameId,
+        true,
+      );
+    };
+
+    now = 10;
+    history.beginFrame(now, 10, true);
+    history.measure('group.reconcile', 10, 12, { groupId: 'west' });
+    history.measure('group.reconcile', 14, 17, { groupId: 'west' });
+    handoff(10, 18, 'west', 5, 2);
+    handoff(18, 22, 'east', 4);
+    history.measure('group.adopt', 22, 24, { reconcileMs: 2 });
+    now = 24;
+    history.endFrame('rendered', 1);
+    const first = history.snapshot();
+
+    now = 125;
+    history.beginFrame(now, 115, true);
+    handoff(125, 131, 'north', 6, 1);
+    history.endFrame('rendered', 2);
+    now = 140;
+    history.beginFrame(now, 15, true);
+    history.endFrame('rendered', 3);
+    handoff(150, 170, 'outside-frame', 20, 1);
+    handoff(180, 185, 'outside-window', 5, 1);
+    const window: Window = {
+      name: 'pass',
+      keys: [],
+      requestedMs: 170,
+      keyHoldWallMs: null,
+      start: { atMs: 5, utcMs: 5, position: null },
+      end: { atMs: 175, utcMs: 175, position: null },
+    };
+
+    const result = measure([first, history.snapshot()], [window], null);
+    expect(result.windows[0].reconcile).toMatchObject({
+      count: 6,
+      sumMs: 37,
+      maxMs: 20,
+      reconcileFrameMaxMs: 11,
+    });
+    expect(result.windows[0].frames.slow).toEqual([
+      {
+        frameId: 2,
+        intervalMs: 115,
+        reconcileMs: 6,
+        previousRenderSubmitMs: 1,
+        renderSubmitMs: 2,
+        nextRenderSubmitMs: 3,
+        lastCommitGroupId: 'north',
+      },
+    ]);
+  });
+
   it('counts missing GPU results against rendered frames and never replaces absent samples with zero', () => {
     expect(
       gpuCoverage([

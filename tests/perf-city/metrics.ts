@@ -254,28 +254,54 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
   const frames = matchFrames(histories, windows, probe);
   const pauses = readPauses(events, windows.at(-1)!.end.atMs);
   const peaks = events.filter((e) => e.name === 'group.reconcile' && e.durationMs !== undefined);
+  // The enclosing records carry every reconcile. Individual stage spans are sampled.
   const reconciles = events
-    .filter((e) => e.name === 'group.handoff' && typeof e.fields.reconcileMs === 'number')
+    .filter(
+      (e) =>
+        (e.name === 'group.handoff' || e.name === 'group.adopt') &&
+        typeof e.fields.reconcileMs === 'number',
+    )
     .map((e) => {
       const ms = e.fields.reconcileMs as number;
-      const peak = peaks.find(
-        (p) =>
-          p.frameId === e.frameId &&
-          p.fields.groupId === e.fields.groupId &&
-          p.fields.scopeId === e.fields.scopeId &&
-          p.durationMs === ms &&
-          p.atMs <= e.atMs &&
-          p.atMs >= (e.startMs ?? e.atMs),
-      );
+      const count = typeof e.fields.reconcileCount === 'number' ? e.fields.reconcileCount : 1;
+      const peak =
+        count === 1
+          ? peaks.find(
+              (p) =>
+                p.frameId === e.frameId &&
+                p.fields.groupId === e.fields.groupId &&
+                p.fields.scopeId === e.fields.scopeId &&
+                p.durationMs === ms &&
+                p.atMs <= e.atMs &&
+                (p.startMs ?? p.atMs) >= (e.startMs ?? e.atMs) &&
+                p.sequence < e.sequence,
+            )
+          : undefined;
       return {
         startMs: peak?.startMs ?? Math.max(e.startMs ?? 0, e.atMs - ms),
         endMs: peak?.atMs ?? e.atMs,
         ms,
+        count,
         frameId: e.frameId,
         groupId: e.fields.groupId ?? null,
-        source: peak ? 'group.reconcile' : 'group.handoff (span within handoff estimated)',
+        fields: e.fields,
+        source: peak ? 'group.reconcile' : `${e.name} (span within observation estimated)`,
       };
     });
+  const reconcileByFrame = new Map<number, number>();
+  for (const { frameId, ms } of reconciles)
+    if (frameId !== null) reconcileByFrame.set(frameId, (reconcileByFrame.get(frameId) ?? 0) + ms);
+  const framesById = new Map(frames.map((frame) => [frame.frameId, frame]));
+  const commitsByFrame = new Map<number, string>();
+  for (const { name, fields, frameId } of events)
+    if (
+      frameId !== null &&
+      name === 'group.handoff' &&
+      fields.ok !== false &&
+      typeof fields.groupId === 'string' &&
+      (fields.to === 'far' || fields.to === 'near')
+    )
+      commitsByFrame.set(frameId, fields.groupId);
   const continuity = (ring: 'events' | 'transitions' | 'frames', span: Span) =>
     clockCoverage(
       histories.map((h) => ({
@@ -287,14 +313,14 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
   const passages = windows.map((window) => {
     const span = spanOf(window);
     const rows = frames.filter((f) => f.window === window.name);
+    const frameIds = new Set(rows.map((f) => f.frameId));
     const intervals = rows.map((r) => r.intervalMs);
     const distribution = stats(intervals);
     const clippedPauses = pauses
       .map((p) => ({ ...p, ms: overlap(p, span) }))
       .filter((p) => p.ms > 0);
-    const shifts = reconciles.filter(
-      (e) =>
-        rows.some((f) => f.frameId === e.frameId) || (e.frameId === null && inside(e.endMs, span)),
+    const shifts = reconciles.filter((e) =>
+      e.frameId === null ? inside(e.endMs, span) : frameIds.has(e.frameId),
     );
     const distanceM =
       window.start.position && window.end.position
@@ -325,6 +351,18 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
         aboveMs: Object.fromEntries(
           [33.3, 50, 100].map((ms) => [ms, intervals.filter((i) => i !== null && i > ms).length]),
         ),
+        slow: rows
+          .filter((f) => f.intervalMs !== null && f.intervalMs > 100)
+          .map(({ frameId, intervalMs, renderSubmitMs }) => ({
+            frameId,
+            intervalMs,
+            reconcileMs: reconcileByFrame.get(frameId) ?? null,
+            previousRenderSubmitMs: framesById.get(frameId - 1)?.renderSubmitMs ?? null,
+            renderSubmitMs,
+            nextRenderSubmitMs: framesById.get(frameId + 1)?.renderSubmitMs ?? null,
+            lastCommitGroupId:
+              commitsByFrame.get(frameId) ?? commitsByFrame.get(frameId - 1) ?? null,
+          })),
         callbackMs: stats(rows.map((r) => r.callbackMs)),
         workElapsedMs: stats(rows.map((r) => r.workElapsedMs)),
         renderSubmitMs: stats(rows.map((r) => r.renderSubmitMs)),
@@ -332,9 +370,10 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
       },
       gpu,
       reconcile: {
-        count: shifts.length,
+        count: sum(shifts.map((x) => x.count)),
         sumMs: sum(shifts.map((x) => x.ms)),
         maxMs: stats(shifts.map((x) => x.ms)).max,
+        reconcileFrameMaxMs: stats(rows.map((f) => reconcileByFrame.get(f.frameId))).max,
         top: shifts.sort((a, b) => b.ms - a.ms).slice(0, 5),
         peaks: peaks.filter((p) => inside(p.atMs, span)),
       },

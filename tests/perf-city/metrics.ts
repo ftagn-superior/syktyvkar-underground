@@ -1,0 +1,377 @@
+import type { SessionHistory } from '../../apps/client/src/diagnostics/session-history.js';
+
+export type History = ReturnType<SessionHistory['snapshot']>;
+export type Observation = History['events']['records'][number];
+export type Position = { x: number; y: number; z: number };
+export type Marker = { atMs: number; utcMs: number; position: Position | null };
+export type Window = {
+  name: string;
+  start: Marker;
+  end: Marker;
+  keys: string[];
+  requestedMs: number;
+  keyHoldWallMs: number | null;
+};
+export type GpuStatus =
+  | 'valid'
+  | 'notIssued'
+  | 'disjoint'
+  | 'expired'
+  | 'contextLost'
+  | 'invalid'
+  | 'queryConflict'
+  | 'pendingAtEnd'
+  | 'unsupported'
+  | 'noContext'
+  | 'unmatched';
+export type Probe = {
+  frames: {
+    timestamp: number;
+    callbacks: {
+      startMs: number;
+      endMs: number;
+      gpuMs: number | null;
+      gpuStatus: GpuStatus;
+    }[];
+  }[];
+  longTasks: { startTime: number; duration: number }[] | null;
+  viewports: { atMs: number; width: number; height: number; dpr: number; hidden: boolean }[];
+  lost: number;
+  disjointEvents: number;
+  buffer: { width: number; height: number } | null;
+};
+export type Frame = {
+  frameId: number;
+  atMs: number;
+  intervalMs: number | null;
+  workElapsedMs: number | null;
+  renderSubmitMs: number | null;
+  planningMs: number | null;
+  outcome: string;
+  phase: string;
+  callbackMs: number | null;
+  rafIntervalMs: number | null;
+  gpuMs: number | null;
+  gpuStatus: GpuStatus | null;
+  window: string;
+};
+export type Span = { startMs: number; endMs: number };
+export type Pause = Span & { reason: string | null; openEnded: boolean };
+const spanOf = (window: Window) => ({ startMs: window.start.atMs, endMs: window.end.atMs });
+const inside = (at: number, span: Span) => at >= span.startMs && at < span.endMs;
+export const overlap = (a: Span, b: Span) =>
+  Math.max(0, Math.min(a.endMs, b.endMs) - Math.max(a.startMs, b.startMs));
+
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+export function stats(values: (number | null | undefined)[]) {
+  const valuesSorted = values
+    .filter((x): x is number => x != null && Number.isFinite(x))
+    .sort((a, b) => a - b);
+  const n = valuesSorted.length;
+  const percentile = (q: number) => {
+    if (!n) return null;
+    const i = (n - 1) * q;
+    const lo = valuesSorted[Math.floor(i)],
+      hi = valuesSorted[Math.ceil(i)];
+    return lo + (hi - lo) * (i % 1);
+  };
+  return {
+    n,
+    p50: percentile(0.5),
+    p95: percentile(0.95),
+    p99: percentile(0.99),
+    max: valuesSorted.at(-1) ?? null,
+    min: valuesSorted[0] ?? null,
+    mean: n ? sum(valuesSorted) / n : null,
+  };
+}
+
+function unique<T>(items: T[], key: (item: T) => number) {
+  return [...new Map(items.map((item) => [key(item), item])).values()].sort(
+    (a, b) => key(a) - key(b),
+  );
+}
+
+function clockCoverage(ranges: Span[], target: Span) {
+  let through = target.startMs;
+  for (const range of ranges.sort((a, b) => a.startMs - b.startMs)) {
+    if (range.startMs > through) break;
+    through = Math.max(through, range.endMs);
+  }
+  return through >= target.endMs;
+}
+
+function readPauses(records: Observation[], endMs: number) {
+  const pauses: Pause[] = [];
+  let open: Observation | undefined;
+  for (const record of records) {
+    if (record.name !== 'prediction.pause') continue;
+    const reason = typeof record.fields.reason === 'string' ? record.fields.reason : null;
+    if (record.startMs === undefined) open = record;
+    else {
+      pauses.push({ startMs: record.startMs, endMs: record.atMs, reason, openEnded: false });
+      open = undefined;
+    }
+  }
+  if (open && endMs > open.atMs)
+    pauses.push({
+      startMs: open.atMs,
+      endMs,
+      openEnded: true,
+      reason: typeof open.fields.reason === 'string' ? open.fields.reason : null,
+    });
+  return pauses;
+}
+
+function matchFrames(histories: History[], windows: Window[], probe: Probe | null) {
+  const byId = new Map<
+    number,
+    Omit<Frame, 'callbackMs' | 'gpuMs' | 'gpuStatus' | 'rafIntervalMs' | 'window'>
+  >();
+  for (const { frames } of histories) {
+    const index = (name: History['frames']['columns'][number]) => frames.columns.indexOf(name);
+    const id = index('frameId'),
+      at = index('atMs'),
+      interval = index('intervalMs');
+    const work = index('workElapsedMs'),
+      submit = index('renderSubmitElapsedMs');
+    const planning = index('planningElapsedMs'),
+      outcome = index('renderOutcome'),
+      phase = index('phase');
+    for (const row of frames.samples) {
+      byId.set(row[id]!, {
+        frameId: row[id]!,
+        atMs: row[at]!,
+        intervalMs: row[interval],
+        workElapsedMs: row[work],
+        renderSubmitMs: row[submit],
+        planningMs: row[planning],
+        outcome: frames.renderOutcomes[row[outcome]!] ?? 'unknown',
+        phase: frames.phases[row[phase]!] ?? 'unknown',
+      });
+    }
+  }
+  let cursor = 0;
+  const frames: Frame[] = [];
+  const probeFrames = probe?.frames ?? [];
+  for (const frame of [...byId.values()].sort((a, b) => a.frameId - b.frameId)) {
+    const window = windows.find((w) => inside(frame.atMs, spanOf(w)));
+    if (!window) continue;
+    while ((probeFrames[cursor]?.callbacks.at(-1)?.endMs ?? Infinity) < frame.atMs - 0.001)
+      cursor++;
+    const candidate = probeFrames[cursor];
+    const matched = candidate?.callbacks.some(
+      (c) => frame.atMs >= c.startMs - 0.001 && frame.atMs <= c.endMs + 0.001,
+    )
+      ? candidate
+      : null;
+    const statuses = matched?.callbacks.map((c) => c.gpuStatus);
+    const status = !statuses
+      ? 'unmatched'
+      : statuses.includes('disjoint')
+        ? 'disjoint'
+        : (statuses.find((status) => status !== 'valid') ?? 'valid');
+    frames.push({
+      ...frame,
+      window: window.name,
+      rafIntervalMs:
+        matched && cursor ? matched.timestamp - probeFrames[cursor - 1].timestamp : null,
+      callbackMs: matched ? sum(matched.callbacks.map((c) => c.endMs - c.startMs)) : null,
+      gpuStatus: probe && frame.outcome === 'rendered' ? status : null,
+      gpuMs:
+        status === 'valid' && frame.outcome === 'rendered'
+          ? sum(matched!.callbacks.map((c) => c.gpuMs!))
+          : null,
+    });
+  }
+  return frames;
+}
+
+export function gpuCoverage(frames: Pick<Frame, 'outcome' | 'gpuStatus' | 'gpuMs'>[]) {
+  const rendered = frames.filter((f) => f.outcome === 'rendered');
+  const valid = rendered.filter((f) => f.gpuStatus === 'valid' && f.gpuMs !== null).length;
+  const missing = Object.fromEntries(
+    (
+      [
+        'notIssued',
+        'disjoint',
+        'expired',
+        'contextLost',
+        'invalid',
+        'queryConflict',
+        'pendingAtEnd',
+        'unsupported',
+        'noContext',
+        'unmatched',
+      ] satisfies GpuStatus[]
+    ).map((status) => [status, rendered.filter((row) => row.gpuStatus === status).length]),
+  );
+  return {
+    renderedFrames: rendered.length,
+    valid,
+    lost: rendered.length - valid,
+    missing,
+    coverage: rendered.length ? valid / rendered.length : null,
+    disjointFraction: rendered.length ? missing.disjoint / rendered.length : null,
+  };
+}
+
+function shadowDelta(samples: Observation[], span: Span) {
+  const before = samples.filter((s) => s.atMs <= span.startMs).at(-1);
+  const after = samples.filter((s) => s.atMs <= span.endMs).at(-1);
+  const fields = [
+    'staticRefreshes',
+    'staticDiscarded',
+    'staticFallbacks',
+    ...['Caster', 'SunStep', 'Follow', 'Resize', 'Quality', 'Retry', 'Context'].map(
+      (x) => 'shadow' + x + 'Invalidations',
+    ),
+  ];
+  return {
+    source: 'render.sample, last sample at or before each boundary',
+    startSampleMs: before?.atMs ?? null,
+    endSampleMs: after?.atMs ?? null,
+    delta: Object.fromEntries(
+      fields.map((key) => {
+        const field = key as keyof Observation['fields'];
+        const a = before?.fields[field],
+          b = after?.fields[field];
+        return [key, typeof a === 'number' && typeof b === 'number' && a <= b ? b - a : null];
+      }),
+    ),
+  };
+}
+
+export function measure(histories: History[], windows: Window[], probe: Probe | null) {
+  const events = unique(
+    histories.flatMap((h) => [...h.events.records, ...h.transitions.records]),
+    (r) => r.sequence,
+  );
+  const samples = unique(
+    histories.flatMap((h) => h.samples.records),
+    (r) => r.sequence,
+  ).filter((r) => r.name === 'render.sample');
+  const frames = matchFrames(histories, windows, probe);
+  const pauses = readPauses(events, windows.at(-1)!.end.atMs);
+  const peaks = events.filter((e) => e.name === 'group.reconcile' && e.durationMs !== undefined);
+  const reconciles = events
+    .filter((e) => e.name === 'group.handoff' && typeof e.fields.reconcileMs === 'number')
+    .map((e) => {
+      const ms = e.fields.reconcileMs as number;
+      const peak = peaks.find(
+        (p) =>
+          p.frameId === e.frameId &&
+          p.fields.groupId === e.fields.groupId &&
+          p.fields.scopeId === e.fields.scopeId &&
+          p.durationMs === ms &&
+          p.atMs <= e.atMs &&
+          p.atMs >= (e.startMs ?? e.atMs),
+      );
+      return {
+        startMs: peak?.startMs ?? Math.max(e.startMs ?? 0, e.atMs - ms),
+        endMs: peak?.atMs ?? e.atMs,
+        ms,
+        frameId: e.frameId,
+        groupId: e.fields.groupId ?? null,
+        source: peak ? 'group.reconcile' : 'group.handoff (span within handoff estimated)',
+      };
+    });
+  const continuity = (ring: 'events' | 'transitions' | 'frames', span: Span) =>
+    clockCoverage(
+      histories.map((h) => ({
+        startMs: h[ring].overwritten ? (h[ring].startMs ?? Infinity) : h.clock.start.monoMs,
+        endMs: h.clock.export.monoMs,
+      })),
+      span,
+    );
+  const passages = windows.map((window) => {
+    const span = spanOf(window);
+    const rows = frames.filter((f) => f.window === window.name);
+    const intervals = rows.map((r) => r.intervalMs);
+    const distribution = stats(intervals);
+    const clippedPauses = pauses
+      .map((p) => ({ ...p, ms: overlap(p, span) }))
+      .filter((p) => p.ms > 0);
+    const shifts = reconciles.filter(
+      (e) =>
+        rows.some((f) => f.frameId === e.frameId) || (e.frameId === null && inside(e.endMs, span)),
+    );
+    const distanceM =
+      window.start.position && window.end.position
+        ? Math.hypot(
+            window.end.position.x - window.start.position.x,
+            window.end.position.z - window.start.position.z,
+          )
+        : null;
+    const moving = window.keys.length
+      ? rows.filter((row) => !pauses.some((p) => inside(row.atMs, p)))
+      : null;
+    const gpu = probe && {
+      ...gpuCoverage(rows),
+      ...stats(rows.map((row) => row.gpuMs)),
+      moving: moving ? { ...gpuCoverage(moving), ...stats(moving.map((row) => row.gpuMs)) } : null,
+    };
+    return {
+      ...window,
+      distanceM,
+      movingMs: window.keys.length
+        ? Math.max(0, span.endMs - span.startMs - sum(clippedPauses.map((p) => p.ms)))
+        : 0,
+      frames: {
+        n: rows.length,
+        intervalMs: distribution,
+        rafIntervalMs: stats(rows.map((r) => r.rafIntervalMs)),
+        avgFps: distribution.mean ? 1000 / distribution.mean : null,
+        aboveMs: Object.fromEntries(
+          [33.3, 50, 100].map((ms) => [ms, intervals.filter((i) => i !== null && i > ms).length]),
+        ),
+        callbackMs: stats(rows.map((r) => r.callbackMs)),
+        workElapsedMs: stats(rows.map((r) => r.workElapsedMs)),
+        renderSubmitMs: stats(rows.map((r) => r.renderSubmitMs)),
+        planningMs: stats(rows.map((r) => r.planningMs)),
+      },
+      gpu,
+      reconcile: {
+        count: shifts.length,
+        sumMs: sum(shifts.map((x) => x.ms)),
+        maxMs: stats(shifts.map((x) => x.ms)).max,
+        top: shifts.sort((a, b) => b.ms - a.ms).slice(0, 5),
+        peaks: peaks.filter((p) => inside(p.atMs, span)),
+      },
+      predictionPause: {
+        count: clippedPauses.length,
+        totalMs: sum(clippedPauses.map((p) => p.ms)),
+        maxMs: stats(clippedPauses.map((p) => p.ms)).max,
+        spans: clippedPauses,
+      },
+      shadow: shadowDelta(samples, span),
+      drawCallsP50: stats(
+        samples
+          .filter((s) => inside(s.atMs, span))
+          .map((s) => (typeof s.fields.drawCalls === 'number' ? s.fields.drawCalls : null)),
+      ).p50,
+      history: {
+        framesOverwritten: histories.at(-1)!.frames.overwritten,
+        framesComplete: continuity('frames', span) && rows.length > 0,
+        eventsComplete: continuity('events', span),
+        transitionsComplete: continuity('transitions', span),
+      },
+      longTasks:
+        probe?.longTasks?.filter(
+          (task) =>
+            overlap(span, { startMs: task.startTime, endMs: task.startTime + task.duration }) > 0,
+        ) ?? null,
+    };
+  });
+  return {
+    frames,
+    windows: passages,
+    events,
+    samples,
+    reconciles,
+    pauses,
+  };
+}
+
+export type Measurements = ReturnType<typeof measure>;
+export type Passage = Measurements['windows'][number];

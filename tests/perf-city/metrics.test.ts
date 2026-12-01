@@ -1,0 +1,220 @@
+import { describe, expect, it } from 'vitest';
+import { SessionHistory } from '../../apps/client/src/diagnostics/session-history.js';
+import { gpuCoverage, measure, stats, type Probe, type Window } from './metrics.js';
+import { schedule } from './options.js';
+import { counterIntervals, profileSamples } from './cpu.js';
+import { distanceComparable, distribution } from './series.js';
+
+describe('perf-city measurements', () => {
+  it('uses the render callback clock, merges histories and leaves missing GPU values null', () => {
+    let now = 0;
+    const history = new SessionHistory({
+      clock: () => now,
+      wallClock: () => now + 1000,
+      timeOriginMs: 1000,
+    });
+    history.setPhase('playing');
+    const markers = {
+      start: { atMs: 10, utcMs: 1010, position: { x: 1, y: 1, z: 1 } },
+      end: { atMs: 50, utcMs: 1050, position: { x: 4, y: 2, z: 5 } },
+    };
+    const window: Window = {
+      name: 'pass',
+      keys: ['KeyW'],
+      requestedMs: 40,
+      keyHoldWallMs: 40,
+      ...markers,
+    };
+    now = 5;
+    history.sample('render.sample', { shadowFollowInvalidations: 8, staticRefreshes: 10 }, now);
+    now = 11;
+    history.beginFrame(now, 17, true);
+    now = 12;
+    history.measure(
+      'group.handoff',
+      now - 1,
+      now,
+      { groupId: 'group-1', reconcileMs: 0.5 },
+      'sync-elapsed',
+      1,
+      true,
+    );
+    now = 13;
+    history.endFrame('rendered', 0.8);
+    now = 16;
+    history.event('prediction.pause', { reason: 'area-not-ready' });
+    now = 25;
+    const first = history.snapshot();
+    now = 34;
+    history.beginFrame(now, 23, true);
+    now = 35;
+    history.endFrame('rendered', 0.5);
+    now = 41;
+    history.measure(
+      'prediction.pause',
+      16,
+      now,
+      { reason: 'area-not-ready' },
+      'async-elapsed',
+      null,
+      true,
+    );
+    history.sample('render.sample', { shadowFollowInvalidations: 12, staticRefreshes: 13 }, now);
+    now = 51;
+    const second = history.snapshot();
+    const probe: Probe = {
+      frames: [
+        {
+          timestamp: 9,
+          callbacks: [
+            { startMs: 10.1, endMs: 13, gpuStatus: 'valid', gpuMs: 3 },
+            { startMs: 14, endMs: 15, gpuStatus: 'valid', gpuMs: 0.5 },
+          ],
+        },
+        {
+          timestamp: 32,
+          callbacks: [{ startMs: 33.9, endMs: 35, gpuStatus: 'disjoint', gpuMs: null }],
+        },
+      ],
+      longTasks: [],
+      viewports: [],
+      lost: 0,
+      disjointEvents: 1,
+      buffer: null,
+    };
+    const result = measure([first, second], [window], probe);
+    expect(result.frames).toHaveLength(2);
+    expect(result.frames[0].callbackMs).toBeCloseTo(3.9);
+    expect(result.frames[1]).toMatchObject({ intervalMs: 23, gpuStatus: 'disjoint', gpuMs: null });
+    expect(result.windows[0]).toMatchObject({
+      distanceM: 5,
+      movingMs: 15,
+      reconcile: { count: 1, sumMs: 0.5 },
+      shadow: { delta: { shadowFollowInvalidations: 4, staticRefreshes: 3 } },
+      gpu: {
+        renderedFrames: 2,
+        valid: 1,
+        lost: 1,
+        p50: 3.5,
+        coverage: 0.5,
+        missing: { disjoint: 1 },
+      },
+      predictionPause: { count: 1, totalMs: 25 },
+      history: { framesComplete: true, eventsComplete: true },
+    });
+  });
+
+  it('counts missing GPU results against rendered frames and never replaces absent samples with zero', () => {
+    expect(
+      gpuCoverage([
+        { outcome: 'rendered', gpuStatus: 'notIssued', gpuMs: null },
+        { outcome: 'rendered', gpuStatus: 'valid', gpuMs: 0 },
+        { outcome: 'deferred', gpuStatus: null, gpuMs: null },
+      ]),
+    ).toMatchObject({ coverage: 0.5, valid: 1, missing: { notIssued: 1, disjoint: 0 } });
+    expect(stats([null, undefined]).p50).toBeNull();
+    expect(distribution([9.9, 10, 10.1]).spread).toBeCloseTo(0.02);
+    expect(distanceComparable(100, 90)).toBe(true);
+    expect(distanceComparable(100, 89)).toBe(false);
+  });
+
+  it('alternates ref pairs, deduplicates A/A controls, and primes a standalone warm CPU pass', () => {
+    const plan = schedule(
+      {
+        modes: ['gpu', 'control', 'cpu'],
+        entries: ['cold', 'warm'],
+        cpuEntries: ['warm'],
+        repeats: 2,
+      },
+      [
+        { label: 'A', sha: 'aaa' },
+        { label: 'B', sha: 'aaa' },
+      ],
+    );
+    expect(plan.filter((r) => r.mode === 'gpu').map((r) => r.label + '/' + r.entry)).toEqual([
+      'A/cold',
+      'A/warm',
+      'B/cold',
+      'B/warm',
+      'B/cold',
+      'B/warm',
+      'A/cold',
+      'A/warm',
+    ]);
+    expect(plan.filter((r) => r.mode === 'control').map((r) => r.label)).toEqual([
+      'A',
+      'A',
+      'A',
+      'A',
+    ]);
+    expect(
+      plan
+        .filter((r) => r.mode === 'cpu')
+        .slice(0, 2)
+        .map((r) => [r.entry, r.primer]),
+    ).toEqual([
+      ['cold', true],
+      ['warm', false],
+    ]);
+  });
+
+  it('converts Windows raw inverse timer and Chrome process CPU without mixing their scales', () => {
+    const sample = (ms: number, elapsed: bigint, idle: bigint, cpuMs: number, started = '1') => ({
+      processorUtcMs: ms,
+      processUtcMs: ms + 15,
+      queryStartedUtcMs: ms - 5,
+      errors: {},
+      processors: ['0,0', '0,_Total', '_Total'].map((name) => ({
+        name,
+        time100ns: (94668480000000000n + elapsed).toString(),
+        idle100ns: idle.toString(),
+        utility: '',
+        utilityBase: '',
+        performance: '',
+        performanceBase: '',
+      })),
+      processes: [{ pid: 3, started, name: 'chrome', kind: 'chrome/browser', cpuMs }],
+    });
+    const first = sample(10000, 0n, 10000n, 100),
+      second = sample(10250, 2500000n, 2511000n, 225);
+    const [window] = counterIntervals([first, second], 8);
+    expect(window.logical).toEqual([
+      { name: '0,0', busyPct: 0, intervalMs: 250, utilityPct: null, performancePct: null },
+    ]);
+    expect(window.chrome.usage).toMatchObject({ cpuMs: 125, coreEquiv: 0.5, machinePct: 6.25 });
+    expect(
+      counterIntervals([first, sample(10250, 2500000n, 1010000n, 500, 'pid-reused')], 8)[0].chrome,
+    ).toMatchObject({ usage: null, exitedProcesses: [3], missingCurrentPids: [3] });
+  });
+});
+
+it('reads ProfileChunk events from the sampler thread for the renderer Profile id', () => {
+  const renderer = { pid: 7, tid: 71, ts: 11000, ph: 'P', id: '0x1' };
+  const makeChunk = (tid: number, id: string, functionName: string) => ({
+    ...renderer,
+    tid,
+    id,
+    name: 'ProfileChunk',
+    ts: 13000,
+    args: {
+      data: {
+        cpuProfile: {
+          nodes: [{ id: 8, callFrame: { functionName, lineNumber: 23 } }],
+          samples: [8],
+        },
+        timeDeltas: [2000],
+      },
+    },
+  });
+  const result = profileSamples(
+    [
+      { ...renderer, name: 'Profile' },
+      makeChunk(220, '0x1', 'reconcileNear'),
+      makeChunk(221, '0x2', 'unrelated'),
+    ],
+    7,
+    71,
+    1,
+  );
+  expect(result).toEqual([{ startMs: 10, endMs: 12, name: 'reconcileNear', line: 24, url: null }]);
+});

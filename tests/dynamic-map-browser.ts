@@ -4,6 +4,7 @@ import { createGameServer } from './helpers/game-server.js';
 import { launchTestBrowser } from './helpers/browser.js';
 import { waitForCamera } from './helpers/camera.js';
 import { hudClick, setRenderQuality } from './helpers/hud.js';
+import type { SessionHistory } from '../apps/client/src/diagnostics/session-history.js';
 
 // Functional SwiftShader integration evidence, with economy rasterization for the 12-view matrix.
 // A standard-quality screenshot also compiles both material families. The 90s background wait
@@ -26,6 +27,16 @@ try {
   const snapshot = () => page.evaluate(() => (window as any).__SU_DEBUG__.snapshot());
   assert.equal(app.room.diagnostics().sessions, 0, 'Preview must not reserve a seat');
   assert.equal((await snapshot()).physics.bodies, 0, 'Preview does not create local physics');
+  const retryMonitor = await page.evaluateHandle(() => {
+    const retry = document.querySelector<HTMLButtonElement>('#area-retry')!;
+    let shown = !retry.hidden;
+    const observer = new MutationObserver(() => (shown ||= !retry.hidden));
+    observer.observe(retry, { attributes: true, attributeFilter: ['hidden'] });
+    return () => {
+      observer.disconnect();
+      return shown;
+    };
+  });
   const coldStart = performance.now();
   await page.locator('#join').click();
   await page.waitForFunction(
@@ -33,10 +44,32 @@ try {
     undefined,
     { timeout: 15_000 },
   );
+  const coldJoinMs = performance.now() - coldStart;
+  const coldEntry = await snapshot();
+  assert.ok(coldEntry.streaming.criticalReady);
+  assert.equal(coldEntry.areaProblem, undefined);
+  assert.deepEqual(
+    coldEntry.streaming.groups.filter((group: { error?: string }) => group.error),
+    [],
+  );
+  const preparationProblems = await page.evaluate(() => {
+    const events: ReturnType<SessionHistory['snapshot']>['events']['records'] = (
+      window as any
+    ).__SU_DEBUG__.report().history.events.records;
+    return events.filter(
+      ({ name, fields }) =>
+        (name === 'connection.problem' && fields.code === 'PREPARE_TIMEOUT') ||
+        (name === 'group.prepare' && fields.code === 'SHARED_ABORT'),
+    );
+  });
+  assert.deepEqual(preparationProblems, []);
+  await page.locator('#area-status').waitFor({ state: 'hidden', timeout: 5_000 });
+  assert.equal(await retryMonitor.evaluate((stop) => stop()), false, 'Cold join showed a retry');
+  await retryMonitor.dispose();
   phases.push({
     phase: 'cold-critical-entry',
-    ms: performance.now() - coldStart,
-    snapshot: await snapshot(),
+    ms: coldJoinMs,
+    snapshot: coldEntry,
   });
   await hudClick(page, '#leave');
   await page.waitForFunction(() => (window as any).__SU_DEBUG__.snapshot().connection === 'ready');

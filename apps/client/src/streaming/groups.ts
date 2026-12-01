@@ -244,11 +244,13 @@ export class GroupGraphics {
   ): Promise<Prepared> {
     const started = this.diagnosticHistory ? this.clock() : 0;
     const frameId = this.diagnosticHistory?.frameId ?? null;
-    let ok = false;
+    let failureCode: 'FAILED' | 'SHARED_ABORT' | null = null;
     try {
-      const result = await this.prepareWork(context, group, level, signal);
-      ok = true;
-      return result;
+      return await this.prepareWork(context, group, level, signal);
+    } catch (error) {
+      failureCode =
+        error instanceof Error && error.name === 'AbortError' ? 'SHARED_ABORT' : 'FAILED';
+      throw error;
     } finally {
       this.diagnosticHistory?.measure(
         'group.prepare',
@@ -258,8 +260,8 @@ export class GroupGraphics {
           scopeId: this.diagnosticScope,
           groupId: group.groupId,
           to: level,
-          ok,
-          code: signal.aborted ? 'ABORTED' : ok ? null : 'FAILED',
+          ok: failureCode === null,
+          code: signal.aborted ? 'ABORTED' : failureCode,
         },
         'async-elapsed',
         frameId,
@@ -274,11 +276,7 @@ export class GroupGraphics {
     signal: AbortSignal,
   ): Promise<Prepared> {
     const read = (path: string, requestSignal?: AbortSignal) =>
-      context.resources.read(
-        path,
-        requestSignal ? AbortSignal.any([signal, requestSignal]) : signal,
-        level === 'near' ? -1e9 : 0,
-      );
+      context.resources.read(path, requestSignal ?? signal, level === 'near' ? -1e9 : 0);
     if (level === 'far') {
       await context.resources.prefetchGroup(group.groupId, 'far', signal);
       const far = await abortablePreparation(

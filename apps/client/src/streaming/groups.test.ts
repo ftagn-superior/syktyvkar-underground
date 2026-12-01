@@ -1,6 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { cityLodFixture } from '../../../../tests/fixtures/city-lod.js';
+import { SessionHistory } from '../diagnostics/session-history';
+import { BuildingViews } from '../rendering/buildings';
 import { CellStreamer, type CellGraphics } from './cells';
+import { GroupGraphics } from './groups';
 import { VerifiedResources } from './resources';
 import { graphicsLevel, rayBoundsDistance } from './graphics-plan';
 import type { Bounds } from '@su/contracts';
@@ -168,7 +177,174 @@ function fixture(radius = 1000, eastX?: number, backgroundBodies = 0, camera?: C
     clockTax: (step: number) => (clockStep = step),
   };
 }
+
+function sharedModelFixture() {
+  const { world, publication, publish } = cityLodFixture();
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  scene.useRightHandedSystem = true;
+  const light = new DirectionalLight('sun', new Vector3(0, -1, 0), scene);
+  const buildings = new BuildingViews(scene, new ShadowGenerator(128, light), world);
+  const model = publication.manifest.assets.house.modelFile;
+  const modelRequests: AbortSignal[] = [];
+  let finishModel!: () => void;
+  const gate = new Promise<void>((resolve) => (finishModel = resolve));
+  const contexts: VerifiedResources[] = [];
+  const resourcesFor = (source = publication) => {
+    const resources = new VerifiedResources(source.manifest, 'http://world/', {
+      fetch: async (url, init) => {
+        const path = new URL(String(url)).pathname.slice(1);
+        if (path === model) {
+          modelRequests.push(init!.signal!);
+          await gate;
+        }
+        return new Response(Uint8Array.from(source.payloads.get(path)!).buffer);
+      },
+    });
+    contexts.push(resources);
+    return resources;
+  };
+  const preparations: { signal?: AbortSignal; pending: Promise<() => void> }[] = [];
+  const graphics: CellGraphics = {
+    prepareCellAssets(manifest, ids, read, signal) {
+      const pending = buildings.prepareAssets(manifest, ids, read, signal);
+      preparations.push({ signal, pending });
+      return pending;
+    },
+    prepareFarGroup: async () => ({ activate() {}, dispose() {} }),
+    retainStatic(item, version) {
+      if ('assetId' in item) buildings.add(item, version);
+    },
+    releaseStatic: (id) => buildings.remove(id),
+  };
+  const oldResources = resourcesFor();
+  const history = new SessionHistory();
+  const groups = new GroupGraphics(
+    { manifest: publication.manifest, resources: oldResources },
+    graphics,
+    () => performance.now(),
+    history,
+  );
+  return {
+    world,
+    publication,
+    publish,
+    buildings,
+    graphics,
+    groups,
+    history,
+    modelRequests,
+    preparations,
+    oldResources,
+    resourcesFor,
+    finishModel,
+    async dispose() {
+      groups.dispose();
+      contexts.forEach((resources) => resources.dispose());
+      finishModel();
+      await Promise.allSettled(preparations.map(({ pending }) => pending));
+      buildings.dispose();
+      scene.dispose();
+      engine.dispose();
+    },
+  };
+}
+
 describe('group streaming lifecycle', () => {
+  it('cancels the first near group while a player pin keeps the same model download', async () => {
+    const f = sharedModelFixture();
+    const [west, east] = f.world.buildings;
+    const westGroup = f.publication.manifest.graphics!.groups.find((g) =>
+      g.memberIds.includes(west.entityId),
+    )!;
+    let westPixels = 400;
+    f.graphics.projectGraphicsGroup = (_bounds, id) => ({
+      pixels: id === westGroup.groupId ? westPixels : 400,
+      visible: true,
+      nearPlane: false,
+    });
+    f.groups.setPlayers([east.position]);
+    f.groups.plan(west.position, 1000);
+    try {
+      f.groups.schedule(1);
+      await vi.waitFor(() => expect(f.modelRequests).toHaveLength(1));
+      f.groups.schedule(1);
+      await vi.waitFor(() => expect(f.preparations).toHaveLength(2));
+      westPixels = 0;
+      f.groups.plan(west.position, 1000);
+      expect(f.preparations[0].signal!.aborted).toBe(true);
+      expect(f.preparations[1].signal!.aborted).toBe(false);
+      expect(f.modelRequests[0].aborted).toBe(false);
+      // The cancelled group releases its preparation slot while the download is still held.
+      await vi.waitFor(() => expect(f.groups.preparing).toBe(1));
+
+      f.finishModel();
+      await vi.waitFor(() => expect(f.groups.preparing).toBe(0));
+      f.groups.pump(Infinity);
+      expect(f.groups.playerReady).toBe(true);
+      expect(f.groups.playerProblem).toBeUndefined();
+      expect(f.groups.problem).toBeUndefined();
+      expect(f.buildings.hasMembers([east.entityId])).toBe(true);
+      expect(f.modelRequests).toHaveLength(1);
+      expect(f.history.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'group.prepare',
+          fields: expect.objectContaining({ groupId: westGroup.groupId, code: 'ABORTED' }),
+        }),
+      );
+      f.groups.dispose();
+      expect(f.buildings.aggregateDiagnostics().assets).toBe(0);
+    } finally {
+      await f.dispose();
+    }
+  });
+
+  it('keeps a shared model through stage cancellation and adoption of the next publication', async () => {
+    const f = sharedModelFixture();
+    const east = f.world.buildings[1];
+    east.position.x += 1;
+    const next = f.publish();
+    expect(next.manifest.mapVersion).not.toBe(f.publication.manifest.mapVersion);
+    const stagedResources = f.resourcesFor(next);
+    f.groups.setPlayers([east.position]);
+    f.groups.plan(east.position, 1000);
+    try {
+      const stage = f.groups.stage(
+        { manifest: next.manifest, resources: stagedResources },
+        new AbortController().signal,
+      );
+      void stage.catch(() => {});
+      await vi.waitFor(() => expect(f.modelRequests).toHaveLength(1));
+      // An independent live owner acquires the model after the staged group started it.
+      const live = f.graphics.prepareCellAssets(f.publication.manifest, ['house'], (path, signal) =>
+        f.oldResources.read(path, signal),
+      );
+      void live.catch(() => {});
+      f.groups.cancelStage();
+      await expect(stage).rejects.toMatchObject({ name: 'AbortError' });
+      expect(f.modelRequests[0].aborted).toBe(false);
+      f.finishModel();
+      const releaseLive = await live;
+      stagedResources.dispose();
+
+      await f.groups.stage(
+        { manifest: next.manifest, resources: f.resourcesFor(next) },
+        new AbortController().signal,
+      );
+      f.groups.adopt();
+      releaseLive();
+      expect(f.groups.playerReady).toBe(true);
+      expect(f.groups.problem).toBeUndefined();
+      expect(f.buildings.hasMembers([east.entityId])).toBe(true);
+      expect(f.buildings.aggregateDiagnostics().assets).toBe(1);
+      expect(f.modelRequests).toHaveLength(1);
+      f.groups.dispose();
+      expect(f.buildings.aggregateDiagnostics().assets).toBe(0);
+    } finally {
+      await f.dispose();
+    }
+  });
+
   it('connects far protected graphics without draining unrelated background physics first', async () => {
     const f = fixture(1000, undefined, 100);
     f.clockTax(0.2);

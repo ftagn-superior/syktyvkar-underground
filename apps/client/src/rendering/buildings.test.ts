@@ -15,6 +15,7 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Rendering/edgesRenderer';
 import { loadWorldBundle, type WorldDefinition, type WorldManifest } from '@su/contracts';
 import { buildWorld } from '../../../../tools/world-build/src/index.js';
+import { VerifiedResources } from '../streaming/resources';
 import { BuildingViews } from './buildings';
 import { StaticViews } from './statics';
 
@@ -479,6 +480,112 @@ describe('incremental building ownership', () => {
       expect(signals.every((signal) => signal.aborted)).toBe(true);
       expect(view.buildings.aggregateDiagnostics().assets).toBe(0);
     } finally {
+      view.dispose();
+    }
+  });
+
+  it('evicts a failed shared model before its owners release and starts a fresh request', async () => {
+    const view = fixture();
+    const model = manifest.assets['house-a'].modelFile!;
+    let failDownload!: () => void;
+    const failureGate = new Promise<void>((resolve) => (failDownload = resolve));
+    let downloads = 0;
+    const resources = new VerifiedResources(manifest, 'http://world/', {
+      fetch: async (url) => {
+        const path = new URL(String(url)).pathname.slice(1);
+        if (path === model && ++downloads === 1) {
+          await failureGate;
+          return new Response(null, { status: 503 });
+        }
+        return new Response(Uint8Array.from(await readBytes(path)).buffer);
+      },
+    });
+    let retry: Promise<() => void> | undefined;
+    let failure: unknown;
+    const read = async (path: string, signal?: AbortSignal) => {
+      if (path === model && !retry)
+        signal!.addEventListener(
+          'abort',
+          () => {
+            // The final old owner is still releasing its reservation.
+            retry = view.buildings.prepareAssets(manifest, ['house-a'], read);
+            void retry.catch(() => {});
+          },
+          { once: true },
+        );
+      try {
+        return await resources.read(path, signal);
+      } catch (error) {
+        failure ??= error;
+        throw error;
+      }
+    };
+    const first = view.buildings.prepareAssets(manifest, ['house-a'], read);
+    const second = view.buildings.prepareAssets(manifest, ['house-a'], read);
+    const outcomes = Promise.allSettled([first, second]);
+    try {
+      await vi.waitFor(() => expect(downloads).toBe(1));
+      failDownload();
+      await outcomes;
+      for (const owner of [first, second]) await expect(owner).rejects.toBe(failure);
+      expect(failure).toEqual(new Error(`Resource HTTP 503: ${model}`));
+      expect(retry).toBeDefined();
+      const release = await retry!;
+      expect(downloads).toBe(2);
+      expect(view.buildings.aggregateDiagnostics().assets).toBe(1);
+      release();
+      expect(view.buildings.aggregateDiagnostics().assets).toBe(0);
+    } finally {
+      failDownload();
+      await outcomes;
+      await retry?.then(
+        (release) => release(),
+        () => {},
+      );
+      resources.dispose();
+      view.dispose();
+    }
+  });
+
+  it('keeps the replacement cached when an abandoned model load fails late', async () => {
+    const view = fixture();
+    const model = manifest.assets['house-a'].modelFile!;
+    const first = new AbortController();
+    const second = new AbortController();
+    let failOld: ((error: Error) => void) | undefined;
+    let oldSignal: AbortSignal | undefined;
+    const oldRead = async (path: string, signal?: AbortSignal) => {
+      if (path !== model) return readBytes(path);
+      oldSignal = signal;
+      return new Promise<Uint8Array>((_, reject) => (failOld = reject));
+    };
+    const old = Promise.allSettled([
+      view.buildings.prepareAssets(manifest, ['house-a'], oldRead, first.signal),
+      view.buildings.prepareAssets(manifest, ['house-a'], oldRead, second.signal),
+    ]);
+    const failure = new Error('Late error from the first model load');
+    try {
+      await vi.waitFor(() => expect(oldSignal).toBeDefined());
+      first.abort();
+      expect(oldSignal!.aborted).toBe(false);
+      second.abort();
+      expect(oldSignal!.aborted).toBe(true);
+
+      const releaseCurrent = await view.buildings.prepareAssets(manifest, ['house-a'], readBytes);
+      failOld!(failure);
+      await old;
+      const readAgain = vi.fn(readBytes);
+      const releaseOther = await view.buildings.prepareAssets(manifest, ['house-a'], readAgain);
+      expect(readAgain).not.toHaveBeenCalled();
+      releaseCurrent();
+      expect(view.buildings.aggregateDiagnostics().assets).toBe(1);
+      releaseOther();
+      expect(view.buildings.aggregateDiagnostics().assets).toBe(0);
+    } finally {
+      first.abort();
+      second.abort();
+      failOld?.(failure);
+      await old;
       view.dispose();
     }
   });

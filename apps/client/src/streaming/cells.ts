@@ -51,10 +51,11 @@ export interface CellGraphics extends GraphicsVisibility {
   ): Promise<FarGroupView>;
   projectGraphicsGroup?(bounds: Bounds, groupId?: string): GraphicsProjection;
   activateCell?(cell: WorldCell): () => void;
+  /** When supplied, `requestSignal` owns the shared read. The caller signal only cancels its own preparation. */
   prepareCellAssets(
     manifest: WorldManifest,
     ids: string[],
-    read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
+    read: (path: string, requestSignal?: AbortSignal) => Promise<Uint8Array>,
     signal?: AbortSignal,
   ): Promise<() => void>;
   retainStatic(item: StaticItem, version: string): void;
@@ -349,11 +350,7 @@ export class CellStreamer {
         };
         cells.set(old.id, cell);
         const read = (path: string, requestSignal?: AbortSignal) =>
-          resources.read(
-            path,
-            requestSignal ? AbortSignal.any([signal, requestSignal]) : signal,
-            this.priority(old),
-          );
+          resources.read(path, requestSignal ?? signal, this.priority(old));
         const loaded = await loadWorldCell(manifest, old.id, (path) => read(path));
         cell.set = { cell: loaded, buildingAssets: {} };
         if (old.physicsLoaded || this.physicsWanted.has(old.id)) {

@@ -144,11 +144,14 @@ export class BuildingViews {
     }
   }
 
-  /** A cell pins parsed models while prepared/active. Cancel its last reservation to abort I/O. */
+  /**
+   * A cell pins parsed models while prepared or active. I/O stops when the last pin is released.
+   * The request signal passed to `read` belongs to the shared entry and must be used on its own.
+   */
   async prepareAssets(
     manifest: WorldManifest,
     ids: string[],
-    read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
+    read: (path: string, requestSignal?: AbortSignal) => Promise<Uint8Array>,
     signal?: AbortSignal,
   ): Promise<() => void> {
     if (this.disposed || signal?.aborted)
@@ -186,7 +189,7 @@ export class BuildingViews {
             };
             this.cache.set(descriptor.version, record);
             const entry = record;
-            record.promise = record.promise.then(async (asset) => {
+            const prepared = record.promise.then(async (asset) => {
               if (this.cache.get(descriptor.version) !== entry || this.disposed) {
                 asset.container?.dispose();
                 if (this.assets.get(descriptor.version) === asset)
@@ -230,6 +233,11 @@ export class BuildingViews {
               entry.value = asset;
               this.assets.set(descriptor.version, asset);
               return asset;
+            });
+            record.promise = prepared.catch((error: unknown) => {
+              if (this.cache.get(descriptor.version) === entry)
+                this.cache.delete(descriptor.version);
+              throw error;
             });
           }
           const entry = record;

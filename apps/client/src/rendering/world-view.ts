@@ -155,10 +155,7 @@ export class WorldView {
     viewportReads: 0,
   };
   private graphicsProjectionFrame?: {
-    at: number;
     camera: Camera;
-    viewVersion: number;
-    projectionVersion: number;
     matrix: Matrix;
     view: Matrix;
     planes: ReturnType<typeof Frustum.GetPlanes>;
@@ -306,36 +303,7 @@ export class WorldView {
       const gpu = this.gpuTimer?.poll();
       if (gpu) this.diagnosticHistory?.gpuSample(gpu.frameId, gpu.ms);
       this.inputFrameHook?.(now, delta);
-      const previousAngle = this.cameraOrbit.angle;
-      this.camera.alpha = this.cameraOrbit.advance(delta);
-      if (this.firstPerson)
-        this.yaw = normalizeYaw(this.yaw - (this.cameraOrbit.angle - previousAngle));
-      this.frameHook?.(now, delta);
-      this.camera.setTarget(
-        Vector3.Lerp(this.camera.target, this.target, 1 - Math.exp(-Math.min(delta, 0.1) * 5)),
-        false,
-        false,
-        true, // Following translates the rig; pitch, orbit angle and radius remain fixed.
-      );
-      if (this.firstPerson && this.eyePosition) {
-        this.eyeCamera.position.copyFrom(vector(this.eyePosition));
-        this.eyeCamera.position.y += this.definition.simulation.character.height / 2 - 0.2;
-        const cosPitch = Math.cos(this.pitch);
-        this.eyeCamera.setTarget(
-          this.eyeCamera.position.add(
-            new Vector3(
-              Math.sin(this.yaw) * cosPitch,
-              Math.sin(this.pitch),
-              Math.cos(this.yaw) * cosPitch,
-            ),
-          ),
-        );
-      }
-      const active = this.activeCamera;
-      active.getViewMatrix(true);
-      active.getProjectionMatrix(true);
-      this.scene.updateTransformMatrix(true);
-      this.cameraFrameHook?.(now, delta);
+      const active = this.runCameraFrame(now, delta);
       this.sampleDiagnosticState(now);
       // Keep RAF, streaming and UI active while local preparation owns the frame budget.
       if (this.renderDeferred) {
@@ -400,6 +368,41 @@ export class WorldView {
         this.diagnosticHistory.endFrame('rendered', performance.now() - renderStarted);
       }
     });
+  }
+  private runCameraFrame(now: number, delta: number): Camera {
+    const previousAngle = this.cameraOrbit.angle;
+    this.camera.alpha = this.cameraOrbit.advance(delta);
+    if (this.firstPerson)
+      this.yaw = normalizeYaw(this.yaw - (this.cameraOrbit.angle - previousAngle));
+    // The early planning hook can reuse the last ready camera snapshot.
+    this.frameHook?.(now, delta);
+    this.camera.setTarget(
+      Vector3.Lerp(this.camera.target, this.target, 1 - Math.exp(-Math.min(delta, 0.1) * 5)),
+      false,
+      false,
+      true, // Following translates the rig and preserves pitch, orbit angle and radius.
+    );
+    if (this.firstPerson && this.eyePosition) {
+      this.eyeCamera.position.copyFrom(vector(this.eyePosition));
+      this.eyeCamera.position.y += this.definition.simulation.character.height / 2 - 0.2;
+      const cosPitch = Math.cos(this.pitch);
+      this.eyeCamera.setTarget(
+        this.eyeCamera.position.add(
+          new Vector3(
+            Math.sin(this.yaw) * cosPitch,
+            Math.sin(this.pitch),
+            Math.cos(this.yaw) * cosPitch,
+          ),
+        ),
+      );
+    }
+    const active = this.activeCamera;
+    active.getViewMatrix(true);
+    active.getProjectionMatrix(true);
+    this.scene.updateTransformMatrix(true);
+    this.invalidateCameraFrame();
+    this.cameraFrameHook?.(now, delta);
+    return active;
   }
   private sampleDiagnosticState(now: number): void {
     if (!this.diagnosticHistory?.sampleDue('render.sample', now)) return;
@@ -580,55 +583,51 @@ export class WorldView {
     this.preparation = this.buildings.prepare(manifest, readBytes);
     return this.preparation;
   }
+  // Call after updating the camera pose, projection or viewport outside runCameraFrame.
+  private invalidateCameraFrame(): void {
+    this.graphicsProjectionFrame = undefined;
+  }
   private graphicsFrame() {
     const camera = this.activeCamera;
-    const view = camera.getViewMatrix(),
-      projection = camera.getProjectionMatrix(),
-      width = this.canvas.clientWidth,
-      height = this.canvas.clientHeight;
-    let frame = this.graphicsProjectionFrame;
-    const rebuilt =
-      !frame ||
-      frame.at !== this.lastFrame ||
-      frame.camera !== camera ||
-      frame.viewVersion !== view.updateFlag ||
-      frame.projectionVersion !== projection.updateFlag ||
-      frame.width !== width ||
-      frame.height !== height;
+    const cached = this.graphicsProjectionFrame;
+    const rebuilt = !cached || cached.camera !== camera;
     const history = this.diagnosticHistory;
     if (history) {
       history.countGraphicsFrame(rebuilt);
-      history.countCameraReads(2, 2);
       this.cameraFrameCounts.lookups++;
+    }
+    if (!rebuilt) return cached;
+
+    const view = camera.getViewMatrix();
+    camera.getProjectionMatrix();
+    const width = this.canvas.clientWidth,
+      height = this.canvas.clientHeight;
+    if (history) {
+      history.countCameraReads(2, 2);
       this.cameraFrameCounts.matrixReads += 2;
       this.cameraFrameCounts.viewportReads += 2;
-      if (rebuilt) this.cameraFrameCounts.builds++;
+      this.cameraFrameCounts.builds++;
     }
-    if (rebuilt || !frame) {
-      const matrix = camera.getTransformationMatrix().clone();
-      frame = this.graphicsProjectionFrame = {
-        at: this.lastFrame,
-        camera,
-        viewVersion: view.updateFlag,
-        projectionVersion: projection.updateFlag,
-        matrix,
-        view: view.clone(),
-        planes: Frustum.GetPlanes(matrix),
-        width,
-        height,
-      };
-      if (this.ownPosition) {
-        const from = this.firstPerson
-          ? camera.globalPosition
-          : this.ownPosition.subtract(camera.getForwardRay().direction.scale(camera.maxZ));
-        frame.sight = new Ray(
-          from,
-          this.ownPosition.subtract(from).normalize(),
-          Vector3.Distance(from, this.ownPosition),
-        );
-      }
+    const matrix = camera.getTransformationMatrix().clone();
+    const frame: NonNullable<WorldView['graphicsProjectionFrame']> = {
+      camera,
+      matrix,
+      view: view.clone(),
+      planes: Frustum.GetPlanes(matrix),
+      width,
+      height,
+    };
+    if (this.ownPosition) {
+      const from = this.firstPerson
+        ? camera.globalPosition
+        : this.ownPosition.subtract(camera.getForwardRay().direction.scale(camera.maxZ));
+      frame.sight = new Ray(
+        from,
+        this.ownPosition.subtract(from).normalize(),
+        Vector3.Distance(from, this.ownPosition),
+      );
     }
-    return frame;
+    return (this.graphicsProjectionFrame = frame);
   }
   /** Camera coverage with a world-space X/Z guard, including the complete object volume. */
   isGraphicsVisible(bounds: Bounds, margin = 0): boolean {
@@ -757,7 +756,7 @@ export class WorldView {
         [],
     );
     for (const g of manifest.graphics?.groups ?? []) this.graphicsIds.set(g.bounds, g.groupId);
-    this.graphicsProjectionFrame = undefined;
+    this.invalidateCameraFrame();
     this.cellBounds = manifest.cells.map(
       (cell) => new BoundingInfo(vector(cell.bounds.min), vector(cell.bounds.max)),
     );
@@ -1128,7 +1127,7 @@ export class WorldView {
       this.firstPerson ? 0 : (2 * halfHeight) / Math.max(1, this.canvas.clientHeight),
     );
     this.graphicalFrame = undefined;
-    this.graphicsProjectionFrame = undefined;
+    this.invalidateCameraFrame();
   }
   private readonly wheel = (event: WheelEvent) => {
     event.preventDefault();
@@ -1475,7 +1474,7 @@ export class WorldView {
   setStaticPicking(active: boolean): void {
     if (this.editorPicking === active) return;
     this.editorPicking = active;
-    this.graphicsProjectionFrame = undefined;
+    this.invalidateCameraFrame();
     if (!active) {
       this.editorRayUntil = 0;
       this.editorProtectedIds = undefined;

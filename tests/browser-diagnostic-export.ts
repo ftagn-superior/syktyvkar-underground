@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'playwright';
+import type { SessionHistory } from '../apps/client/src/diagnostics/session-history.js';
 import { launchTestBrowser } from './helpers/browser.js';
 import { rotateCamera } from './helpers/camera.js';
 import { setRenderQuality } from './helpers/hud.js';
@@ -171,6 +172,42 @@ async function download(page: Page, label: string) {
   return report;
 }
 
+function checkCameraFrames(
+  history: ReturnType<SessionHistory['snapshot']>,
+  startMs: number,
+  endMs: number,
+) {
+  const { columns, phases, renderOutcomes, samples } = history.frames;
+  const at = columns.indexOf('atMs');
+  const phase = columns.indexOf('phase');
+  const outcome = columns.indexOf('renderOutcome');
+  const calls = columns.indexOf('graphicsFrameCalls');
+  const builds = columns.indexOf('projectionRebuilds');
+  const matrices = columns.indexOf('cameraMatrixReads');
+  const viewport = columns.indexOf('viewportReads');
+  const playing = phases.indexOf('playing');
+  const rendered = renderOutcomes.indexOf('rendered');
+  let plannedFrames = 0;
+  for (const row of samples) {
+    const rebuilt = row[builds];
+    assert.ok(typeof rebuilt === 'number', 'each callback records its snapshot builds');
+    assert.equal(row[matrices], 2 * rebuilt, 'one view and projection read per build');
+    assert.equal(row[viewport], 2 * rebuilt, 'one width and height read per build');
+    if (
+      row[phase] === playing &&
+      row[outcome] === rendered &&
+      row[at]! >= startMs &&
+      row[at]! < endMs &&
+      row[calls]! > 0
+    ) {
+      plannedFrames++;
+      assert.ok(rebuilt >= 1 && rebuilt <= 2, 'planning uses a fresh snapshot after camera motion');
+    }
+  }
+  assert.ok(plannedFrames > 0, 'rotation covered rendered callbacks with camera lookups');
+  return plannedFrames;
+}
+
 try {
   await mkdir(output, { recursive: true });
   const context = await browser.newContext({
@@ -194,7 +231,9 @@ try {
   assert.equal(early.metrics.frameP95Ms, null, 'HUD p95 is still warming up');
   assert.ok(early.history.frames.validIntervalCount > 0, 'raw frames exist before HUD warmup');
 
+  const rotationStart = await page.evaluate(() => performance.now());
   for (let i = 0; i < 8; i++) await rotateCamera(page, Math.PI / 4);
+  const rotationEnd = await page.evaluate(() => performance.now());
   await page.locator('#world').dispatchEvent('wheel', { deltaY: -Math.log(30) * 1000 });
   await page
     .waitForFunction(() => (window as any).__SU_DEBUG__.controls().firstPersonAvailable)
@@ -217,7 +256,8 @@ try {
   await page.keyboard.press('v');
   await page.waitForFunction(() => (window as any).__SU_DEBUG__.controls().view === 'overview');
   await ready(page);
-  await download(page, 'after-rotation-both-cameras');
+  const rotated = await download(page, 'after-rotation-both-cameras');
+  const cameraFrames = checkCameraFrames(rotated.history, rotationStart, rotationEnd);
 
   await setRenderQuality(page, 'economy');
   await page.waitForTimeout(2000);
@@ -306,6 +346,7 @@ try {
         renderer: rejoined.rendering?.renderer ?? null,
         connectionBeforeOffline: before.connection,
         checks: {
+          cameraFrames,
           hiddenBoundary: resumed.history.transitions.records.some(
             (r: any) => r.name === 'frame.boundary' && r.fields.reason === 'visibility-resume',
           ),

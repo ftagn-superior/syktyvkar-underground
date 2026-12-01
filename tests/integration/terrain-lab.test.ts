@@ -24,7 +24,8 @@ import {
   generateTerrainTile,
 } from '../../tools/world-build/src/terrain.js';
 import { createPhysicsWorld } from '../../packages/simulation/src/physics-world.js';
-import { loadServerWasm } from '../../packages/simulation/src/server.js';
+import { createAuthoritativeWorld, loadServerWasm } from '../../packages/simulation/src/server.js';
+import { createPredictionWorld } from '../../packages/simulation/src/prediction.js';
 import { terrainPhysicsScenarios } from '../terrain/physics-scenarios.js';
 import { terrainGeometryEvidence } from '../terrain/geometry-evidence.js';
 const json = async (file: string) => JSON.parse(await readFile(file, 'utf8'));
@@ -229,6 +230,84 @@ describe('terrain-lab geometry and publication', () => {
 });
 
 describe('terrain-lab Havok contacts', () => {
+  it.each([false, true])(
+    'agrees across both slopes of a convex crest (sprint: %s)',
+    async (sprint) => {
+      const ridge: TerrainGrid = {
+        formatVersion: 1,
+        origin: { x: -16, z: -4 },
+        spacing: 4,
+        columns: 9,
+        rows: 3,
+        heights: Array.from({ length: 3 }, () => [0, 0, 0, 0, 1.5, 0, 0, 0, 0]).flat(),
+        bottom: -2,
+      };
+      const built = terrainSolid(
+        'ridge',
+        terrainPatch(ridge, rectangle(0, 0, 32, 8)),
+        (point) => point.y,
+        () => -2,
+        '#888888',
+      );
+      const definition = {
+        ...world,
+        initialItems: [],
+        entities: [],
+        buildings: [
+          {
+            entityId: 'ridge',
+            assetId: 'ridge',
+            position: { x: 0, y: 0, z: 0 },
+            rotation: { x: 0, y: 0, z: 0, w: 1 },
+          },
+        ],
+        buildingAssets: { ridge: built.physics },
+      };
+      const wasm = await loadServerWasm();
+      const server = await createAuthoritativeWorld(definition, wasm);
+      const client = await createPredictionWorld(definition, wasm);
+      try {
+        const start = { x: -7, y: definition.simulation.character.height / 2 + 0.02, z: 0.73 };
+        const spawned = server.addPlayerAtPosition('walker', start);
+        expect(spawned).toBeDefined();
+        client.reconcile(spawned!, server.getSnapshot());
+        for (let step = 0; step < 15; step++) {
+          server.step();
+          client.step({ moveX: 0, moveZ: 0 });
+        }
+        const input = { moveX: 1, moveZ: 0, sprint };
+        server.setInput('walker', input);
+        let peak = 0,
+          drift = 0;
+        let actual = server.getPlayerState('walker')!;
+        for (let step = 0; step < 360 && actual.position.x < 11; step++) {
+          server.step();
+          client.step(input);
+          actual = server.getPlayerState('walker')!;
+          const predicted = client.getState();
+          const { x, y, z } = actual.position;
+          const surface = sampleTerrain(ridge, x, z)!;
+          peak = Math.max(peak, y);
+          expect(y - surface.height).toBeGreaterThan(0.75);
+          drift = Math.max(
+            drift,
+            Math.hypot(
+              x - predicted.position.x,
+              y - predicted.position.y,
+              z - predicted.position.z,
+            ),
+          );
+        }
+        expect(actual.position.x).toBeGreaterThanOrEqual(11);
+        expect(peak - actual.position.y).toBeGreaterThan(1.25);
+        expect(actual.grounded).toBe(true);
+        expect(drift).toBeLessThan(0.05);
+      } finally {
+        server.dispose();
+        client.dispose();
+      }
+    },
+  );
   it('keeps sprinting capsules inside all four finite terrain boundaries', async () => {
     const physics = await createPhysicsWorld(
       { ...world, initialItems: [] },

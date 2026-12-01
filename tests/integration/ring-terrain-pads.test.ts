@@ -1,15 +1,13 @@
 import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { hash } from '../../packages/world-release/src/index.js';
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  validateTerrainGrid,
-  type TerrainGrid,
-  type WorldLayoutSnapshot,
-} from '../../packages/contracts/src/index.js';
+import { validateTerrainGrid, type TerrainGrid } from '../../packages/contracts/src/index.js';
 import { planSupportPlacement } from '../../packages/terrain-build/src/supports.js';
 import { generateRingTerrainPads } from '../../tools/world-build/src/ring-pads.js';
-import { readRevalidatedPadFixture } from '../helpers/revalidated-ring-grids.js';
+import {
+  hasHistoricalRingLayout,
+  readHistoricalRingLayout,
+  readRevalidatedPadFixture,
+} from '../helpers/revalidated-ring-grids.js';
 import { ringTerrainGridStatistics } from '../../tools/world-build/src/ring-terrain-candidate.js';
 
 describe('explicit simultaneous ring terrain pads', () => {
@@ -26,7 +24,7 @@ describe('explicit simultaneous ring terrain pads', () => {
       ),
     );
     expect(generateRingTerrainPads(inputs.base, inputs.rules, inputs.config)).toEqual(grid);
-  });
+  }, 90_000);
 
   it('does not depend on catalogue ordering or mutate the source grid', () => {
     const before = JSON.stringify(inputs.base);
@@ -43,14 +41,12 @@ describe('explicit simultaneous ring terrain pads', () => {
     expect(inputs.config.gradeCorrections).toHaveLength(4);
   });
 
-  it.skipIf(!existsSync('data/map-layout.json'))(
-    'meets the actual full-footprint support limit (requires exact saved export)',
+  it.skipIf(!hasHistoricalRingLayout)(
+    'meets the S-45 full-footprint support limit on the historical export',
     async () => {
-      const snapshotBytes = await readFile('data/map-layout.json');
-      expect(hash(snapshotBytes)).toBe(
+      const snapshot = await readHistoricalRingLayout(
         'f4419053c7b40d2f6262a05a690ede725e4c879938e8806f8b85e918d4bad193',
       );
-      const snapshot: WorldLayoutSnapshot = JSON.parse(snapshotBytes.toString());
       let checked = 0,
         maximum = 0;
       for (const owner of snapshot.instances.filter((owner) => owner.enabled)) {

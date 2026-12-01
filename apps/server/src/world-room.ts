@@ -88,6 +88,8 @@ import { WorldWeatherControl } from './gameplay/world-weather.js';
 import { PlayerActivities, cancelAnimation } from './gameplay/player-activities.js';
 import type { PlayerSession as Session, ClientAction } from './room/session.js';
 
+const MAX_CONSECUTIVE_TICK_FAILURES = 3;
+
 export interface WorldRoomOptions {
   catalogVersions: ContentCatalogVersions;
   layouts?: LayoutPublications;
@@ -131,6 +133,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
   private items!: ItemRuntime;
   private positions!: PlayerPositionRuntime;
   private stopping = false;
+  private consecutiveTickFailures = 0;
   private lastPositionCapture = 0;
   private readonly positionSpawns = {
     saved: 0,
@@ -277,7 +280,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       if (session) this.world.setInput(session.entityId, NEUTRAL_INPUT);
       client.send('resync', { serverTick: this.state.serverTick });
     });
-    this.setFixedTimestep((context) => this.step(context), TICK_RATE);
+    this.setFixedTimestep((context) => this.runTick(context), TICK_RATE);
     this.clock.setInterval(() => {
       for (const session of this.sessions.values())
         if (session.auth && session.auth.expiresAt <= Date.now())
@@ -727,8 +730,32 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     void client.leave(CloseCode.CONSENTED, code);
   }
 
-  private step(ctx: StepContext): void {
+  private runTick(ctx: StepContext): void {
     if (this.stopping) return;
+    try {
+      this.step(ctx);
+      this.consecutiveTickFailures = 0;
+    } catch (error) {
+      const failures = ++this.consecutiveTickFailures;
+      console.error('World tick failed', { roomId: this.roomId, tick: ctx.tick, failures, error });
+      if (failures >= MAX_CONSECUTIVE_TICK_FAILURES) void this.closeAfterTickFailures();
+    }
+  }
+
+  private async closeAfterTickFailures(): Promise<void> {
+    try {
+      await this.shutdownWorld();
+    } catch (error) {
+      console.error('World tick shutdown could not complete its final saves', error);
+    }
+    try {
+      await this.disconnect(CloseCode.SERVER_SHUTDOWN);
+    } catch (error) {
+      console.error('World tick shutdown could not disconnect the room', error);
+    }
+  }
+
+  private step(ctx: StepContext): void {
     if (this.pendingCycleMs !== undefined) this.cycleTime.record(this.pendingCycleMs);
     this.pendingCycleMs = undefined;
     const now = performance.now();
@@ -853,7 +880,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
 
   /** Exactly at state publication, using the most recent completed physical step. */
   onBeforePatch(): void {
-    if (this.disposed) return;
+    if (this.stopping || this.disposed) return;
     const start = performance.now();
     this.interest.refresh();
     this.selectionTime.record(performance.now() - start);
@@ -1260,7 +1287,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
   }
 
   private capturePosition(session: Session, onlyChanged = false) {
-    if (!session.auth || this.stopping) return;
+    if (!session.auth) return;
     const actual = this.world.getPlayerState(session.entityId);
     if (!actual) return;
     const position = { ...actual.position };
@@ -1278,7 +1305,8 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
   }
 
   private captureDisconnect(session: Session): void {
-    if (!session.disconnectSnapshot) session.disconnectSnapshot = this.capturePosition(session);
+    if (!this.stopping && !session.disconnectSnapshot)
+      session.disconnectSnapshot = this.capturePosition(session);
   }
 
   onDrop(client: Client, code?: number): void {
@@ -1670,14 +1698,23 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     if (this.shutdown) return this.shutdown;
     // Stop gameplay before all final captures, retaining item ownership until
     // the independent position writer has finished its durable saves.
-    this.items?.beginClose();
-    this.neutralAll();
-    for (const session of this.sessions.values())
-      if (session.connected && !session.disconnectSnapshot) this.capturePosition(session);
     this.stopping = true;
     this.layoutTransition = undefined;
     this.shutdown = (async () => {
       const errors: unknown[] = [];
+      try {
+        this.items?.beginClose();
+        this.neutralAll();
+      } catch (error) {
+        errors.push(error);
+      }
+      for (const session of this.sessions.values()) {
+        try {
+          if (session.connected && !session.disconnectSnapshot) this.capturePosition(session);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
       try {
         await this.staticPlacement?.close();
       } catch (error) {

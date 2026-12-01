@@ -449,7 +449,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('standalone terrain migration
     await symlink(rulesFile, alias);
     const result = await command('plan', alias);
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain('differ from rules and accepted plan');
+    expect(result.stderr).toContain('Report output must differ from rules');
     expect(await readFile(rulesFile, 'utf8')).toBe(originalRules);
     expect(await files(source.directory)).toEqual(sourceFiles);
     expect(await files(target.directory)).toEqual(targetFiles);

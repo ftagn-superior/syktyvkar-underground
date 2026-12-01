@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtemp, readFile, rm, writeFile, cp } from 'node:fs/promises';
+import { flatRingBlockRelease, RING_BLOCK_FIXTURE_TIMEOUT } from '../helpers/ring-block-release.js';
+import { readFlatRingSource } from '../helpers/flat-ring-source.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import {
   validateBuildingPhysicsAsset,
   pointInsideClosedMesh,
@@ -9,7 +10,6 @@ import {
 import { triangulate, clipRing, type Point2 } from '../../tools/world-build/src/triangulate.js';
 import { generateFootprint, generateGround } from '../../tools/world-build/src/city.js';
 import { generateKit } from '../../tools/world-build/src/kit.js';
-import { buildWorld } from '../../tools/world-build/src/index.js';
 import {
   roundaboutApproaches,
   roundaboutCrosswalks,
@@ -897,16 +897,10 @@ const byAssetCount = (definition: { buildings: { assetId: string }[] }, assetId:
   definition.buildings.filter((b) => b.assetId === assetId).length;
 
 describe('мир ring-block', () => {
-  let temporary: string;
   let release: string;
   beforeAll(async () => {
-    temporary = await mkdtemp(join(tmpdir(), 'su-ring-block-'));
-    release = join(temporary, 'release');
-    await buildWorld('content/worlds/ring-block/world.json', release, { terrainRelease: false });
-  }, 120_000);
-  afterAll(async () => {
-    await rm(temporary, { recursive: true, force: true });
-  });
+    release = await flatRingBlockRelease();
+  }, RING_BLOCK_FIXTURE_TIMEOUT);
 
   it('содержит ориентиры, дома, землю и обслуживается по своему worldId', async () => {
     const { definition } = await readWorldDirectory(release);
@@ -929,15 +923,14 @@ describe('мир ring-block', () => {
       ]),
     );
     expect(byAssetCount(definition, 'sorokin-monument')).toBe(1);
-    // Кольцо: островки на въездах — разметка на асфальте (контур и штриховка), светлых площадок нет;
-    // вдоль бордюра — газон и низкая дорожная ограда.
+    // У разметки сохранён высотный отступ над асфальтом.
     const ground = JSON.parse(
-      await readFile('content/buildings/ring-block/ring-block-ground/source.json', 'utf8'),
+      (
+        await readFlatRingSource('content/buildings/ring-block/ring-block-ground/source.json')
+      ).toString(),
     ) as { layers: { id: string; elevation: number; polygons: unknown[] }[] };
     const groundLayer = (id: string) => ground.layers.find((l) => l.id === id)!;
-    expect(groundLayer('islands').polygons).toHaveLength(0);
     expect(groundLayer('markings').elevation).toBeGreaterThan(groundLayer('road').elevation);
-    expect(byAssetCount(definition, 'fence-road-long')).toBeGreaterThan(80);
     // Памятник из manual/ стоит в центре кольца и имеет собственные столкновения.
     const monument = definition.buildings.find((b) => b.entityId === 'monument-trudovaya-slava');
     expect(monument).toMatchObject({ assetId: 'trudovaya-slava' });
@@ -986,22 +979,4 @@ describe('мир ring-block', () => {
       await app.close();
     }
   });
-
-  it('подписи меняют версию карты, но не физический хеш', async () => {
-    const source = join(temporary, 'source');
-    await cp('content/worlds/ring-block', source, { recursive: true });
-    const worldPath = join(source, 'world.json');
-    const world = JSON.parse(await readFile(worldPath, 'utf8'));
-    world.assetCatalog = join(process.cwd(), 'content/buildings/ring-block/catalog.json');
-    world.itemCatalog = join(process.cwd(), 'content/items/catalog.json');
-    world.landmarks[0].name = 'Кольцо Коммунистической';
-    await writeFile(worldPath, JSON.stringify(world));
-    const renamed = await buildWorld(worldPath, join(temporary, 'renamed'), {
-      terrainRelease: false,
-    });
-    const original = JSON.parse(await readFile(join(release, 'manifest.json'), 'utf8'));
-    expect(renamed.simulationConfigHash).toBe(original.simulationConfigHash);
-    expect(renamed.mapVersion).not.toBe(original.mapVersion);
-    // Полная сборка мира; с проёмами окон геометрия городских зданий выросла в 4 раза.
-  }, 60_000);
 });

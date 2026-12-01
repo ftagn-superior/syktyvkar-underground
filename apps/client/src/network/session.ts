@@ -1,8 +1,5 @@
-import { CLIENT_CATALOG_VERSIONS } from '../presentation/catalog-versions';
 import { SessionHistory } from '../diagnostics/session-history';
 import {
-  Client,
-  CloseCode,
   Predict,
   type Room,
   type InputHandle,
@@ -12,7 +9,7 @@ import {
   MoveInputSchema,
   readMoveInput,
   writeMoveInput,
-  WorldState,
+  type WorldState,
   toPlayerState,
   toItemState,
   toLocalSimulationSnapshot,
@@ -21,10 +18,6 @@ import {
 import type { PredictionWorld } from '@su/simulation/prediction';
 import {
   MAX_INPUT_QUEUE,
-  matchingCatalogVersions,
-  canonicalJson,
-  worldPublicationBaseIdentity,
-  changedWorldPublicationCells,
   type LayoutChanged,
   type WorldPublicationInfo,
   type StaticPlacementEffect,
@@ -46,7 +39,6 @@ import {
   type ItemPose,
   type ItemError,
   MAX_PREDICTION_MS,
-  PROTOCOL_VERSION,
   DEFAULT_WEATHER,
   precipitationFromCode,
   type WorldWeather,
@@ -100,45 +92,21 @@ import { messages, staticPlacementMessages, staticRemovalMessages, readableError
 import { PendingAction } from './pending-action';
 import { PersistentOperation } from './persistent-operation';
 import { readPlacementCatalog, PlacementCatalogChanged } from './placement-catalog';
+import { discoverWorld, getResponse } from './world-publication';
 import {
-  discoverWorld,
-  getResponse,
-  loadWorldPublication,
-  WorldVersionMismatch,
-} from './world-publication';
+  SessionConnection,
+  compatibleWorld,
+  type ConnectionState,
+  type StoredSession,
+} from './session-connection';
+import { SessionPublications, type LoadedPublication } from './session-publications';
 import { EntityInterpolation, interpolatedPosition } from './entity-interpolation';
 import { PredictionHistory } from './prediction-history';
 import { buildRoomFrame, animationDisplayTime } from './room-frame';
 export { readableError } from './errors';
 
-export type ConnectionState =
-  | 'loading'
-  | 'ready'
-  | 'connecting'
-  | 'preparing'
-  | 'waiting'
-  | 'playing'
-  | 'reconnecting'
-  | 'error';
-type StoredSession = { token: string; epoch: string; actionId: number; accountId?: string };
-const storageKey = 'su:session:v1';
-function readStored(): StoredSession | undefined {
-  try {
-    const stored = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
-    if (typeof stored?.token === 'string' && typeof stored?.epoch === 'string')
-      return { ...stored, actionId: Number.isSafeInteger(stored.actionId) ? stored.actionId : 0 };
-  } catch {
-    /* Storage can be disabled in private browser policies. */
-  }
-}
-function writeStored(value?: StoredSession): void {
-  try {
-    if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
-    else sessionStorage.removeItem(storageKey);
-  } catch {
-    /* The live session remains usable without reload restoration. */
-  }
-}
+export type { ConnectionState } from './session-connection';
+
 function percentile(values: number[], percentile: number): number {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
@@ -156,13 +124,10 @@ export class GameSession {
     'su:static-operation',
     parseStoredPlaceStaticRequest,
   );
-  private publicationTask?: Promise<void>;
   private readonly removalOperation = new PersistentOperation<RemoveStaticRequest>(
     'su:static-removal',
     parseRemoveStaticRequest,
   );
-  private publicationTarget?: string;
-  private switchingPublication = false;
   private livePublication = false;
   private liveManifestVerified = false;
   private liveChangedCells = new Set<string>();
@@ -171,7 +136,6 @@ export class GameSession {
   private layoutPauseStarted?: number;
   private readonly layoutPauseSamples: { revision: number; ms: number }[] = [];
   private pendingLayoutAck?: WorldPublicationInfo;
-  private snapshotWait?: { revision: number; resolve: () => void };
   private readonly verifiedBytes = new VerifiedByteCache();
   private readonly layoutTransitions: { revision: number; ms: number; full: boolean }[] = [];
   onStaticPlacementOpen?: (effect: StaticPlacementEffect, requestId: number) => void;
@@ -226,7 +190,6 @@ export class GameSession {
   room?: Room<WorldState>;
   reloadRequired = false;
   private physics?: PredictionWorld;
-  private physicsPreparation?: { controller: AbortController; promise: Promise<void> };
   // Preview streaming is graphical only. Joining installs the physics target before a room
   // can deliver an area plan, so promoting existing cells does not rebuild their graphics.
   private readonly streamingPhysics: CellPhysics = {
@@ -283,7 +246,6 @@ export class GameSession {
   private lastPatchAt = 0;
   private stalled = false;
   private waitingResync = false;
-  private generation = 0;
   private motionRevision = 0;
   private frames: number[] = [];
   private readonly visibleFrameIntervals = new Float64Array(3600);
@@ -291,9 +253,79 @@ export class GameSession {
   private frameWarmupMs = 0;
   private corrections: number[] = [];
   private correctionCount = 0;
-  private reconnectDeadline?: ReturnType<typeof setTimeout>;
-  private recoveryTimer?: ReturnType<typeof setTimeout>;
-  private recoveryAbort?: AbortController;
+  private readonly publications = new SessionPublications(
+    {
+      current: () => ({
+        info: this.info,
+        state: this.state,
+        definition: this.definition,
+        manifest: this.manifest,
+        room: this.room,
+        liveStreamer: this.physics ? this.streamer : undefined,
+      }),
+      discover: (signal) => this.readWorldInfo(signal),
+      canApplyInfo: (info) =>
+        (this.worldInfoSamples.get(info)?.sequence ?? Infinity) >= this.acceptedWorldInfoSequence,
+      assertCompatible: (info) => {
+        if (!compatibleWorld(info)) this.versionMismatch();
+      },
+      versionMismatch: () => this.versionMismatch(),
+      setState: (state) => this.setState(state),
+      applyInfo: (info) => this.applyWorldInfo(info),
+      install: (publication, info, kind) => {
+        if (kind !== 'live') this.releaseWorldContext();
+        this.installPublication(publication);
+        if (kind === 'initial') this.applyWorldInfo(info as WorldInfo);
+        else {
+          this.info = { ...this.info, ...info };
+          if ('dayStartPhaseMs' in info || 'serverElapsedMs' in info)
+            this.synchronizeWorldTime(info as WorldInfo);
+        }
+      },
+      beginFullChange: (playing) => this.beginFullPublication(playing),
+      preparePhysics: (signal) => this.preparePhysics(signal),
+      describeLiveChange: (changed, verified) => {
+        this.livePublication = true;
+        this.liveManifestVerified = verified;
+        this.liveChangedCells = new Set(changed);
+        this.updateLayoutPredictionGate();
+      },
+      liveChangeFailed: (streamer) => {
+        this.reloadRequired = true;
+        this.pausePrediction('publication-failed');
+        this.physics?.dispose();
+        this.physics = undefined;
+        if (this.streamer === streamer) this.streamer = undefined;
+      },
+      finishChange: (info, full, started) => this.finishPublication(info, full, started),
+      acknowledge: () => this.acknowledgeReadyArea(),
+    },
+    this.verifiedBytes,
+  );
+  private readonly connection = new SessionConnection({
+    current: () => this,
+    discover: (signal) => this.readWorldInfo(signal),
+    changePublication: (info) => this.changePublication(info),
+    markVersionMismatch: () => {
+      this.reloadRequired = true;
+    },
+    acceptRestartInfo: (info) => {
+      this.reloadRequired = !compatibleWorld(info);
+      // Keep the installed map identity until preview refresh or join replaces it.
+      if (this.reloadRequired || info.mapVersion === this.info.mapVersion) this.info = info;
+    },
+    applyInfo: (info) => this.applyWorldInfo(info),
+    cancelPublication: () => this.cancelPublication(),
+    preparePhysics: (signal) =>
+      this.preparePhysics(AbortSignal.any([signal, this.publications.signal])),
+    setActionId: (actionId) => {
+      this.actionId = actionId;
+    },
+    attach: (room) => this.attachRoom(room),
+    cleanup: (preserveRecovery) => this.cleanup(preserveRecovery),
+    setState: (state) => this.setState(state),
+    notice: (message) => this.onNotice(message),
+  });
   constructor(
     private readonly onState: (state: ConnectionState, message?: string) => void,
     private readonly onNotice: (message: string) => void,
@@ -320,12 +352,6 @@ export class GameSession {
     this.reloadRequired = true;
     throw new Error('VERSION_MISMATCH');
   }
-  private compatibleVersion(info: WorldInfo): boolean {
-    return (
-      info.protocolVersion === PROTOCOL_VERSION &&
-      matchingCatalogVersions(CLIENT_CATALOG_VERSIONS, info.catalogVersions)
-    );
-  }
   private releaseWorldContext(): void {
     this.streamer?.dispose();
     this.streamer = undefined;
@@ -334,69 +360,34 @@ export class GameSession {
     this.physics?.dispose();
     this.physics = undefined;
   }
-  private installPublication(publication: Awaited<ReturnType<typeof loadWorldPublication>>): void {
+  private installPublication(publication: LoadedPublication): void {
     this.manifest = publication.manifest;
     this.manifestUrl = publication.url;
     this.definition = publication.definition;
     this.resources = publication.resources;
   }
-  async load(): Promise<void> {
-    const generation = ++this.generation;
-    this.cancelPhysicsPreparation();
-    this.setState('loading');
-    try {
-      const info = await this.readWorldInfo();
-      if (generation !== this.generation) return;
-      if (!this.compatibleVersion(info)) this.versionMismatch();
-      const publication = await loadWorldPublication(info, this.verifiedBytes);
-      if (generation !== this.generation) {
-        publication.resources.dispose();
-        return;
-      }
-      this.releaseWorldContext();
-      this.installPublication(publication);
-      this.applyWorldInfo(info);
-    } catch (error) {
-      if (generation !== this.generation) return;
-      if (error instanceof WorldVersionMismatch) this.versionMismatch();
-      throw error;
-    }
+  load(): Promise<void> {
+    this.connection.reset();
+    this.cancelPublication();
+    return this.publications.load();
   }
-  /** Replaces the resource/physics generation while preserving the room and character. */
-  private changePublication(
-    info: WorldInfo | WorldPublicationInfo,
-    change?: LayoutChanged,
-  ): Promise<void> {
-    const started = performance.now();
-    if (
-      info.worldEpoch === this.info.worldEpoch &&
-      info.assetReleaseVersion === this.info.assetReleaseVersion &&
-      info.layoutRevision !== undefined &&
-      this.info.layoutRevision !== undefined &&
-      info.layoutRevision < this.info.layoutRevision
-    )
-      return Promise.resolve();
-    if (this.publicationTarget === info.mapVersion && this.publicationTask)
-      return this.publicationTask;
-    if (this.info.mapVersion === info.mapVersion && !this.switchingPublication)
-      return Promise.resolve();
-    if (
-      change &&
-      this.room &&
-      this.physics &&
-      this.streamer &&
-      info.worldEpoch === this.info.worldEpoch &&
-      info.assetReleaseVersion === this.info.assetReleaseVersion &&
-      change.previousMapVersion === this.info.mapVersion &&
-      change.previousLayoutRevision === this.info.layoutRevision
-    )
-      return this.changeLivePublication(change);
-    const generation = ++this.generation;
+  private changePublication(info: WorldInfo | WorldPublicationInfo, change?: LayoutChanged) {
+    return this.publications.change(info, change);
+  }
+  private cancelPublication(): void {
+    this.publications.reset();
     this.livePublication = false;
+    this.liveManifestVerified = false;
+    this.liveChangedCells.clear();
+    this.layoutPredictionBlocked = false;
     this.layoutHistoryCells.clear();
-    this.publicationTarget = info.mapVersion;
-    this.switchingPublication = true;
-    this.cancelPhysicsPreparation();
+  }
+  private beginFullPublication(playing: boolean): void {
+    this.livePublication = false;
+    this.liveManifestVerified = false;
+    this.liveChangedCells.clear();
+    this.layoutHistoryCells.clear();
+    this.layoutPredictionBlocked = false;
     this.pausePrediction('publication-change');
     this.neutral();
     this.clearEntityTracking();
@@ -407,141 +398,25 @@ export class GameSession {
     this.plan = undefined;
     this.planAcknowledged = undefined;
     this.waitingTarget = undefined;
-    const playing = !!this.room;
-    // In a room the old collision world must stop immediately. The graphical lobby
-    // can keep its current map until the replacement has actually been verified.
+    // The graphical lobby can keep the current map until the replacement is verified.
     if (playing) this.releaseWorldContext();
     this.setState(playing ? 'preparing' : 'loading');
-    const task = (async () => {
-      const publication = await loadWorldPublication(info, this.verifiedBytes);
-      if (generation !== this.generation) {
-        publication.resources.dispose();
-        return;
-      }
-      if (!playing) this.releaseWorldContext();
-      this.installPublication(publication);
-      this.info = { ...this.info, ...info };
-      if ('dayStartPhaseMs' in info || 'serverElapsedMs' in info) {
-        this.synchronizeWorldTime(info as WorldInfo);
-      }
-      if (playing) await this.preparePhysics(generation);
-      if (generation !== this.generation) return;
-      this.ensureStreamer();
-      this.switchingPublication = false;
-      this.resetFrameMeasurements('publication-change');
-      if (playing) this.room?.send('requestArea');
-      this.layoutTransitions.push({
-        revision: info.layoutRevision,
-        ms: performance.now() - started,
-        full: true,
-      });
-      if (this.layoutTransitions.length > 32) this.layoutTransitions.shift();
-      if (!playing) this.setState('ready');
-    })().catch((error: unknown) => {
-      if (generation !== this.generation) return;
-      if (!playing) {
-        this.switchingPublication = false;
-        this.setState('ready');
-      }
-      if (error instanceof WorldVersionMismatch) this.versionMismatch();
-      throw error;
-    });
-    return this.trackPublication(task);
   }
-  /** A live publication owns a new immutable resource context, while the scene and Havok survive. */
-  private changeLivePublication(change: LayoutChanged): Promise<void> {
-    const info = change.publication;
-    const generation = this.generation;
-    const started = performance.now();
-    this.publicationTarget = info.mapVersion;
-    this.switchingPublication = true;
-    this.livePublication = true;
-    this.liveManifestVerified = false;
-    this.liveChangedCells = new Set(change.changedCellIds);
-    this.updateLayoutPredictionGate();
-    const task = (async () => {
-      const publication = await loadWorldPublication(info, this.verifiedBytes);
-      if (generation !== this.generation || !this.room) {
-        publication.resources.dispose();
-        return;
-      }
-      if (
-        canonicalJson(publication.definition) !== canonicalJson(this.definition) ||
-        canonicalJson(worldPublicationBaseIdentity(publication.manifest)) !==
-          canonicalJson(worldPublicationBaseIdentity(this.manifest))
-      ) {
-        publication.resources.dispose();
-        // Incompatible static dependencies use the ordinary full recovery path for this client.
-        this.publicationTask = undefined;
-        this.publicationTarget = undefined;
-        this.switchingPublication = false;
-        this.livePublication = false;
-        await this.changePublication(info);
-        return;
-      }
-      this.liveChangedCells = new Set(
-        changedWorldPublicationCells(this.manifest, publication.manifest),
-      );
-      this.liveManifestVerified = true;
-      this.updateLayoutPredictionGate();
-      // Never reconcile new geometry against a state published before the commit.
-      if (this.room.state.layoutRevision < info.layoutRevision) {
-        await new Promise<void>((resolve) => {
-          this.snapshotWait = { revision: info.layoutRevision, resolve };
-        });
-      }
-      if (generation !== this.generation || !this.room) {
-        publication.resources.dispose();
-        return;
-      }
-      const resources = this.resources;
-      const streamer = this.streamer!;
-      try {
-        await streamer.transition(publication.manifest, publication.resources);
-      } catch (error) {
-        publication.resources.dispose();
-        if (streamer.failed) {
-          this.reloadRequired = true;
-          this.pausePrediction('publication-failed');
-          this.physics?.dispose();
-          this.physics = undefined;
-          if (this.streamer === streamer) this.streamer = undefined;
-        }
-        throw error;
-      }
-      if (generation !== this.generation || !this.room) {
-        publication.resources.dispose();
-        return;
-      }
-      this.installPublication(publication);
-      this.info = { ...this.info, ...info };
-      resources?.dispose();
-      this.switchingPublication = false;
+  private finishPublication(info: WorldInfo | WorldPublicationInfo, full: boolean, started: number) {
+    if (full) {
+      this.ensureStreamer();
+      this.resetFrameMeasurements('publication-change');
+      this.room?.send('requestArea');
+    } else {
       this.livePublication = false;
       this.liveManifestVerified = false;
       this.liveChangedCells.clear();
       this.layoutHistoryCells.clear();
       this.layoutPredictionBlocked = false;
       this.pendingLayoutAck = info;
-      this.layoutTransitions.push({
-        revision: info.layoutRevision,
-        ms: performance.now() - started,
-        full: false,
-      });
-      if (this.layoutTransitions.length > 32) this.layoutTransitions.shift();
-    })();
-    return this.trackPublication(task);
-  }
-  private trackPublication(task: Promise<void>): Promise<void> {
-    this.publicationTask = task;
-    return task
-      .finally(() => {
-        if (this.publicationTask === task) {
-          this.publicationTask = undefined;
-          this.publicationTarget = undefined;
-        }
-      })
-      .then(() => this.acknowledgeReadyArea());
+    }
+    this.layoutTransitions.push({ revision: info.layoutRevision, ms: performance.now() - started, full });
+    if (this.layoutTransitions.length > 32) this.layoutTransitions.shift();
   }
   private updateLayoutPredictionGate() {
     const room = this.room;
@@ -552,7 +427,7 @@ export class GameSession {
       !(
         this.livePublication &&
         this.liveManifestVerified &&
-        room.state.mapVersion === this.publicationTarget
+        room.state.mapVersion === this.publications.target
       );
     // Only publication changes need the cells touched by outstanding inputs. Save
     // those cells across a pause, since disposing the reconciler clears replay history.
@@ -578,19 +453,8 @@ export class GameSession {
     }
     this.layoutPredictionBlocked = blocked;
   }
-  async refreshPublication(): Promise<void> {
-    if (
-      ['connecting', 'reconnecting'].includes(this.state) ||
-      this.switchingPublication ||
-      document.hidden
-    )
-      return;
-    const generation = this.generation;
-    const info = await this.readWorldInfo();
-    if (generation !== this.generation) return;
-    if (!this.compatibleVersion(info)) this.versionMismatch();
-    if (info.mapVersion !== this.info.mapVersion) await this.changePublication(info);
-    else this.applyWorldInfo(info);
+  refreshPublication(signal?: AbortSignal): Promise<void> {
+    return this.publications.refresh(signal);
   }
   readStaticAsset(path: string, signal?: AbortSignal) {
     return this.resources!.read(path, signal);
@@ -599,17 +463,24 @@ export class GameSession {
     reference: PlacementCatalogReference,
     signal?: AbortSignal,
   ): Promise<PlacementCatalog> {
+    const sessionSignal = this.connection.signal;
+    const owner = signal ? AbortSignal.any([sessionSignal, signal]) : sessionSignal;
     for (let attempt = 0; ; attempt++) {
-      const generation = this.generation;
+      const publicationSignal = this.publications.signal;
+      const requestSignal = AbortSignal.any([owner, publicationSignal]);
       try {
-        const catalog = await readPlacementCatalog(reference, this.info, this.manifest, signal);
-        if (generation !== this.generation)
-          throw new PlacementCatalogChanged('Мир обновлён во время загрузки каталога.');
+        const catalog = await readPlacementCatalog(reference, this.info, this.manifest, requestSignal);
+        requestSignal.throwIfAborted();
         return catalog;
       } catch (error) {
-        if (signal?.aborted || !(error instanceof PlacementCatalogChanged) || attempt > 0)
-          throw error;
-        await this.refreshPublication();
+        owner.throwIfAborted();
+        if (publicationSignal.aborted)
+          error = new PlacementCatalogChanged('Мир обновлён во время загрузки каталога.');
+        if (!(error instanceof PlacementCatalogChanged) || attempt > 0) throw error;
+        await this.publications.task;
+        owner.throwIfAborted();
+        await this.refreshPublication(owner);
+        owner.throwIfAborted();
         if (!this.info.placementCatalog) throw new Error('Каталог размещения недоступен.');
         reference = this.info.placementCatalog;
       }
@@ -683,41 +554,23 @@ export class GameSession {
     );
     return true;
   }
-  private async preparePhysics(generation: number): Promise<void> {
+  private async preparePhysics(signal: AbortSignal): Promise<void> {
     if (this.physics) return;
-    this.cancelPhysicsPreparation();
-    const controller = new AbortController();
+    signal.throwIfAborted();
     const definition = this.definition;
-    const valid = () => !controller.signal.aborted && generation === this.generation;
-    const promise = (async () => {
-      const [{ createLocalPredictionWorld }, wasm] = await Promise.all([
-        import('@su/simulation/prediction'),
-        this.wasm ??
-          getResponse(wasmUrl, 'default', controller.signal).then((response) =>
-            response.arrayBuffer(),
-          ),
-      ]);
-      if (!valid()) return;
-      this.wasm = wasm;
-      const physics = await createLocalPredictionWorld(definition, wasm);
-      if (!valid()) {
-        physics.dispose();
-        return;
-      }
-      this.physics = physics;
-      this.predictionWorlds++;
-    })();
-    const preparation = { controller, promise };
-    this.physicsPreparation = preparation;
-    try {
-      await promise;
-    } finally {
-      if (this.physicsPreparation === preparation) this.physicsPreparation = undefined;
+    const [{ createLocalPredictionWorld }, wasm] = await Promise.all([
+      import('@su/simulation/prediction'),
+      this.wasm ?? getResponse(wasmUrl, 'default', signal).then((response) => response.arrayBuffer()),
+    ]);
+    signal.throwIfAborted();
+    this.wasm = wasm;
+    const physics = await createLocalPredictionWorld(definition, wasm);
+    if (signal.aborted) {
+      physics.dispose();
+      signal.throwIfAborted();
     }
-  }
-  private cancelPhysicsPreparation(): void {
-    this.physicsPreparation?.controller.abort();
-    this.physicsPreparation = undefined;
+    this.physics = physics;
+    this.predictionWorlds++;
   }
   connectGraphics(graphics: CellGraphics): void {
     this.graphics = graphics;
@@ -761,101 +614,16 @@ export class GameSession {
     if (this.state === 'loading') this.setState('ready');
   }
   markPreparationFailed(message: string): void {
-    this.generation++;
-    this.cancelPhysicsPreparation();
+    this.connection.reset();
+    this.cancelPublication();
     this.releaseWorldContext();
     this.setState('error', message);
   }
-  async restore(): Promise<void> {
-    const stored = readStored();
-    if (!stored) return;
-    if (stored.accountId !== this.accountId) {
-      writeStored();
-      return;
-    }
-    if (stored.epoch !== this.info.worldEpoch) {
-      writeStored();
-      this.onNotice('Мир был перезапущен. Войдите снова; предметы сохранены.');
-      return;
-    }
-    await this.join(stored);
+  restore(): Promise<void> {
+    return this.connection.restore();
   }
-  async join(restore?: StoredSession, retried = false): Promise<void> {
-    if (this.room || this.state === 'connecting') return;
-    let generation = ++this.generation;
-    this.setState(restore ? 'reconnecting' : 'connecting');
-    try {
-      const info = await this.readWorldInfo();
-      if (generation !== this.generation) return;
-      if (!this.compatibleVersion(info)) this.versionMismatch();
-      if (info.mapVersion !== this.info.mapVersion) {
-        const switching = this.changePublication(info);
-        // Starting a full map switch advances the generation synchronously. A later
-        // leave or replacement must still cancel this reservation.
-        generation = this.generation;
-        await switching;
-        if (generation !== this.generation) return;
-        this.setState(restore ? 'reconnecting' : 'connecting');
-      }
-      this.applyWorldInfo(info);
-      // Advisory preflight improves feedback; the server still reserves atomically.
-      if (!restore && !info.available) throw new Error('WORLD_FULL');
-      await this.preparePhysics(generation);
-      if (generation !== this.generation) return;
-      if (!restore) {
-        this.actionId = 0;
-        writeStored();
-      } else this.actionId = restore.actionId;
-      const client = new Client(location.origin.replace(/^http/, 'ws'));
-      const room: Room<WorldState> = restore
-        ? await client.reconnect<WorldState>(restore.token, WorldState)
-        : await client.joinById<WorldState>(
-            info.roomId,
-            {
-              protocolVersion: PROTOCOL_VERSION,
-              catalogVersions: CLIENT_CATALOG_VERSIONS,
-              mapVersion: info.mapVersion,
-              simulationConfigHash: info.simulationConfigHash,
-              accountMode: this.accountId ? 'account' : 'guest',
-              expectedAccountId: this.accountId,
-              skinId: this.accountId ? undefined : this.guestSkinId,
-            },
-            WorldState,
-          );
-      if (generation !== this.generation) {
-        await room.leave();
-        return;
-      }
-      this.attachRoom(room);
-    } catch (error) {
-      if (generation !== this.generation) return;
-      if (!retried && error instanceof Error && error.message.includes('VERSION_MISMATCH')) {
-        try {
-          const latest = await this.readWorldInfo();
-          if (generation !== this.generation) return;
-          if (!this.compatibleVersion(latest)) this.reloadRequired = true;
-          else if (latest.mapVersion !== this.info.mapVersion) {
-            const switching = this.changePublication(latest);
-            generation = this.generation;
-            await switching;
-            if (generation !== this.generation) return;
-            this.setState('ready');
-            await this.join(restore, true);
-            return;
-          }
-        } catch {
-          if (generation !== this.generation) return;
-        }
-      }
-      this.cleanup();
-      writeStored();
-      this.setState('ready');
-      this.onNotice(
-        restore
-          ? 'Предыдущая сессия завершилась. Войдите, чтобы начать заново.'
-          : readableError(error),
-      );
-    }
+  join(restore?: StoredSession): Promise<void> {
+    return this.connection.join(restore);
   }
   private attachRoom(room: Room<WorldState>): void {
     this.room = room;
@@ -865,72 +633,43 @@ export class GameSession {
     this.preparationConfirmed = false;
     this.terminalNotice = undefined;
     this.ensureStreamer();
-    // SDK compares Date.now() with join time: even a zero gate rejects a backward clock jump.
-    room.reconnection.minUptime = Number.NEGATIVE_INFINITY;
-    room.reconnection.maxRetries = 30;
-    room.reconnection.minDelay = 300;
-    room.reconnection.maxDelay = 1500;
-    room.reconnection.maxEnqueuedMessages = 0;
     this.save();
     this.diagnosticHistory.event('connection.join', {
       connectionNumber: ++this.diagnosticConnectionNumber,
     });
-    room.onStateChange(() => {
-      if (this.room === room) this.receiveState();
-    });
-    room.onDrop(() => {
-      if (this.room !== room) return;
-      this.diagnosticHistory.event('connection.drop');
-      this.stalled = true;
-      this.pausePrediction('connection-drop');
-      this.clearEntityTracking();
-      this.plan = undefined;
-      this.planAcknowledged = undefined;
-      this.preparationConfirmed = false;
-      this.setState('reconnecting');
-      this.beginRecoveryCheck();
-    });
-    room.onReconnect(() => {
-      if (this.room !== room) return;
-      this.diagnosticHistory.event('connection.reconnect', {
-        connectionNumber: ++this.diagnosticConnectionNumber,
-      });
-      this.forgetCommandCatalog();
-      this.stopRecoveryCheck();
-      this.stalled = false;
-      this.waitingResync = false;
-      this.lastAck = 0;
-      this.lastAckAt = performance.now();
-      this.weatherSnapPending = true;
-      this.pausePrediction('reconnect');
-      this.clearEntityTracking();
-      this.setState('connecting');
-      // SDK publishes the replacement token and sends JOIN acknowledgment after this callback.
-      queueMicrotask(() => {
-        if (this.room === room) {
-          this.save();
-          room.send('requestArea');
-        }
-      });
-    });
-    room.onLeave((code) => {
-      if (this.room !== room) return;
-      this.diagnosticHistory.event('connection.leave', { code });
-      const recovering = this.state === 'reconnecting' || code === CloseCode.SERVER_SHUTDOWN;
-      this.cleanup(recovering);
-      writeStored();
-      if (recovering) {
+    this.connection.bind(room, {
+      drop: () => {
+        this.diagnosticHistory.event('connection.drop');
+        this.stalled = true;
+        this.pausePrediction('connection-drop');
+        this.clearEntityTracking();
+        this.plan = undefined;
+        this.planAcknowledged = undefined;
         this.preparationConfirmed = false;
         this.setState('reconnecting');
-        this.beginRecoveryCheck();
-      } else {
-        this.setState('ready');
-        this.onNotice(this.terminalNotice ?? 'Соединение завершено. Можно войти снова.');
-      }
+      },
+      reconnect: () => {
+        this.diagnosticHistory.event('connection.reconnect', {
+          connectionNumber: ++this.diagnosticConnectionNumber,
+        });
+        this.forgetCommandCatalog();
+        this.stalled = false;
+        this.waitingResync = false;
+        this.lastAck = 0;
+        this.lastAckAt = performance.now();
+        this.weatherSnapPending = true;
+        this.pausePrediction('reconnect');
+        this.clearEntityTracking();
+        this.setState('connecting');
+      },
+      leave: (code) => {
+        this.diagnosticHistory.event('connection.leave', { code });
+        return this.terminalNotice;
+      },
+      save: () => this.save(),
     });
-    room.onError((_code, message) => {
-      if (this.room === room && this.state !== 'reconnecting')
-        this.onNotice(readableError(message));
+    room.onStateChange(() => {
+      if (this.room === room) this.receiveState();
     });
     // A queued reply may arrive after leaving and joining a different room.
     const onMessage = <T>(name: string, handle: (message: T) => void) =>
@@ -950,7 +689,7 @@ export class GameSession {
         if (
           this.room === room &&
           publication.layoutRevision >= this.info.layoutRevision &&
-          (!this.publicationTarget || this.publicationTarget === publication.mapVersion)
+          (!this.publications.target || this.publications.target === publication.mapVersion)
         )
           void this.leave(readableError(error));
       });
@@ -1105,12 +844,13 @@ export class GameSession {
     if (!result.ok && result.code) this.onNotice(messages[result.code] ?? result.code);
   }
   private async prepareArea(room: Room<WorldState>, plan: PrepareArea): Promise<void> {
+    const signal = this.publications.signal;
     try {
-      await this.publicationTask;
+      await this.publications.task;
     } catch {
       return;
     }
-    if (this.room !== room) return;
+    if (signal.aborted || this.room !== room) return;
     if (
       plan.worldEpoch !== this.info.worldEpoch ||
       plan.mapVersion !== this.info.mapVersion ||
@@ -1228,67 +968,10 @@ export class GameSession {
     }
     this.acknowledgeReadyArea();
   }
-  private beginRecoveryCheck(): void {
-    if (this.recoveryAbort) return;
-    const generation = this.generation;
-    const previous = this.info;
-    const controller = new AbortController();
-    this.recoveryAbort = controller;
-    this.reconnectDeadline ??= setTimeout(() => {
-      if (this.generation === generation && this.state === 'reconnecting')
-        void this.leave('Время восстановления истекло. Войдите снова.');
-    }, 30_000);
-    const probe = async (): Promise<void> => {
-      try {
-        const response = await fetch('/api/world', {
-          cache: 'no-store',
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(1500)]),
-        });
-        if (response.ok) {
-          const info = (await response.json()) as WorldInfo;
-          if (controller.signal.aborted || this.generation !== generation) return;
-          if (typeof info.worldEpoch === 'string' && info.worldEpoch !== previous.worldEpoch) {
-            this.reloadRequired = !this.compatibleVersion(info);
-            // Keep the old map identity until preview refresh / join replaces its context.
-            // A layout change across restart does not require a new application bundle.
-            if (this.reloadRequired || info.mapVersion === previous.mapVersion) this.info = info;
-            await this.leave(
-              this.reloadRequired
-                ? 'Мир был перезапущен с новой версией. Перезагрузите страницу.'
-                : 'Мир был перезапущен. Войдите снова; предметы сохранены.',
-            );
-            return;
-          }
-        }
-      } catch {
-        // The server may still be starting, or the network may remain offline.
-      }
-      if (
-        !controller.signal.aborted &&
-        this.generation === generation &&
-        this.state === 'reconnecting'
-      )
-        this.recoveryTimer = setTimeout(() => {
-          void probe();
-        }, 1000);
-    };
-    void probe();
-  }
-  private stopRecoveryCheck(): void {
-    clearTimeout(this.reconnectDeadline);
-    this.reconnectDeadline = undefined;
-    clearTimeout(this.recoveryTimer);
-    this.recoveryTimer = undefined;
-    this.recoveryAbort?.abort();
-    this.recoveryAbort = undefined;
-  }
   private receiveState(): void {
     const room = this.room!;
     this.lastPatchAt = performance.now();
-    if (this.snapshotWait && room.state.layoutRevision >= this.snapshotWait.revision) {
-      this.snapshotWait.resolve();
-      this.snapshotWait = undefined;
-    }
+    this.publications.receiveSnapshot(room.state.layoutRevision);
     this.updateLayoutPredictionGate();
     if (room.state.worldEpoch !== this.info.worldEpoch) {
       void this.leave('Мир был перезапущен. Войдите снова.');
@@ -1404,10 +1087,10 @@ export class GameSession {
     this.info = info;
     this.synchronizeWorldTime(info);
   }
-  private async readWorldInfo(): Promise<WorldInfo> {
+  private async readWorldInfo(signal: AbortSignal): Promise<WorldInfo> {
     const sequence = ++this.worldInfoSequence;
     const started = performance.now();
-    const info = await discoverWorld();
+    const info = await discoverWorld(signal);
     // Anchor at receipt, before any manifest/physics loading; half the RTT estimates transit.
     this.worldInfoSamples.set(info, { sequence, at: (started + performance.now()) / 2 });
     return info;
@@ -1498,7 +1181,7 @@ export class GameSession {
     if (
       this.pendingLayoutAck &&
       this.preparationConfirmed &&
-      !this.switchingPublication &&
+      !this.publications.switching &&
       !this.plan &&
       room.state.layoutRevision === this.pendingLayoutAck.layoutRevision &&
       this.info.mapVersion === this.pendingLayoutAck.mapVersion
@@ -1700,7 +1383,7 @@ export class GameSession {
       this.staticOperation.sendIfDue(now, (request) => room.send('placeStatic', request));
       this.removalOperation.sendIfDue(now, (request) => room.send('removeStatic', request));
     }
-    if (this.switchingPublication && !this.livePublication)
+    if (this.publications.switching && !this.livePublication)
       return room ? this.authoritativeDisplay() : { entities: this.preview() };
     this.updateLayoutPredictionGate();
     const planningStarted = performance.now();
@@ -1877,7 +1560,7 @@ export class GameSession {
   }
   get layoutUpdating() {
     return (
-      this.switchingPublication || this.layoutPredictionBlocked || this.plan?.reason === 'layout'
+      this.publications.switching || this.layoutPredictionBlocked || this.plan?.reason === 'layout'
     );
   }
   /** Eyes follow the collision controller, never the SDK's decorative correction offset. */
@@ -1927,10 +1610,12 @@ export class GameSession {
     to: Vec3,
     rotation: ItemPose['rotation'],
   ): { pose?: ItemPose; error?: ItemError } {
+    const types = this.definition.itemCatalog.types;
+    if (!Object.hasOwn(types, typeId)) return { error: 'ITEM_UNAVAILABLE' };
     const hit = this.physics?.surfaceRay(from, to);
     if (!hit) return { error: 'NO_SUPPORT' };
     const n = hit.normal;
-    const radius = itemSupportDistance(this.definition.itemCatalog.types[typeId], rotation, {
+    const radius = itemSupportDistance(types[typeId], rotation, {
       x: -n.x,
       y: -n.y,
       z: -n.z,
@@ -2177,25 +1862,15 @@ export class GameSession {
       worldEpoch: this.info.worldEpoch,
     });
   }
-  async leave(message?: string): Promise<void> {
-    const room = this.room;
-    this.generation++;
-    this.cleanup();
-    writeStored();
-    if (room) await room.leave();
-    this.setState('ready');
-    if (message) this.onNotice(message);
+  leave(message?: string): Promise<void> {
+    return this.connection.leave(message);
   }
   private save(): void {
-    if (this.room)
-      writeStored({
-        token: this.room.reconnectionToken,
-        epoch: this.info.worldEpoch,
-        actionId: this.actionId,
-        accountId: this.accountId,
-      });
+    this.connection.save(this.actionId);
   }
   private cleanup(preserveRecovery = false): void {
+    if (!preserveRecovery) this.connection.reset();
+    this.cancelPublication();
     if (this.diagnosticPause) {
       const pause = this.diagnosticPause;
       this.diagnosticHistory.measure(
@@ -2210,11 +1885,9 @@ export class GameSession {
       this.diagnosticPause = undefined;
     }
     this.forgetCommandCatalog();
-    this.streamer?.cancelTransition();
     this.worldSounds.clear();
     this.pendingSpawnSound = false;
     this.liveItemOperation = undefined;
-    this.cancelPhysicsPreparation();
     this.respawnRequest.cancel();
     this.busRequest.cancel();
     this.reactionRequest.cancel();
@@ -2227,18 +1900,8 @@ export class GameSession {
     this.staticOperation.reset();
     this.removalOperation.reset();
     this.openedStaticActions.clear();
-    this.switchingPublication = false;
-    this.publicationTask = undefined;
-    this.publicationTarget = undefined;
-    this.livePublication = false;
-    this.liveManifestVerified = false;
-    this.layoutPredictionBlocked = false;
-    this.layoutHistoryCells.clear();
     this.layoutPauseStarted = undefined;
-    this.liveChangedCells.clear();
     this.pendingLayoutAck = undefined;
-    this.snapshotWait?.resolve();
-    this.snapshotWait = undefined;
     this.persistencePaused = false;
     this.hasAuthoritativeWorldState = false;
     this.weatherSnapPending = true;
@@ -2251,7 +1914,6 @@ export class GameSession {
     this.reactionRequest.reset();
     this.animationRequest.reset();
     this.chatRequest.reset();
-    if (!preserveRecovery) this.stopRecoveryCheck();
     this.predictor?.dispose();
     this.predictor = undefined;
     this.simulation = undefined;
@@ -2415,10 +2077,7 @@ export class GameSession {
     };
   }
   dispose(): void {
-    this.generation++;
     this.cleanup();
-    this.snapshotWait?.resolve();
-    this.snapshotWait = undefined;
     this.releaseWorldContext();
     this.verifiedBytes.dispose();
   }

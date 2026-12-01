@@ -5,6 +5,7 @@ import { buildWorld } from '../../tools/world-build/src/index.js';
 import { readWorldDirectory } from '../../apps/server/src/world-bundle.js';
 import { ItemStore } from '../../apps/server/src/items/store.js';
 import { createAuthoritativeWorld } from '../../packages/simulation/src/server.js';
+import { prepareFlatRingSource } from './flat-ring-source.js';
 import {
   initialItemState,
   itemSupportDistance,
@@ -17,6 +18,7 @@ export type StreamingItems = 'existing' | 'all-types';
 export interface StreamingFixtureOptions {
   content?: StreamingContent;
   items?: StreamingItems;
+  flatRingRelease?: string;
 }
 
 /** Server-owned spawn configuration in a separate hashed bundle, never client coordinates. */
@@ -32,8 +34,9 @@ export async function buildStreamingFixture(
     !['existing', 'all-types'].includes(itemProfile)
   )
     throw new Error('Unknown streaming content/item profile');
-  await cp('content', join(directory, 'content'), { recursive: true });
   const source = join(directory, `content/worlds/${content}/world.json`);
+  if (content === 'ring-block') await prepareFlatRingSource(directory);
+  else await cp('content', join(directory, 'content'), { recursive: true });
   const worldSource: WorldSource = JSON.parse(await readFile(source, 'utf8'));
   const vertices = [-750, -250, 250, 750].flatMap((x) => [-750, 250].map((z) => ({ x, z })));
   if (content === 'streaming-lab') {
@@ -57,8 +60,10 @@ export async function buildStreamingFixture(
   }
   await writeFile(source, JSON.stringify(worldSource));
   const worldDirectory = join(directory, 'world');
-  let manifest = await buildWorld(source, worldDirectory, { terrainRelease: false });
-  let { definition } = await readWorldDirectory(worldDirectory);
+  let baseDirectory = worldDirectory;
+  if (content === 'ring-block' && options.flatRingRelease) baseDirectory = options.flatRingRelease;
+  else await buildWorld(source, worldDirectory, { terrainRelease: false });
+  let { definition, manifest } = await readWorldDirectory(baseDirectory);
   const control = definition.initialItems.find((item) => item.typeId === 'wooden-crate');
   if (!control) throw new Error('Crowd fixture requires a recorded wooden-crate seed');
   const physics = await createAuthoritativeWorld({ ...definition, initialItems: [] });

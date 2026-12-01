@@ -7,7 +7,8 @@ import { itemShapeParts, type ItemType } from '@su/contracts';
 import { createBeveledBox } from './beveled-box';
 
 /** One mesh and one material per instance, also used by the placement preview. */
-export function createItemMesh(name: string, type: ItemType, scene: Scene): Mesh {
+export function createItemMesh(name: string, type: ItemType | undefined, scene: Scene): Mesh {
+  if (!type) return MeshBuilder.CreateBox(name, { size: 0.35 }, scene);
   const meshes: Mesh[] = [];
   const paint = (mesh: Mesh, color: string) => {
     const rgb = Color3.FromHexString(color);

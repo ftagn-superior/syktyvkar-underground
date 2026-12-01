@@ -66,6 +66,7 @@ type Transition = {
   changed: Set<string>;
   cells?: Map<string, Cell>;
   controller: AbortController;
+  onCommit?: () => void;
   resolve: () => void;
   reject: (error: unknown) => void;
   startedAt: number;
@@ -185,7 +186,11 @@ export class CellStreamer {
   }
 
   /** Prepare a new immutable context; pump() applies its ownership delta between physics steps. */
-  transition(manifest: WorldManifest, resources: VerifiedResources): Promise<void> {
+  transition(
+    manifest: WorldManifest,
+    resources: VerifiedResources,
+    onCommit?: () => void,
+  ): Promise<void> {
     if (this.disposed) return Promise.reject(new Error('Cell streamer disposed'));
     if (this.pendingTransition)
       return Promise.reject(new Error('Publication transition already active'));
@@ -220,6 +225,7 @@ export class CellStreamer {
       context: Object.freeze({ manifest, resources }),
       changed,
       controller: new AbortController(),
+      onCommit,
       resolve,
       reject,
       startedAt: this.clock(),
@@ -566,6 +572,7 @@ export class CellStreamer {
       this.transitionPrepared = false;
       this.pendingTransition = undefined;
       this.refresh();
+      transition.onCommit?.();
       transition.resolve();
     } catch (error) {
       this.terminalError = String(error);

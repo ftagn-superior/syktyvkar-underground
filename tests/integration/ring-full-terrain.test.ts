@@ -1,7 +1,14 @@
-import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { sampleTerrain, type TerrainGrid } from '../../packages/contracts/src/index.js';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  canonicalJson,
+  sampleTerrain,
+  validateWorldLayoutSnapshot,
+  type TerrainGrid,
+  type WorldLayoutSnapshot,
+} from '../../packages/contracts/src/index.js';
 import { planSupportPlacement } from '../../packages/terrain-build/src/supports.js';
 import { patchRange, rectangle, terrainPatch } from '../../packages/terrain-build/src/terrain.js';
 import {
@@ -9,12 +16,14 @@ import {
   type FullRingTerrainConfig,
 } from '../../tools/world-build/src/ring-full-terrain.js';
 import { ringTerrainGridStatistics } from '../../tools/world-build/src/ring-terrain-candidate.js';
-import { readRevalidatedFullGridFixture } from '../helpers/revalidated-ring-grids.js';
+import {
+  hasHistoricalRingLayout,
+  readRevalidatedFullGridFixture,
+} from '../helpers/revalidated-ring-grids.js';
 
-// The saved user export is intentionally untracked. Dataset checks are mandatory when it is present;
-// The fixture verifies its exact pinned SHA before any actual-owner assertions.
-describe.skipIf(!existsSync('data/map-layout.json'))(
-  'full-map terrain with exact saved export (requires data/map-layout.json)',
+// SU_TEST_HISTORICAL_MAP_LAYOUT points to the exact, untracked export from S-45.
+describe.skipIf(!hasHistoricalRingLayout)(
+  'full-map terrain with the original published geography from the S-45 export',
   () => {
     let inputs: Awaited<ReturnType<typeof readRevalidatedFullGridFixture>>;
     let ready: TerrainGrid;
@@ -109,115 +118,120 @@ describe.skipIf(!existsSync('data/map-layout.json'))(
       }
       expect(counts).toEqual({ buildings: 136, kits: 2389, anchors: 1184 });
     });
-
-    it('requires an explicit decision for every formerly edited pilot owner', () => {
-      const config = structuredClone(inputs.config);
-      config.buildingPads.replacement.retiredOwners.pop();
-      expect(() => generate(config)).toThrow('Unexplained pilot intervention');
-    });
-
-    it('rejects overlapping incompatible planes for distinct saved owners', () => {
-      const config = structuredClone(inputs.config);
-      config.additionalPads = ['wall-7c32a4ceec13672d9c54', 'wall-a5624cad1554188046ad'].map(
-        (id, index) => ({
-          id: `conflict-${index}`,
-          ownerIds: [id],
-          levelMetres: 9 + index,
-          plateauMarginMetres: 6,
-          blendWidthMetres: 64,
-          reason: 'Explicit conflicting test planes',
-        }),
-      );
-      expect(() => generate(config)).toThrow('Conflicting full pad planes');
-    });
   },
 );
 
-describe('full-map pure structural fixtures (no local export required)', () => {
-  it('uses rotated structural components and preserves holes and unaffected source nodes', () => {
-    const base: TerrainGrid = {
+describe('terrain pads from a saved layout fixture', () => {
+  const base: TerrainGrid = {
+    formatVersion: 1,
+    origin: { x: -12, z: -12 },
+    spacing: 1,
+    columns: 25,
+    rows: 25,
+    heights: Array(625).fill(0),
+    bottom: -4,
+  };
+  const owner = {
+    entityId: 'rotated-owner',
+    assetId: 'courtyard',
+    position: { x: 0, y: 0, z: 0 },
+    rotation: { x: 0, y: Math.sin(Math.PI / 8), z: 0, w: Math.cos(Math.PI / 8) },
+    enabled: true,
+    instanceRevision: 1,
+  };
+  const rule = {
+    kind: 'foundation-v2' as const,
+    assetId: 'courtyard',
+    jointY: 0,
+    clearance: 0.02,
+    burial: 0.1,
+    color: '#777777',
+    components: [{ outline: rectangle(0, 0, 12, 12), holes: [rectangle(0, 0, 7, 7)] }],
+  };
+  let directory: string;
+  let layout: WorldLayoutSnapshot;
+  beforeAll(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'su-terrain-map-layout-'));
+    const file = join(directory, 'map-layout.json');
+    const snapshot: WorldLayoutSnapshot = {
       formatVersion: 1,
-      origin: { x: -12, z: -12 },
-      spacing: 1,
-      columns: 25,
-      rows: 25,
-      heights: Array(625).fill(0),
-      bottom: -4,
+      worldId: 'fixture',
+      assetReleaseVersion: 'a'.repeat(64),
+      seedVersion: 'b'.repeat(64),
+      revision: 1,
+      instances: [owner, { ...owner, entityId: 'second-owner', position: { x: 1, y: 0, z: 0 } }],
     };
-    const owner = {
-      entityId: 'rotated-owner',
-      assetId: 'courtyard',
-      position: { x: 0, y: 0, z: 0 },
-      rotation: { x: 0, y: Math.sin(Math.PI / 8), z: 0, w: Math.cos(Math.PI / 8) },
-      enabled: true,
-      instanceRevision: 1,
-    };
-    const rule = {
-      kind: 'foundation-v2' as const,
-      assetId: 'courtyard',
-      jointY: 0,
-      clearance: 0.02,
-      burial: 0.1,
-      color: '#777777',
-      components: [{ outline: rectangle(0, 0, 12, 12), holes: [rectangle(0, 0, 7, 7)] }],
-    };
-    const config: FullRingTerrainConfig = {
-      formatVersion: 1,
-      status: 'explicit-unapplied-full-terrain-pads',
-      sourceGrid: 'full-grid-4m.json',
-      sourceGridSha256: '0'.repeat(64),
-      sourceExportSha256: '0'.repeat(64),
-      buildingPads: {
-        file: 'ring-pads.json',
-        sha256: '0'.repeat(64),
-        replacement: { reason: 'Fixture', clusters: [], gradeCorrections: [], retiredOwners: [] },
-      },
-      publicPads: { file: 'public-space-pads.json', sha256: '0'.repeat(64), levelOverrides: [] },
-      additionalPads: [
-        {
-          id: 'courtyard-pad',
-          ownerIds: [owner.entityId],
-          levelMetres: 2,
-          plateauMarginMetres: 1.5,
-          blendWidthMetres: 1,
-          reason: 'Fixture actual rotated courtyard',
-        },
-      ],
-    };
-    const result = generateFullRingTerrain(
-      base,
-      [],
-      [rule],
+    await writeFile(file, canonicalJson(snapshot));
+    const decoded: unknown = JSON.parse(await readFile(file, 'utf8'));
+    validateWorldLayoutSnapshot(decoded);
+    layout = decoded;
+  });
+  afterAll(async () => {
+    if (directory) await rm(directory, { recursive: true, force: true });
+  });
+  const config: FullRingTerrainConfig = {
+    formatVersion: 1,
+    status: 'explicit-unapplied-full-terrain-pads',
+    sourceGrid: 'full-grid-4m.json',
+    sourceGridSha256: '0'.repeat(64),
+    sourceExportSha256: '0'.repeat(64),
+    buildingPads: {
+      file: 'ring-pads.json',
+      sha256: '0'.repeat(64),
+      replacement: { reason: 'Fixture', clusters: [], gradeCorrections: [], retiredOwners: [] },
+    },
+    publicPads: { file: 'public-space-pads.json', sha256: '0'.repeat(64), levelOverrides: [] },
+    additionalPads: [
       {
-        formatVersion: 1,
-        worldId: 'fixture',
-        assetReleaseVersion: '0'.repeat(64),
-        seedVersion: '0'.repeat(64),
-        revision: 0,
-        instances: [owner],
-      },
-      {
-        formatVersion: 1,
-        status: 'selected-unapplied-explicit-pads',
-        sourceGrid: 'fixture-grid.json',
-        sourceGridSha256: '0'.repeat(64),
-        supportRulesSha256: '0'.repeat(64),
+        id: 'courtyard-pad',
+        ownerIds: [owner.entityId],
+        levelMetres: 2,
+        plateauMarginMetres: 1.5,
         blendWidthMetres: 1,
-        forecourt: {
-          ownerId: 'unused',
-          outline: rectangle(0, 0, 1, 1).map(([x, z]): [number, number] => [x, z]),
-        },
-        placements: [],
-        clusters: [],
-        gradeCorrections: [],
-        plateauMarginMetres: 2,
+        reason: 'Fixture actual rotated courtyard',
       },
-      { pads: [] },
-      config,
-    );
+    ],
+  };
+  const inherited: Parameters<typeof generateFullRingTerrain>[4] = {
+    formatVersion: 1,
+    status: 'selected-unapplied-explicit-pads',
+    sourceGrid: 'fixture-grid.json',
+    sourceGridSha256: '0'.repeat(64),
+    supportRulesSha256: '0'.repeat(64),
+    blendWidthMetres: 1,
+    forecourt: {
+      ownerId: 'unused',
+      outline: rectangle(0, 0, 1, 1).map(([x, z]): [number, number] => [x, z]),
+    },
+    placements: [],
+    clusters: [],
+    gradeCorrections: [],
+    plateauMarginMetres: 2,
+  };
+  const generate = (settings = config, pilot = inherited) =>
+    generateFullRingTerrain(base, [], [rule], layout, pilot, { pads: [] }, settings);
+
+  it('uses rotated structural components and preserves holes and unaffected source nodes', () => {
+    const result = generate();
     expect(sampleTerrain(result, 0, 0)!.height).toBe(0);
     expect(sampleTerrain(result, 4, -4)!.height).toBe(2);
     expect(sampleTerrain(result, 12, 12)!.height).toBe(0);
     expect(base.heights.every((h) => h === 0)).toBe(true);
+  });
+
+  it('requires an explicit decision for every formerly edited pilot owner', () => {
+    const pilot = {
+      ...inherited,
+      placements: [owner],
+    };
+    expect(() => generate(config, pilot)).toThrow('Unexplained pilot intervention');
+  });
+
+  it('rejects overlapping incompatible planes for distinct saved owners', () => {
+    const [first] = config.additionalPads;
+    const second = { ...first, id: 'other-pad', ownerIds: ['second-owner'], levelMetres: 3 };
+    expect(() => generate({ ...config, additionalPads: [first, second] })).toThrow(
+      'Conflicting full pad planes',
+    );
   });
 });

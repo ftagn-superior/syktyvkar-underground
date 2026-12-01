@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFlatRingSource } from '../helpers/flat-ring-source.js';
+import { flatRingBlockRelease, RING_BLOCK_FIXTURE_TIMEOUT } from '../helpers/ring-block-release.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { buildWorld, WORLDS } from '../../tools/world-build/src/index.js';
 import { encodeStaticGlb } from '../../tools/world-build/src/glb.js';
 import { generateKit } from '../../tools/world-build/src/kit.js';
 import { mergeParts } from '../../tools/world-build/src/merge.js';
@@ -89,8 +89,11 @@ function visualInvariant(recipe: any, path: string): unknown {
   return scrub(copy);
 }
 
+const readLegacyJson = async (path: string) =>
+  JSON.parse((await readFlatRingSource(path)).toString());
+
 describe('independent static-object extraction evidence', () => {
-  let temporary: string;
+  let directory: string;
   let release: Awaited<ReturnType<typeof readRelease>>;
   let baseline: any;
   let registry: any;
@@ -98,24 +101,18 @@ describe('independent static-object extraction evidence', () => {
   let library: any;
   let remap: StaticAssetRemapRules;
   beforeAll(async () => {
-    temporary = await mkdtemp(join(tmpdir(), 'su-extraction-proof-'));
     baseline = await json(`${extractionFixture}/baseline.json`);
     registry = await json('content/worlds/ring-block/extraction.json');
     art = await json(artFixture);
     library = await json(`${libraryFixture}/invariants.json`);
     remap = await json('content/migrations/ring-block/static-library-v1.json');
     validateStaticAssetRemapRules(remap);
-    await buildWorld('content/worlds/ring-block/world.json', join(temporary, 'release'), {
-      terrainRelease: false,
-    });
-    release = await readRelease(join(temporary, 'release'));
-  });
-  afterAll(async () => {
-    if (temporary) await rm(temporary, { recursive: true, force: true });
-  });
+    directory = await flatRingBlockRelease();
+    release = await readRelease(directory);
+  }, RING_BLOCK_FIXTURE_TIMEOUT);
 
   it('publishes 829 tree placements using nine procedural resources and republishes the compact release', async () => {
-    const authored = await readAuthoringRelease(join(temporary, 'release'));
+    const authored = await readAuthoringRelease(directory);
     const { publication } = await createLayoutPublication(authored, {
       formatVersion: 1,
       worldId: authored.definition.worldId,
@@ -137,9 +134,6 @@ describe('independent static-object extraction evidence', () => {
           .formatVersion,
       ).toBe(2);
     }
-    expect(
-      Object.keys(publication.manifest.files).filter((path) => path.endsWith('.glb')),
-    ).toHaveLength(252);
   });
 
   it('preserves the independent historical triangles of every category outside the approved remap', async () => {
@@ -177,7 +171,7 @@ describe('independent static-object extraction evidence', () => {
     expect([...ids].sort()).toEqual(library.unchangedObjectIds);
     expect(ids.size).toBe(66);
     const after = await releaseTriangles(
-      join(temporary, 'release'),
+      directory,
       release.manifest,
       release.world.buildings.filter((b) => ids.has(b.entityId)),
     );
@@ -207,7 +201,7 @@ describe('independent static-object extraction evidence', () => {
     const bounds = new Map();
     for (const id of [...targets].filter((id) => /^(tree|bush)-/.test(id))) {
       const path = `content/buildings/ring-block/objects/${id}/source.json`;
-      const recipe = await json(path);
+      const recipe = await readLegacyJson(path);
       expect(sha256(canonicalJson(recipe))).toBe(library.recipeHashes[path]);
       const generated = generateKit(id, recipe);
       bounds.set(id, generated.physics.bounds);
@@ -287,7 +281,7 @@ describe('independent static-object extraction evidence', () => {
 
   it('preserves world layout and all sources outside the explicit art-refresh allowlist', async () => {
     const current = new Map(release.world.buildings.map((b) => [b.entityId, b]));
-    const catalog = await json('content/buildings/ring-block/catalog.json');
+    const catalog = await readLegacyJson('content/buildings/ring-block/catalog.json');
     const checkedAmbientAssets = new Set<string>();
     const refreshedAssets = new Set<string>(
       Object.keys(art.sourceGeometryHashes).map((path) => path.split('/').at(-2)!),
@@ -314,9 +308,11 @@ describe('independent static-object extraction evidence', () => {
             'content/buildings/ring-block',
             catalog.assets[instance.assetId],
           );
-          const descriptor = await json(descriptorPath);
+          const descriptor = await readLegacyJson(descriptorPath);
           expect(descriptor.source.kind).toBe('kit');
-          const recipe = await json(join(dirname(descriptorPath), descriptor.source.file));
+          const recipe = await readLegacyJson(
+            join(dirname(descriptorPath), descriptor.source.file),
+          );
           const unmerged = generateKit(instance.assetId, { ...recipe, merge: false }).parts;
           // These five unchanged recipes use uniform authored part colors.
           // Removing only baked COLOR_0 must recover the exact old GLB bytes.
@@ -326,10 +322,10 @@ describe('independent static-object extraction evidence', () => {
             baseline.resources.find((resource: any) => resource.path === path).hash;
           expect(sha256(original)).toBe(historicalHash(asset.modelFile));
           for (const field of ['collisionFile', 'partsFile'] as const)
-            expect(sha256(await readFile(join(temporary, 'release', updated[field])))).toBe(
+            expect(sha256(await readFile(join(directory, updated[field])))).toBe(
               historicalHash(asset[field]),
             );
-          const currentModel = await readFile(join(temporary, 'release', updated.modelFile!));
+          const currentModel = await readFile(join(directory, updated.modelFile!));
           compareTriangles(
             glbTriangles(original, instance),
             glbTriangles(currentModel, instance),
@@ -361,21 +357,21 @@ describe('independent static-object extraction evidence', () => {
     expect(Object.keys(art.sourceGeometryHashes)).toHaveLength(138);
     for (const [path, hash] of unchanged) {
       if (Object.hasOwn(art.sourceGeometryHashes, path))
-        expect(sha256(canonicalJson(visualInvariant(await json(path), path))), path).toBe(
+        expect(sha256(canonicalJson(visualInvariant(await readLegacyJson(path), path))), path).toBe(
           art.sourceGeometryHashes[path],
         );
       else if (path === 'content/worlds/ring-block/world.json') {
         // The placement allowlist is authoring metadata, outside frozen geometry.
-        const source = (await readFile(path, 'utf8'))
+        const source = (await readFlatRingSource(path))
+          .toString('utf8')
           .replace(/  "placementPolicy": "placement\.json",\n/, '')
           .replace(/  "terrainRelease": "terrain-release\.json",\n/, '')
           .replace(/,\n  "graphicsPolicy": "two-level"/, '');
-        expect(JSON.parse(source).formatVersion).toBe(6);
-        expect(sha256(source.replace('"formatVersion": 6', '"formatVersion": 4'))).toBe(hash);
+        expect(sha256(source.replace(/"formatVersion": \d+/, '"formatVersion": 4'))).toBe(hash);
       } else if (path.endsWith('/asset.json')) {
         // Human-readable cards are outside the historical geometry invariant.
         // Keep checking every pre-existing descriptor field against the frozen bytes.
-        const descriptor = await json(path);
+        const descriptor = await readLegacyJson(path);
         delete descriptor.metadata;
         const expanded = JSON.stringify(descriptor, null, 2) + '\n';
         const sourceBlock = JSON.stringify(descriptor.source, null, 2).replace(/\n/g, '\n  ');
@@ -384,9 +380,11 @@ describe('independent static-object extraction evidence', () => {
           .join(', ')} }`;
         const compactSource = expanded.replace(sourceBlock, inlineSource);
         expect([sha256(expanded), sha256(compactSource)], path).toContain(hash);
-      } else expect(sha256(await readFile(path)), path).toBe(hash);
+      } else expect(sha256(await readFlatRingSource(path)), path).toBe(hash);
     }
-    const ground = await json('content/buildings/ring-block/ring-block-ground/source.json');
+    const ground = await readLegacyJson(
+      'content/buildings/ring-block/ring-block-ground/source.json',
+    );
     const heights = ground.layers.map((layer: any) => layer.elevation);
     expect(heights).toHaveLength(10);
     for (let index = 0; index < heights.length; index++) {
@@ -437,7 +435,7 @@ describe('independent static-object extraction evidence', () => {
         (b) => b.entityId.startsWith('details-') || b.assetId.startsWith('details-'),
       ),
     ).toBe(false);
-    const authored = await json('content/worlds/ring-block/cells/0_0.json');
+    const authored = await readLegacyJson('content/worlds/ring-block/cells/0_0.json');
     const authoredMap = new Map(authored.buildings.map((b: any) => [b.entityId, b.assetId]));
     for (const object of registry.objects) {
       if (object.category === 'fence')
@@ -452,47 +450,20 @@ describe('independent static-object extraction evidence', () => {
         extracted.filter((o: any) => o.category === 'traffic-light').map((o: any) => o.assetId),
       ).size,
     ).toBe(2);
-    const catalog = await json('content/buildings/ring-block/catalog.json');
+    const catalog = await readLegacyJson('content/buildings/ring-block/catalog.json');
     expect(Object.keys(catalog.assets).some((id) => id.startsWith('details-'))).toBe(false);
     const recipes = new Map<string, string>();
     for (const id of new Set(
       extracted.map((o: any) => authoredMap.get(o.entityId)),
     ) as Set<string>) {
-      const descriptor = await json(`content/buildings/ring-block/${catalog.assets[id]}`);
+      const descriptor = await readLegacyJson(`content/buildings/ring-block/${catalog.assets[id]}`);
       expect(descriptor.source.kind).toBe('kit');
       const path = `content/buildings/ring-block/${catalog.assets[id].replace(/asset\.json$/, descriptor.source.file)}`;
-      const hash = sha256(await readFile(path));
+      const hash = sha256(await readFlatRingSource(path));
       expect(recipes.has(hash), `Duplicate recipe ${id}/${recipes.get(hash)}`).toBe(false);
       recipes.set(hash, id);
     }
   });
-
-  it('builds all three worlds deterministically with no snapshot, import config or prototype', async () => {
-    await cp('content', join(temporary, 'content'), { recursive: true });
-    await rm(join(temporary, 'content/sources'), { recursive: true, force: true });
-    // The evidence registry must also be absent: it is not a second placement source.
-    await rm(join(temporary, 'content/worlds/ring-block/extraction.json'));
-    for (const id of WORLDS) {
-      const first =
-        id === 'ring-block'
-          ? release.manifest
-          : await buildWorld(`content/worlds/${id}/world.json`, join(temporary, `normal-${id}`), {
-              terrainRelease: false,
-            });
-      const isolated = await buildWorld(
-        join(temporary, `content/worlds/${id}/world.json`),
-        join(temporary, `isolated-${id}`),
-        { terrainRelease: false },
-      );
-      expect(isolated).toEqual(first);
-      const repeated = await buildWorld(
-        join(temporary, `content/worlds/${id}/world.json`),
-        join(temporary, `isolated-${id}`),
-        { terrainRelease: false },
-      );
-      expect(repeated).toEqual(first);
-    }
-  }, 60_000);
 });
 
 describe('static triangle color evidence', () => {

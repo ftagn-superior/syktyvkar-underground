@@ -18,25 +18,37 @@ interface WorldInteractionHost {
   onMapClose(): void;
 }
 
+const BUS_NETWORK_RETRY_MS = 5_000;
+
+export function createBusNetworkLoader() {
+  type Entry = { worldId: string; network?: BusNetwork; retryAt: number };
+  let cached: Entry | undefined;
+  return (worldId: string | undefined): BusNetwork | undefined => {
+    if (!worldId) return;
+    if (cached?.worldId !== worldId || performance.now() >= cached.retryAt) {
+      const entry: Entry = { worldId, retryAt: Infinity };
+      cached = entry;
+      void fetch('/api/bus-network', { cache: 'no-store' })
+        .then((response) => {
+          if (!response.ok) throw new Error(`Bus network: HTTP ${response.status}`);
+          return response.json();
+        })
+        .then((value) => {
+          entry.network = validateBusNetwork(value);
+        })
+        .catch(() => {
+          entry.retryAt = performance.now() + BUS_NETWORK_RETRY_MS;
+        });
+    }
+    return cached.network;
+  };
+}
+
 /** Binds replicated objects and the current world's transit network to the contextual prompt. */
 export function createWorldInteractions(host: WorldInteractionHost) {
   const { session, inventory } = host;
-  let cached: { worldId: string; network?: BusNetwork } | undefined;
-  function network(): BusNetwork | undefined {
-    const worldId = session.definition?.worldId;
-    if (!worldId) return;
-    if (cached?.worldId !== worldId) {
-      const entry: { worldId: string; network?: BusNetwork } = { worldId };
-      cached = entry;
-      void fetch('/api/bus-network')
-        .then((response) => (response.ok ? response.json() : undefined))
-        .then((value) => {
-          if (value !== undefined) entry.network = validateBusNetwork(value);
-        })
-        .catch(() => undefined);
-    }
-    return cached.network;
-  }
+  const loadNetwork = createBusNetworkLoader();
+  const network = () => loadNetwork(session.definition?.worldId);
   const map = new BusMapPanel({
     network,
     bounds: () => {

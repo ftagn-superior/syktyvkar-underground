@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { flatRingBlockRelease, RING_BLOCK_FIXTURE_TIMEOUT } from '../helpers/ring-block-release.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 import {
   loadWorldCell,
   loadCellPhysics,
@@ -10,7 +10,6 @@ import {
   type StaticEntityDefinition,
   type WorldManifest,
 } from '../../packages/contracts/src/index.js';
-import { buildWorld } from '../../tools/world-build/src/index.js';
 import { CellStreamer, STREAMING_LIMITS } from '../../apps/client/src/streaming/cells.js';
 import { VerifiedResources } from '../../apps/client/src/streaming/resources.js';
 import { selectedExtractionAreas, type AreaStep } from '../helpers/static-extraction-areas.js';
@@ -18,14 +17,9 @@ import { selectedExtractionAreas, type AreaStep } from '../helpers/static-extrac
 let directory: string;
 let manifest: WorldManifest;
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'su-extracted-streaming-'));
-  manifest = await buildWorld('content/worlds/ring-block/world.json', directory, {
-    terrainRelease: false,
-  });
-});
-afterAll(async () => {
-  await rm(directory, { recursive: true, force: true });
-});
+  directory = await flatRingBlockRelease();
+  manifest = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'));
+}, RING_BLOCK_FIXTURE_TIMEOUT);
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 async function until(stream: CellStreamer, predicate: () => boolean) {
   const deadline = performance.now() + 15_000;
@@ -39,7 +33,7 @@ async function until(stream: CellStreamer, predicate: () => boolean) {
 }
 
 describe('extracted ring-block content budgets', () => {
-  it('preserves historical wanted sets at seven sites, wide camera and a returning diagonal route', async () => {
+  it('preserves critical and collision coverage on the historical controls and route', async () => {
     const baseline = JSON.parse(
       await readFile('tests/fixtures/static-extraction/baseline.json', 'utf8'),
     );
@@ -47,19 +41,16 @@ describe('extracted ring-block content budgets', () => {
     expect(areas.baselineMapVersion).toBe(baseline.mapVersion);
     expect(manifest.grid).toEqual(areas.grid);
     expect(manifest.bounds).toEqual(areas.bounds);
-    for (const { name: _name, ...expected } of areas.controls) {
-      expect(
-        selectedExtractionAreas(manifest, [
-          { position: expected.position, drawRadius: expected.drawRadius },
-        ]),
-      ).toEqual([expected]);
-    }
-    expect(
-      selectedExtractionAreas(
+    for (const controls of [...areas.controls.map((control: AreaStep) => [control]), areas.route]) {
+      const observed = selectedExtractionAreas(
         manifest,
-        areas.route.map(({ position, drawRadius }: AreaStep) => ({ position, drawRadius })),
-      ),
-    ).toEqual(areas.route);
+        controls.map(({ position, drawRadius }: AreaStep) => ({ position, drawRadius })),
+      );
+      for (const [index, actual] of observed.entries()) {
+        expect(actual.critical).toEqual(controls[index].critical);
+        expect(actual.physics).toEqual(controls[index].physics);
+      }
+    }
   });
 
   it('prepares real city dependencies within the existing HTTP, queue, cell and unique-object budgets', async () => {

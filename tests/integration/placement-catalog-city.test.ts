@@ -1,5 +1,6 @@
+import { flatRingBlockRelease, RING_BLOCK_FIXTURE_TIMEOUT } from '../helpers/ring-block-release.js';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, type Room } from '@colyseus/sdk';
@@ -16,7 +17,6 @@ import {
 import type { WorldState } from '../../packages/protocol/src/index.js';
 import type { AuthoritativeWorld } from '../../packages/simulation/src/server.js';
 import { StaticLayoutStore } from '../../apps/server/src/layout/store.js';
-import { buildWorld } from '../../tools/world-build/src/index.js';
 import { createGameServer } from '../helpers/game-server.js';
 import {
   createAccountFixture,
@@ -38,20 +38,20 @@ it.skipIf(!process.env.SU_TEST_DATABASE_URL)(
   'persists all 22 selected city assets beyond 2048 objects and replays after policy changes or disabling',
   async () => {
     const temporary = await mkdtemp(join(tmpdir(), 'su-placement-city-'));
-    const worldDirectory = join(temporary, 'world');
+    const modelCatalogDirectory = join(temporary, 'model-catalog');
     const fixture = await createAccountFixture(process.env.SU_TEST_DATABASE_URL!);
     let app: Awaited<ReturnType<typeof createGameServer>> | undefined;
     const rooms: Room<WorldState>[] = [];
     const rate = vi.spyOn(StaticLayoutStore.prototype, 'gameRateLimited').mockResolvedValue(false);
     try {
-      await buildWorld('content/worlds/ring-block/world.json', worldDirectory, {
-        terrainRelease: false,
-      });
+      const worldDirectory = await flatRingBlockRelease();
+      await cp(join(worldDirectory, 'model-catalog'), modelCatalogDirectory, { recursive: true });
       const start = async () => {
         app = await createGameServer({
           port: 0,
           accounts: fixture,
           worldDirectory,
+          modelCatalogDirectory,
           prepareTimeoutMs: 3000,
         });
         fixture.config.publicOrigin = app.url;
@@ -161,7 +161,7 @@ it.skipIf(!process.env.SU_TEST_DATABASE_URL)(
       await Promise.all(rooms.splice(0).map((room) => room.leave()));
       await app!.close();
       app = undefined;
-      const policyPath = join(worldDirectory, 'model-catalog/placement-policy.json');
+      const policyPath = join(modelCatalogDirectory, 'placement-policy.json');
       const policy = JSON.parse(await readFile(policyPath, 'utf8'));
       policy.assetIds = policy.assetIds.filter((assetId: string) => assetId !== original.assetId);
       await writeFile(policyPath, JSON.stringify(policy));
@@ -205,7 +205,7 @@ it.skipIf(!process.env.SU_TEST_DATABASE_URL)(
       await app!.close();
       app = undefined;
       // A no-policy build disables new placement, while successful durable operations remain replayable.
-      const indexPath = join(worldDirectory, 'model-catalog/index.json');
+      const indexPath = join(modelCatalogDirectory, 'index.json');
       const index = JSON.parse(await readFile(indexPath, 'utf8'));
       delete index.placementPolicy;
       await writeFile(indexPath, JSON.stringify(index));
@@ -262,5 +262,5 @@ it.skipIf(!process.env.SU_TEST_DATABASE_URL)(
       await rm(temporary, { recursive: true, force: true });
     }
   },
-  180_000,
+  RING_BLOCK_FIXTURE_TIMEOUT + 180_000,
 );

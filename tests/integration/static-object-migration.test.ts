@@ -1,18 +1,14 @@
+import { flatRingBlockRelease, RING_BLOCK_FIXTURE_TIMEOUT } from '../helpers/ring-block-release.js';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ItemStore, worldCompatibility } from '../../apps/server/src/items/store.js';
 import type { WorldDefinition } from '../../packages/contracts/src/index.js';
-import { buildWorld } from '../../tools/world-build/src/index.js';
 import { createDatabaseFixture } from '../helpers/database-fixture.js';
 import { oldExtractionWorld, readRelease } from '../helpers/static-extraction.js';
 
 describe.skipIf(!process.env.SU_TEST_DATABASE_URL)(
   'saved items across static object extraction',
   () => {
-    let directory: string;
     let oldDefinition: WorldDefinition;
     let newDefinition: WorldDefinition;
     let fixture: Awaited<ReturnType<typeof createDatabaseFixture>>;
@@ -23,11 +19,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)(
       // The old input is the independently recorded, pre-conversion release, including
       // its original compound detail models. The new input is the actual current map.
       oldDefinition = await oldExtractionWorld();
-      directory = await mkdtemp(join(tmpdir(), 'su-extraction-migration-'));
-      await buildWorld('content/worlds/ring-block/world.json', directory, {
-        terrainRelease: false,
-      });
-      newDefinition = (await readRelease(directory)).world;
+      newDefinition = (await readRelease(await flatRingBlockRelease())).world;
       expect(oldDefinition.buildings.filter((i) => i.entityId.startsWith('details-'))).toHaveLength(
         134,
       );
@@ -41,7 +33,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)(
           seedId: 'extraction-inventory-crate',
           position: { x: 12.5, y: 0.52, z: 9 },
         });
-    }, 60_000);
+    }, RING_BLOCK_FIXTURE_TIMEOUT);
 
     beforeEach(async () => {
       fixture = await createDatabaseFixture();
@@ -52,10 +44,6 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)(
     afterEach(async () => {
       for (const value of stores.splice(0)) await value.close();
       await fixture?.close();
-    });
-
-    afterAll(async () => {
-      if (directory) await rm(directory, { recursive: true, force: true });
     });
 
     function store(definition: WorldDefinition) {

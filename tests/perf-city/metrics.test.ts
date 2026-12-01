@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SessionHistory } from '../../apps/client/src/diagnostics/session-history.js';
 import { gpuCoverage, measure, stats, type Probe, type Window } from './metrics.js';
 import { schedule } from './options.js';
-import { counterIntervals } from './cpu.js';
+import { counterIntervals, profileSamples } from './cpu.js';
 import { distanceComparable, distribution } from './series.js';
 
 describe('perf-city measurements', () => {
@@ -186,4 +186,35 @@ describe('perf-city measurements', () => {
       counterIntervals([first, sample(10250, 2500000n, 1010000n, 500, 'pid-reused')], 8)[0].chrome,
     ).toMatchObject({ usage: null, exitedProcesses: [3], missingCurrentPids: [3] });
   });
+});
+
+it('reads ProfileChunk events from the sampler thread for the renderer Profile id', () => {
+  const renderer = { pid: 7, tid: 71, ts: 11000, ph: 'P', id: '0x1' };
+  const makeChunk = (tid: number, id: string, functionName: string) => ({
+    ...renderer,
+    tid,
+    id,
+    name: 'ProfileChunk',
+    ts: 13000,
+    args: {
+      data: {
+        cpuProfile: {
+          nodes: [{ id: 8, callFrame: { functionName, lineNumber: 23 } }],
+          samples: [8],
+        },
+        timeDeltas: [2000],
+      },
+    },
+  });
+  const result = profileSamples(
+    [
+      { ...renderer, name: 'Profile' },
+      makeChunk(220, '0x1', 'reconcileNear'),
+      makeChunk(221, '0x2', 'unrelated'),
+    ],
+    7,
+    71,
+    1,
+  );
+  expect(result).toEqual([{ startMs: 10, endMs: 12, name: 'reconcileNear', line: 24, url: null }]);
 });

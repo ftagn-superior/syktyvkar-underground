@@ -1,6 +1,6 @@
 import type { Browser, CDPSession } from 'playwright';
 import { createWriteStream } from 'node:fs';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -136,6 +136,7 @@ export async function startCpu(
             )
               await stopChild(sampler);
             const result = await sampler.exited;
+            await rm(samplerStop, { force: true });
             if (result.code !== 0 && !samplerIssue)
               samplerIssue = 'Windows CPU sampler exited early; see counters.log';
           }
@@ -337,9 +338,10 @@ function traceSpans(events: TraceEvent[], pid: number, tid: number, offsetMs: nu
   return spans;
 }
 
-function profileSamples(events: TraceEvent[], pid: number, tid: number, offsetMs: number) {
+export function profileSamples(events: TraceEvent[], pid: number, tid: number, offsetMs: number) {
   const profiles = events.filter((e) => e.pid === pid && e.tid === tid && e.name === 'Profile');
-  const chunks = events.filter((e) => e.pid === pid && e.tid === tid && e.name === 'ProfileChunk');
+  // Chrome emits Profile on the sampled thread and ProfileChunk on its sampling worker.
+  const chunks = events.filter((e) => e.pid === pid && e.name === 'ProfileChunk');
   const samples: (Span & { name: string; url: string | null; line: number | null })[] = [];
   for (const head of profiles) {
     const parts = chunks.filter((e) => e.id === head.id).sort((a, b) => a.ts - b.ts);

@@ -259,6 +259,10 @@ function renderPassport(
     pitch: r.camera.pitch,
     beta: r.camera.beta,
     fov: r.camera.fov,
+    minZ: r.camera.minZ,
+    maxZ: r.camera.maxZ,
+    halfWidth: r.camera.halfWidth,
+    halfHeight: r.camera.halfHeight,
     hour: r.hour,
     weather: r.weather,
     timeFixed: renderSample?.fields.timeFixed ?? null,
@@ -574,6 +578,7 @@ export async function runBrowser(
       (!cpuResult.logicalCountersAvailable ||
         cpuResult.traceIssue ||
         cpuResult.traceDataLoss ||
+        cpuResult.profileSamples === null ||
         (cpuResult.traceClockSpreadMs ?? Infinity) > 1 ||
         cpuResult.utcClockDriftMs > 5)
     )

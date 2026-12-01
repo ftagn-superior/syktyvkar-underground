@@ -89,9 +89,7 @@ async function main(signal: AbortSignal) {
     for (const target of new Map(refs.map((ref) => [ref.directory, ref])).values())
       await prepareBuild(target, signal);
     const port = options.url ? 0 : await freePort();
-    await delay(options.preCooldownMs, signal);
     for (const [index, slot] of schedule(options, refs).entries()) {
-      if (index) await delay(options.cooldownMs, signal);
       signal.throwIfAborted();
       const target = refs.find((ref) => ref.label === slot.label)!;
       const pair = `${slot.mode}-${slot.label}-${slot.repeat}`;
@@ -123,6 +121,9 @@ async function main(signal: AbortSignal) {
           out,
           signal,
           async (stand) => {
+            // Let the test host cool after restoring the layout and publishing the room.
+            await delay(index ? options.cooldownMs : options.preCooldownMs, signal);
+            run.startedAt = new Date().toISOString();
             const data = await runBrowser(
               chrome,
               flags,

@@ -66,6 +66,9 @@ export function makeRun(
     manifest: world.mapManifestSha256,
     authored: world.authoredManifestSha256,
   });
+  // The extent follows player/camera position. Compare the projection settings above it.
+  const { drawRadius: _observedRadius, bloom, ...projectionAndRenderer } = render;
+  const { patchedPasses: _shaderCount, ...bloomSettings } = bloom;
   const environmentFingerprint = fingerprint({
     route: [harness.routeId, harness.routeVersion, harness.routeSha256],
     host: [
@@ -93,7 +96,7 @@ export function makeRun(
       browser.renderer,
       browser.webgl?.attributes ?? null,
     ],
-    render,
+    render: { ...projectionAndRenderer, bloom: bloomSettings },
     spawnHorizontal: data.spawn
       ? [Math.round(data.spawn.x * 10), Math.round(data.spawn.z * 10)]
       : null,

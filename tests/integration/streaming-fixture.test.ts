@@ -5,11 +5,11 @@ import { ItemStore } from '../../apps/server/src/items/store.js';
 import { worldCellAt } from '../../packages/contracts/src/index.js';
 import { buildStreamingFixture, seedStreamingItemProfile } from '../helpers/streaming-world.js';
 import { createDatabaseFixture } from '../helpers/database-fixture.js';
+import { flatRingBlockRelease, RING_BLOCK_FIXTURE_TIMEOUT } from '../helpers/ring-block-release.js';
 
 const directories: string[] = [];
-// Each city profile compiles the complete world twice. Spread also traverses
-// eight routes with the real capsule controller across the modular fence bodies.
-const cityFixtureTimeout = 120_000;
+// The two city profiles reuse the base build, then each publishes its own spawn/item data.
+const cityFixtureTimeout = RING_BLOCK_FIXTURE_TIMEOUT * 2;
 async function directory() {
   const path = await mkdtemp('/tmp/su-streaming-profile-test-');
   directories.push(path);
@@ -39,6 +39,7 @@ it(
   async () => {
     const fixture = await buildStreamingFixture(await directory(), 'spread', {
       content: 'ring-block',
+      flatRingRelease: await flatRingBlockRelease(),
     });
     expect(fixture.header.spawnPoints).toHaveLength(8);
     expect(Object.keys(fixture.profile.routes)).toHaveLength(8);
@@ -61,6 +62,7 @@ it.skipIf(!process.env.SU_TEST_DATABASE_URL)(
     const fixture = await buildStreamingFixture(await directory(), 'crowd', {
       content: 'ring-block',
       items: 'all-types',
+      flatRingRelease: await flatRingBlockRelease(),
     });
     const database = await createDatabaseFixture();
     const restored = new ItemStore(database.pool, fixture.definition, randomUUID());

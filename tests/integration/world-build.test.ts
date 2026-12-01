@@ -117,11 +117,18 @@ describe('world v5 release', () => {
       expect(recolored.mapVersion).not.toBe(first.mapVersion);
       expect(recolored.assets['house-a'].version).not.toBe(first.assets['house-a'].version);
       expect(recolored.simulationConfigHash).toBe(first.simulationConfigHash);
+      const base = await readJson(source);
+      base.landmarks = [
+        { id: 'test-sign', name: 'Тестовый ориентир', position: { x: 0, y: 0, z: 0 } },
+      ];
+      await writeJson(source, base);
+      const annotated = await buildWorld(source, join(root, 'annotated'));
+      expect(annotated.mapVersion).not.toBe(recolored.mapVersion);
+      expect(annotated.simulationConfigHash).toBe(recolored.simulationConfigHash);
       recipe.roofHeight = 1.8;
       await writeJson(recipePath, recipe);
       const geometry = await buildWorld(source, join(root, 'geometry'));
       expect(geometry.simulationConfigHash).not.toBe(first.simulationConfigHash);
-      const base = await readJson(source);
       base.entities[0].friction = 0.7;
       await writeJson(source, base);
       const mass = await buildWorld(source, join(root, 'mass'));

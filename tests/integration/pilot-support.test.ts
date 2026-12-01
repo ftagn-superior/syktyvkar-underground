@@ -1,6 +1,8 @@
+import { hash } from '../../packages/world-release/src/index.js';
+import { validateFoundationSupportRule } from '../../packages/terrain-build/src/private-data.js';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { FoundationSupportRuleV2 } from '../../packages/terrain-build/src/private-data.js';
 import type { Point2 } from '../../packages/terrain-build/src/triangulate.js';
@@ -9,8 +11,6 @@ import {
   readPilotSupportRule,
   PILOT_SUPPORT_FILE,
 } from '../../tools/world-build/src/pilot-support.js';
-
-import { readRevalidatedRingTerrainInputs } from '../../tools/world-build/src/ring-terrain-revalidation.js';
 
 function inside(point: Point2, ring: Point2[]) {
   let value = false;
@@ -36,9 +36,11 @@ describe('explicit pilot support authoring', () => {
   let rule: FoundationSupportRuleV2;
   let observed: Awaited<ReturnType<typeof inspectPilotSupportModel>>;
   beforeAll(async () => {
-    const revalidated = await readRevalidatedRingTerrainInputs();
-    rule = revalidated.catalog.rules.find((rule) => rule.assetId === 'osm-way-1258973447')!;
-    observed = revalidated.pilot;
+    const recorded = JSON.parse(await readFile(PILOT_SUPPORT_FILE, 'utf8'));
+    rule = validateFoundationSupportRule(recorded.rule);
+    const currentSource = await readFile(join(dirname(PILOT_SUPPORT_FILE), 'source.json'));
+    observed = await inspectPilotSupportModel(hash(currentSource));
+    expect(observed.modelInputSha256).toBe(recorded.evidence.modelInputSha256);
   });
 
   it('matches the actual underside and leaves the open courtyards empty', async () => {

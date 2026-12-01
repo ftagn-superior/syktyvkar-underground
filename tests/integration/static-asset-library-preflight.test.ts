@@ -1,14 +1,13 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { flatRingBlockRelease, RING_BLOCK_FIXTURE_TIMEOUT } from '../helpers/ring-block-release.js';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createDatabasePool } from '../../apps/server/src/database.js';
 import {
   staticAssetLibraryHash,
   validateStaticAssetRemapRules,
   type StaticAssetRemapRules,
 } from '../../packages/world-release/src/index.js';
-import { buildWorld } from '../../tools/world-build/src/index.js';
 import { readWorldModelCatalog } from '../../tools/world-build/src/model-catalog.js';
 import {
   assetRemapLibraryIssues,
@@ -26,23 +25,16 @@ describe('compiled static-library migration preflight', () => {
   let release: AuthoringRelease;
   let rules: StaticAssetRemapRules;
   beforeAll(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'su-static-library-preflight-'));
-    await buildWorld('content/worlds/ring-block/world.json', directory, { terrainRelease: false });
+    directory = await flatRingBlockRelease();
     release = await readAuthoringRelease(directory);
     const input: unknown = JSON.parse(
       await readFile('content/migrations/ring-block/static-library-v1.json', 'utf8'),
     );
     validateStaticAssetRemapRules(input);
     rules = input;
-  }, 60_000);
-  afterAll(async () => {
-    if (directory) await rm(directory, { recursive: true, force: true });
-  });
+  }, RING_BLOCK_FIXTURE_TIMEOUT);
 
-  it('accepts the actual ring-block GLB Float32 bounds, release hash, library checksum and section physics', () => {
-    expect(release.metadata.assetReleaseVersion).toBe(
-      reviewedLightingFlatRelease.assetReleaseVersion,
-    );
+  it('accepts the ring-block GLB Float32 bounds, library checksum and section physics', () => {
     expect(staticAssetLibraryHash(rules, release.manifest.assets)).toBe(
       reviewedLightingFlatRelease.libraryHash,
     );

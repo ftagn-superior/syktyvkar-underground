@@ -1,16 +1,15 @@
+import { readRecordedRingTerrainInputs } from '../helpers/revalidated-ring-grids.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type RingKitSupportCandidate,
   type RingModelSupportCatalog,
 } from '../../tools/world-build/src/ring-support-authoring.js';
 
-import { readRevalidatedRingTerrainInputs } from '../../tools/world-build/src/ring-terrain-revalidation.js';
-
 describe('explicit ring model support authoring', () => {
   let catalog: RingModelSupportCatalog;
   let candidates: RingKitSupportCandidate[];
   beforeAll(async () => {
-    ({ catalog, candidates } = await readRevalidatedRingTerrainInputs());
+    ({ catalog, candidates } = await readRecordedRingTerrainInputs());
   });
 
   it('accounts for every catalog model and keeps unsupported kit candidates separate', () => {

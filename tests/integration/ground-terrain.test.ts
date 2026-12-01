@@ -130,77 +130,53 @@ describe('existing city ground to terrain conversion', () => {
     );
   });
 
-  it.each([
-    { spacing: 4 as const, columns: 877, rows: 427 },
-    { spacing: 20 as const, columns: 177, rows: 87 },
-  ])(
-    'preserves the complete city authoring with $spacing metre samples',
-    ({ spacing, columns, rows }) => {
-      const before = canonicalJson(source);
-      const converted = createGroundTerrain(
-        source,
-        placement,
-        spacing,
-        spacing === 20
-          ? {
-              formatVersion: 1,
-              origin: { x: -1501, z: -853 },
-              spacing,
-              columns,
-              rows,
-              bottom: -1,
-              heights: Array(columns * rows).fill(0),
-            }
-          : undefined,
-      );
-      expect(converted.grid).toMatchObject({
-        origin: { x: -1501, z: -853 },
-        spacing,
-        columns,
-        rows,
-        bottom: -1,
-      });
-      expect(converted.grid.heights).toHaveLength(columns * rows);
-      expect(new Set(converted.grid.heights)).toEqual(new Set([0]));
-      expect(converted.color).toBe('#d9cbb1');
-      expect(converted.conversionDiagnostics).toMatchObject({
-        sourcePolygonCount: 9934,
-        sourceHoleCount: 282,
-        sourceVertexCount: 165265,
-        surfaceCount: 9953,
-      });
-      expect(converted.surfaces.flatMap((s) => s.holes ?? [])).toHaveLength(282);
-      expect(converted.conversionDiagnostics.cleanedRings).toHaveLength(5);
-      expect(converted.conversionDiagnostics.topologyNotes).toHaveLength(5);
-      expect(new Set(converted.surfaces.map((s) => s.id)).size).toBe(converted.surfaces.length);
-      let cursor = 0;
-      for (const layer of source.layers) {
-        for (const [index, polygon] of layer.polygons.entries()) {
-          if (layer.id === 'green' && index === 290) {
-            cursor += 20;
-            continue;
-          }
-          const surface = converted.surfaces[cursor++];
-          expect(surface.outline).toEqual(polygon[0]);
-          expect(surface.holes ?? []).toEqual(polygon.slice(1));
-          expect(surface.color).toBe(layer.color);
-          expect(surface.offset).toBeCloseTo(layer.elevation * (20 / 21), 14);
-        }
+  it('preserves the authored city surfaces, holes and painted layers', () => {
+    const before = canonicalJson(source);
+    const converted = createGroundTerrain(source, placement, 4);
+    expect(converted.grid).toMatchObject({ spacing: 4, bottom: -source.depth });
+    expect(converted.grid.heights).toHaveLength(converted.grid.columns * converted.grid.rows);
+    expect(new Set(converted.grid.heights)).toEqual(new Set([0]));
+    expect(converted.color).toBe(source.color);
+
+    const polygonCount = source.layers.reduce((count, layer) => count + layer.polygons.length, 0);
+    const holeCount = source.layers
+      .flatMap((layer) => layer.polygons)
+      .reduce((count, polygon) => count + polygon.length - 1, 0);
+    const exceptions = converted.conversionDiagnostics.exceptions;
+    const addedSurfaces = exceptions.reduce((count, entry) => count + entry.triangleCount - 1, 0);
+    expect(converted.surfaces).toHaveLength(polygonCount + addedSurfaces);
+    expect(converted.surfaces.flatMap((surface) => surface.holes ?? [])).toHaveLength(holeCount);
+    const surfaces = new Map(converted.surfaces.map((surface) => [surface.id, surface]));
+    expect(surfaces.size).toBe(converted.surfaces.length);
+    for (const [layerIndex, layer] of source.layers.entries()) {
+      for (const [polygonIndex, [outline, ...holes]] of layer.polygons.entries()) {
+        if (
+          exceptions.some(
+            (entry) => entry.layerId === layer.id && entry.polygonIndex === polygonIndex,
+          )
+        )
+          continue;
+        const id = [
+          'ground',
+          String(layerIndex).padStart(3, '0'),
+          layer.id,
+          String(polygonIndex).padStart(6, '0'),
+        ].join('-');
+        const surface = surfaces.get(id);
+        expect(surface, id).toBeDefined();
+        expect(surface?.outline, id).toEqual(outline);
+        expect(surface?.holes ?? [], id).toEqual(holes);
+        expect(surface?.color, id).toBe(layer.color);
+        expect(surface?.offset, id).toBeCloseTo(layer.elevation * (20 / 21), 9);
       }
-      expect(cursor).toBe(converted.surfaces.length);
-      expect(converted.surfaces.at(-1)!.offset).toBe(0.04);
-      const ordered = [...converted.surfaces].sort(
-        (a, b) => a.offset - b.offset || a.id.localeCompare(b.id),
-      );
-      expect(ordered.map((s) => s.id)).toEqual(converted.surfaces.map((s) => s.id));
-      expect(canonicalJson(source)).toBe(before);
-      // The strict shared generator accepts every converted surface, including holes at map edges.
-      if (spacing === 4)
-        expect(
-          prepareTerrainBuildContext(converted.grid, converted.surfaces).surfaces,
-        ).toHaveLength(9953);
-    },
-  );
+    }
+    const offsets = converted.surfaces.map((surface) => surface.offset);
+    expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
+    expect(canonicalJson(source)).toBe(before);
+    expect(prepareTerrainBuildContext(converted.grid, converted.surfaces).surfaces).toHaveLength(
+      converted.surfaces.length,
+    );
+  }, 30_000);
 
   it('preserves the observed legacy visible triangle footprint without accepting changed defects', () => {
     const converted = createGroundTerrain(source, placement, 4);

@@ -1,3 +1,4 @@
+import { readRecordedRingTerrainInputs } from '../helpers/revalidated-ring-grids.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import {
@@ -8,8 +9,6 @@ import { signedArea } from '../../packages/terrain-build/src/triangulate.js';
 import { type RingKitSupportDecision } from '../../tools/world-build/src/ring-kit-authoring.js';
 import { type RingModelSupportCatalog } from '../../tools/world-build/src/ring-support-authoring.js';
 import type { Point2 } from '../../packages/terrain-build/src/triangulate.js';
-
-import { readRevalidatedRingTerrainInputs } from '../../tools/world-build/src/ring-terrain-revalidation.js';
 
 function inside(p: Point2, ring: Point2[]) {
   let result = false;
@@ -29,7 +28,7 @@ const occupied = (d: RingKitSupportDecision, p: Point2) =>
 describe('explicit rigid-kit footing decisions', () => {
   let decisions: RingKitSupportDecision[], catalog: RingModelSupportCatalog;
   beforeAll(async () => {
-    const revalidated = await readRevalidatedRingTerrainInputs();
+    const revalidated = await readRecordedRingTerrainInputs();
     catalog = revalidated.catalog;
     decisions = revalidated.kits;
   });

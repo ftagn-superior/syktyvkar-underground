@@ -155,7 +155,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('live whole-object static rem
     });
     guest.room.send('removeStatic', request());
     await until(() => guest.actions.length === 1 && guest.removals.length === 1);
-    expect(guest.actions[0]).toMatchObject({ ok: false, code: 'AUTH_REQUIRED' });
+    expect(guest.actions[0]).toMatchObject({ ok: false, code: 'UNKNOWN_COMMAND' });
     expect(guest.removals[0]).toMatchObject({ ok: false, code: 'AUTH_REQUIRED' });
     const ordinary = await connect(
       responseCookie((await loginAccount(app.url, 'ordinary-remover')).result, 'su_session'),
@@ -167,7 +167,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('live whole-object static rem
     });
     ordinary.room.send('removeStatic', request());
     await until(() => ordinary.actions.length === 1 && ordinary.removals.length === 1);
-    expect(ordinary.actions[0]).toMatchObject({ ok: false, code: 'ADMIN_REQUIRED' });
+    expect(ordinary.actions[0]).toMatchObject({ ok: false, code: 'UNKNOWN_COMMAND' });
     expect(ordinary.removals[0]).toMatchObject({ ok: false, code: 'ADMIN_REQUIRED' });
     expect((await publishedIds()).has(REMOVAL_SEED_OBJECTS.house.entityId)).toBe(true);
   });

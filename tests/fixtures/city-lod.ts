@@ -56,12 +56,12 @@ export function cityLodFixture() {
     },
   };
   const builder = new VisualGroupBuilder();
-  const publish = () =>
+  const publish = (publicationGrid = grid) =>
     createWorldPublication(
       world,
-      grid,
+      publicationGrid,
       { house: asset },
-      { graphics: builder.build(world, grid, source) },
+      { graphics: builder.build(world, publicationGrid, source) },
     );
   return { world, grid, source, asset, builder, publish, publication: publish() };
 }

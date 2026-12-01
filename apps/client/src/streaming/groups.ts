@@ -47,6 +47,13 @@ type State = {
   error?: string;
   releaseAt?: number;
 };
+type NearEntry = {
+  groupId: string;
+  instance: BuildingInstance;
+  signature: string;
+  version: string;
+};
+type GroupChanges = ReadonlyMap<string, Prepared | undefined>;
 type ReconcileWork = {
   signatureMs: number;
   nearReleaseMs: number;
@@ -55,7 +62,24 @@ type ReconcileWork = {
   nearPrevious: number;
   released: number;
   retained: number;
+  transferred: number;
 };
+
+function sameNear(entry: NearEntry, other: NearEntry | undefined): boolean {
+  return !!other && entry.version === other.version && entry.signature === other.signature;
+}
+
+function rollbackOnError(error: unknown, rollback: () => void): unknown {
+  try {
+    rollback();
+    return error;
+  } catch (failure) {
+    return new AggregateError([error, failure], `${String(error)} (graphics rollback failed)`, {
+      cause: error,
+    });
+  }
+}
+
 /** Owned by CellStreamer. Shares its queue, preparation slots and publication boundary. */
 export class GroupGraphics {
   private states = new Map<string, State>();
@@ -67,10 +91,10 @@ export class GroupGraphics {
   private planVersion = 0;
   private scheduledPlan = -1;
   private staged?: { context: Context; states: Map<string, State>; controller: AbortController };
-  private near = new Map<
-    string,
-    { signature: string; instance: BuildingInstance; version: string }
-  >();
+  private readonly near = new Map<string, NearEntry>();
+  private readonly nearByGroup = new Map<string, Set<string>>();
+  // Owner-cell definitions are immutable after loading. Asset versions are compared separately.
+  private readonly nearSignatures = new WeakMap<BuildingInstance, string>();
   preparing = 0;
   peakSwapMs = 0;
   peakPreparationMs = 0;
@@ -339,54 +363,108 @@ export class GroupGraphics {
       work[stage] = this.clock() - started;
     }
   }
-  private reconcileNear(states: Iterable<State>, work?: ReconcileWork) {
-    const next = new Map<
-      string,
-      { signature: string; instance: BuildingInstance; version: string }
-    >();
-    const released: string[] = [];
-    const retained: { instance: BuildingInstance; version: string }[] = [];
+  private reconcileNear(touched: GroupChanges, work?: ReconcileWork): () => void {
+    const previous = new Map<string, NearEntry>(),
+      next = new Map<string, NearEntry>();
+    const released: NearEntry[] = [],
+      retained: NearEntry[] = [];
     this.measureNearWork(work, 'signatureMs', () => {
-      for (const s of states)
-        for (const i of s.current?.members ?? []) {
+      for (const [groupId, prepared] of touched) {
+        for (const id of this.nearByGroup.get(groupId) ?? []) previous.set(id, this.near.get(id)!);
+        if (prepared?.level !== 'near') continue;
+        for (const instance of prepared.members) {
+          const id = instance.entityId;
+          const owner = this.near.get(id)?.groupId;
+          if (next.has(id) || (owner !== undefined && !touched.has(owner)))
+            throw new Error(`Conflicting near group owner: ${id}`);
           if (work) work.nearMembers++;
-          const version = s.current!.manifest.assets[i.assetId].version;
-          next.set(i.entityId, { signature: version + canonicalJson(i), instance: i, version });
+          let signature = this.nearSignatures.get(instance);
+          if (signature === undefined) {
+            signature = canonicalJson(instance);
+            this.nearSignatures.set(instance, signature);
+          }
+          next.set(id, {
+            groupId,
+            instance,
+            signature,
+            version: prepared.manifest.assets[instance.assetId].version,
+          });
         }
-      if (work) work.nearPrevious = this.near.size;
-      for (const [id, old] of this.near)
-        if (next.get(id)?.signature !== old.signature) released.push(id);
-      for (const [id, n] of next)
-        if (this.near.get(id)?.signature !== n.signature) retained.push(n);
-    });
-    this.measureNearWork(work, 'nearReleaseMs', () => {
-      for (const id of released) {
-        this.graphics.releaseStatic(id);
-        if (work) work.released++;
+      }
+      if (work) work.nearPrevious = previous.size;
+      for (const [id, old] of previous) if (!sameNear(old, next.get(id))) released.push(old);
+      for (const [id, entry] of next) {
+        const old = previous.get(id);
+        if (!old || !sameNear(entry, old)) retained.push(entry);
+        else if (work && old.groupId !== entry.groupId) work.transferred++;
       }
     });
-    const acquired: string[] = [];
+
+    // Completed operations are a journal. Keep the old asset pins and indexes until the
+    // corresponding scene operations succeed so released entries can be retained again.
+    let releasedCount = 0,
+      retainedCount = 0;
+    const restoreScene = () => {
+      const failures: unknown[] = [];
+      const undo = (operation: () => void) => {
+        try {
+          operation();
+        } catch (error) {
+          failures.push(error);
+        }
+      };
+      for (let i = retainedCount - 1; i >= 0; i--)
+        undo(() => this.graphics.releaseStatic(retained[i].instance.entityId));
+      for (let i = releasedCount - 1; i >= 0; i--)
+        undo(() => this.graphics.retainStatic(released[i].instance, released[i].version));
+      if (failures.length) throw new AggregateError(failures, 'Unable to restore near instances');
+    };
     try {
-      this.measureNearWork(work, 'retainMs', () => {
-        for (const n of retained) {
-          this.graphics.retainStatic(n.instance, n.version);
-          acquired.push(n.instance.entityId);
-          if (work) work.retained++;
+      this.measureNearWork(work, 'nearReleaseMs', () => {
+        for (const entry of released) {
+          this.graphics.releaseStatic(entry.instance.entityId);
+          releasedCount++;
         }
       });
-    } catch (e) {
-      for (const id of acquired) this.graphics.releaseStatic(id);
-      this.near = new Map(
-        [...this.near].filter(([id, o]) => next.get(id)?.signature === o.signature),
-      );
-      throw e;
+      this.measureNearWork(work, 'retainMs', () => {
+        for (const entry of retained) {
+          this.graphics.retainStatic(entry.instance, entry.version);
+          retainedCount++;
+        }
+      });
+    } catch (error) {
+      throw rollbackOnError(error, restoreScene);
+    } finally {
+      if (work) {
+        work.released = releasedCount;
+        work.retained = retainedCount;
+      }
     }
-    this.near = next;
+    this.replaceNear(touched, previous, next);
+    return () => {
+      restoreScene();
+      this.replaceNear(touched, next, previous);
+    };
+  }
+  private replaceNear(
+    touched: GroupChanges,
+    before: ReadonlyMap<string, NearEntry>,
+    after: ReadonlyMap<string, NearEntry>,
+  ) {
+    for (const id of before.keys()) this.near.delete(id);
+    for (const groupId of touched.keys()) this.nearByGroup.delete(groupId);
+    for (const [id, entry] of after) {
+      this.near.set(id, entry);
+      let ids = this.nearByGroup.get(entry.groupId);
+      if (!ids) this.nearByGroup.set(entry.groupId, (ids = new Set()));
+      ids.add(id);
+    }
   }
   private observeReconcile(
-    states: Iterable<State>,
+    touched: GroupChanges,
     fields: DiagnosticFields,
     stages: DiagnosticFields,
+    recordResidency = false,
   ) {
     const work = this.diagnosticHistory
       ? {
@@ -397,32 +475,49 @@ export class GroupGraphics {
           nearPrevious: 0,
           released: 0,
           retained: 0,
+          transferred: 0,
         }
       : undefined;
-    this.observe('group.reconcile', fields, stages, () => this.reconcileNear(states, work), work);
+    const undo = touched.size
+      ? this.observe(
+          'group.reconcile',
+          fields,
+          stages,
+          () => this.reconcileNear(touched, work),
+          work,
+        )
+      : undefined;
+    if (!recordResidency) return;
+    try {
+      this.observe('group.residency', fields, stages, () =>
+        this.graphics.recordGraphicsResidency?.(),
+      );
+    } catch (error) {
+      const failure = undo ? rollbackOnError(error, undo) : error;
+      if (work) stages.nearResident = this.near.size;
+      throw failure;
+    }
   }
   /**
    * Times one handoff stage. Stage durations always reach the enclosing `group.handoff`
    * record; a separate stage span is kept only when slow or a new maximum, so frequent
    * short handoffs cannot evict pump/area observations from the shared event ring.
    */
-  private observe(
+  private observe<T>(
     name: DiagnosticSpan,
     fields: DiagnosticFields,
     stages: DiagnosticFields,
-    action: () => void,
+    action: () => T,
     work?: ReconcileWork,
-  ): void {
-    if (!this.diagnosticHistory) {
-      action();
-      return;
-    }
+  ): T {
+    if (!this.diagnosticHistory) return action();
     const started = this.clock(),
       frameId = this.diagnosticHistory.frameId;
     let ok = false;
     try {
-      action();
+      const result = action();
       ok = true;
+      return result;
     } finally {
       const ended = this.clock();
       const duration = `${name.slice('group.'.length)}Ms` as keyof DiagnosticFields;
@@ -479,28 +574,30 @@ export class GroupGraphics {
           const old = s.current,
             prepared = s.pending;
           s.pending = undefined;
-          s.current = prepared;
           try {
             this.observe('group.activate', details, stages, () => prepared.far?.activate());
-            this.observeReconcile(this.states.values(), details, stages);
-            this.observe('group.residency', details, stages, () =>
-              this.graphics.recordGraphicsResidency?.(),
-            );
-            this.observe('group.release', details, stages, () => old?.release());
-          } catch (e) {
-            s.current = old;
-            prepared.release();
-            s.error = String(e);
-            throw e;
+            this.observeReconcile(new Map([[id, prepared]]), details, stages, true);
+          } catch (error) {
+            const failure = rollbackOnError(error, prepared.release);
+            s.error = String(failure);
+            throw failure;
           }
+          // A far view covers the group until all near members are attached.
+          s.current = prepared;
+          this.observe('group.release', details, stages, () => old?.release());
         }
         if (!s.wanted && (s.releaseAt ?? Infinity) <= this.clock()) {
           s.controller?.abort();
           const old = s.current;
+          try {
+            this.observeReconcile(new Map([[id, undefined]]), { ...details, to: null }, stages);
+          } catch (error) {
+            s.error = String(error);
+            throw error;
+          }
           s.current = undefined;
-          this.observeReconcile(this.states.values(), details, stages);
-          this.observe('group.release', details, stages, () => old?.release());
           this.states.delete(id);
+          this.observe('group.release', details, stages, () => old?.release());
         }
         this.peakSwapMs = Math.max(this.peakSwapMs, this.clock() - started);
         ok = true;
@@ -608,17 +705,25 @@ export class GroupGraphics {
     if (!this.staged) return;
     const started = this.diagnosticHistory ? this.clock() : 0;
     const { context, states } = this.staged;
-    const details = { scopeId: this.diagnosticScope },
+    const previous = this.states;
+    const touched = new Map<string, Prepared | undefined>();
+    for (const [id, s] of states)
+      if (s.current !== previous.get(id)?.current) touched.set(id, s.current);
+    for (const [id, s] of previous) if (s.current && !states.has(id)) touched.set(id, undefined);
+    const details: DiagnosticFields = {
+        scopeId: this.diagnosticScope,
+        count: touched.size,
+        groupId: touched.size === 1 ? touched.keys().next().value : undefined,
+      },
       stages: DiagnosticFields = {};
     let ok = false;
     try {
-      for (const s of states.values())
-        if (s.current && s.current !== this.states.get(s.group.groupId)?.current)
-          s.current.far?.activate();
-      this.observeReconcile(states.values(), details, stages);
-      this.graphics.recordGraphicsResidency?.();
-      for (const [id, s] of this.states)
-        if (s.current && s.current !== states.get(id)?.current) s.current.release();
+      try {
+        for (const prepared of touched.values()) prepared?.far?.activate();
+        this.observeReconcile(touched, details, stages, true);
+      } catch (error) {
+        throw rollbackOnError(error, () => this.cancelStage());
+      }
       for (const s of states.values())
         if (s.current) {
           s.current.manifest = context.manifest;
@@ -628,6 +733,7 @@ export class GroupGraphics {
       this.context = context;
       this.indexContext();
       this.staged = undefined;
+      this.releaseReplaced(previous, states);
       this.refresh();
       ok = true;
     } finally {
@@ -643,11 +749,23 @@ export class GroupGraphics {
     }
   }
   cancelStage() {
-    if (!this.staged) return;
-    this.staged.controller.abort();
-    for (const [id, s] of this.staged.states)
-      if (s.current && s.current !== this.states.get(id)?.current) s.current.release();
+    const stage = this.staged;
+    if (!stage) return;
     this.staged = undefined;
+    stage.controller.abort();
+    this.releaseReplaced(stage.states, this.states);
+  }
+  private releaseReplaced(states: Map<string, State>, kept: Map<string, State>) {
+    const failures: unknown[] = [];
+    for (const [id, s] of states) {
+      if (!s.current || s.current === kept.get(id)?.current) continue;
+      try {
+        s.current.release();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length) throw new AggregateError(failures, 'Unable to release group views');
   }
   readyCell(id: string) {
     return (
@@ -718,6 +836,7 @@ export class GroupGraphics {
     }
     for (const id of this.near.keys()) this.graphics.releaseStatic(id);
     this.near.clear();
+    this.nearByGroup.clear();
     for (const s of this.states.values()) s.current?.release();
     this.states.clear();
   }

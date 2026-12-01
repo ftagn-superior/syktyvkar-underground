@@ -66,7 +66,7 @@ async function record(page: Page, phase: string, screenshot = false) {
   return value.report;
 }
 
-async function zoom(page: Page, target: 1 | 30) {
+async function zoom(page: Page, target: 1 | 3 | 30) {
   const current = (await report(page)).report.rendering.camera.zoom;
   await page.locator('#world').focus();
   await page
@@ -80,13 +80,65 @@ async function zoom(page: Page, target: 1 | 30) {
   );
 }
 
-async function releasedAfterZoom(page: Page, cycle: number) {
-  await zoom(page, 30);
-  await ready(page, 'playing');
-  const far = await record(page, `cycle-${cycle}-far`);
-  const farIds: string[] = far.streaming.groups.filter((g: any) => g.wanted).map((g: any) => g.id);
-  const zoomStarted = (await report(page)).at;
-  await zoom(page, 1);
+async function checkNearHandoffs(
+  page: Page,
+  target: 1 | 3,
+  finishTransition = () => ready(page, 'playing'),
+) {
+  const { report: distant } = await report(page);
+  const farIds: string[] = distant.streaming.groups
+    .filter((g: any) => g.current === 'far')
+    .map((g: any) => g.id);
+  const tracker = await page.evaluateHandle((ids) => {
+    const tracked = new Set(ids);
+    const coveredByFar = new Set<string>();
+    const promoted = new Set<string>();
+    const gaps = new Set<string>();
+    let frames = 0;
+    let request = 0;
+    const tracking = {
+      sample() {
+        frames++;
+        const groups = (window as any).__SU_DEBUG__.snapshot().streaming?.groups ?? [];
+        for (const group of groups) {
+          if (!tracked.has(group.id) || !group.visible || group.wanted !== 'near') continue;
+          if (group.current === 'far') coveredByFar.add(group.id);
+          else if (group.current === 'near' && group.nearInstances > 0) promoted.add(group.id);
+          else gaps.add(group.id);
+        }
+      },
+      tick() {
+        tracking.sample();
+        request = requestAnimationFrame(tracking.tick);
+      },
+    };
+    request = requestAnimationFrame(tracking.tick);
+    return () => {
+      cancelAnimationFrame(request);
+      tracking.sample();
+      return { frames, coveredByFar: [...coveredByFar], promoted: [...promoted], gaps: [...gaps] };
+    };
+  }, farIds);
+  let continuity;
+  try {
+    await zoom(page, target);
+    await finishTransition();
+  } finally {
+    continuity = await tracker.evaluate((stop) => stop()).finally(() => tracker.dispose());
+  }
+  observations.push({ phase: `zoom-${target}-near-continuity`, ...continuity });
+  assert.ok(continuity.frames > 1, `zoom=${target} samples successive frames`);
+  assert.ok(continuity.promoted.length, `zoom=${target} promotes visible far groups`);
+  assert.deepEqual(continuity.gaps, [], `zoom=${target} keeps a representation during promotion`);
+  await record(page, `zoom-${target}-near`, true);
+}
+
+async function waitForDepartedGroups(
+  page: Page,
+  cycle: number,
+  farIds: string[],
+  zoomStarted: number,
+) {
   await page.waitForFunction(
     (ids) =>
       (window as any).__SU_DEBUG__
@@ -129,11 +181,38 @@ async function releasedAfterZoom(page: Page, cycle: number) {
     { timeout, polling: 100 },
   );
   await ready(page, 'playing');
+}
+
+async function releasedAfterZoom(page: Page, cycle: number) {
+  await zoom(page, 30);
+  await ready(page, 'playing');
+  const far = await record(page, `cycle-${cycle}-far`);
+  const farIds: string[] = far.streaming.groups.filter((g: any) => g.wanted).map((g: any) => g.id);
+  const zoomStarted = (await report(page)).at;
+  const finish = () => waitForDepartedGroups(page, cycle, farIds, zoomStarted);
+  if (cycle === 1) await checkNearHandoffs(page, 1, finish);
+  else {
+    await zoom(page, 1);
+    await finish();
+  }
   const current = await record(page, `cycle-${cycle}-released`, true);
   return current.streaming.groups
     .filter((g: any) => g.wanted)
     .map((g: any) => [g.id, g.version, g.current])
     .sort((a: string[], b: string[]) => a[0].localeCompare(b[0]));
+}
+
+async function captureFirstPerson(page: Page) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await page.waitForTimeout(900);
+    if (await page.evaluate(() => (window as any).__SU_DEBUG__.controls().pointerLocked)) break;
+    await page.waitForFunction(() => (window as any).__SU_DEBUG__.controls().firstPersonAvailable);
+    await page.locator('#world').click({ position: { x: 320, y: 180 } });
+  }
+  await page.waitForFunction(() => {
+    const controls = (window as any).__SU_DEBUG__.controls();
+    return controls.pointerLocked && controls.firstPersonAvailable;
+  });
 }
 
 try {
@@ -181,22 +260,29 @@ try {
   const first = await releasedAfterZoom(page, 1);
   const second = await releasedAfterZoom(page, 2);
   assert.deepEqual(second, first, 'repeating zoom and return restores the same required groups');
+  await zoom(page, 30);
+  await ready(page, 'playing');
+  await checkNearHandoffs(page, 3);
+  await zoom(page, 1);
+  await ready(page, 'playing');
 
   await page.locator('#world').focus();
   await page.keyboard.press('v');
   await page.waitForFunction(() => (window as any).__SU_DEBUG__.controls().view === 'first-person');
-  for (let attempt = 0; attempt < 4; attempt++) {
-    await page.waitForTimeout(900);
-    if (await page.evaluate(() => !!document.pointerLockElement)) break;
-    await page.waitForFunction(() => (window as any).__SU_DEBUG__.controls().firstPersonAvailable);
-    await page.locator('#world').click({ position: { x: 320, y: 180 } });
-  }
-  await page.waitForFunction(() => !!document.pointerLockElement);
+  await captureFirstPerson(page);
   await ready(page, 'playing');
   await record(page, 'first-person', true);
-  await page.mouse.move(320, 180);
   const yaw = (await report(page)).report.rendering.camera.yaw;
-  await page.mouse.move(320 + Math.PI / 0.002, 180, { steps: 8 });
+  // Loading the first-person view can suspend input after the initial pointer lock.
+  await captureFirstPerson(page);
+  // Keep the relative turn independent of the pointer's screen coordinates in headless mode.
+  const sentTurn = await page.evaluate(() => {
+    const controls = (window as any).__SU_DEBUG__.controls();
+    if (!controls.pointerLocked || !controls.firstPersonAvailable) return false;
+    document.dispatchEvent(new MouseEvent('mousemove', { movementX: Math.round(Math.PI / 0.002) }));
+    return true;
+  });
+  assert.ok(sentTurn, 'the first-person camera accepts relative mouse input');
   await page.waitForFunction((before) => {
     const current = (window as any).__SU_DEBUG__.report().rendering.camera.yaw;
     return Math.abs(Math.atan2(Math.sin(current - before), Math.cos(current - before))) > 2.5;

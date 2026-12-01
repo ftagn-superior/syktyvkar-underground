@@ -99,6 +99,7 @@ const FIELD_NAMES = [
   'nearPrevious',
   'released',
   'retained',
+  'transferred',
   'nearResident',
   'residencyMs',
   'releaseMs',

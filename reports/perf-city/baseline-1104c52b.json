@@ -1,0 +1,17 @@
+{
+  "schema": "su.perf-city.baseline.pending/1",
+  "status": "awaiting-t480",
+  "build": "1104c52b5c8b4b8cb599978fc6883c5b917b48fa",
+  "route": { "id": "s89-ring-block", "version": 1 },
+  "layout": {
+    "file": "ring-block-layout-r21027.json",
+    "revision": 21027,
+    "sha256": "dddab3cd209b2cdc15d982e3d997671c7ebfa5ee4e79310b2f75aea6e5e60113",
+    "placements": 5733,
+    "enabled": 5726,
+    "assetReleaseVersion": "7825f3cdbbed6390d1c6a87af7bdb153730f7f2e73a0991a55de3b4baf3455f3",
+    "seedVersion": "7ad10571b13b707cac54bde162317ecde5561f3f3dcf8b0aed648d769c60061d"
+  },
+  "hardwareSeries": null,
+  "hardwareCpuRun": null
+}

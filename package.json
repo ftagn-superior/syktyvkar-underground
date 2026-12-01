@@ -52,6 +52,7 @@
     "test:network:netem": "bash tests/browser-network-netem.sh",
     "test:restart:browser": "node --import tsx tests/browser-restart.ts",
     "test:polish:browser": "node --import tsx tests/browser-polish.ts",
+    "perf:city": "node --import tsx tests/perf-city/run.ts",
     "test:render:browser": "node --import tsx tests/browser-render-profile.ts",
     "test:render:optimizations": "node --import tsx tests/browser-render-optimizations.ts",
     "test:loading:browser": "node --import tsx tests/browser-loading-profile.ts",

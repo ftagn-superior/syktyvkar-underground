@@ -1,8 +1,9 @@
 import { ANIMATION_CATALOG_VERSION } from '../packages/contracts/src/index.js';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { extname, join, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { cpus, platform } from 'node:os';
 import { build } from 'vite';
 import type { Browser, BrowserContext, Page } from 'playwright';
@@ -14,6 +15,9 @@ import {
   type WorldHeader,
 } from '../packages/contracts/src/index.js';
 import { launchTestBrowser } from './helpers/browser.js';
+import { clientStatic } from '../apps/server/src/client-static.js';
+import { WorldEncodings } from '../apps/server/src/layout/encoded.js';
+import { sendWorldAsset } from '../apps/server/src/layout/asset-http.js';
 
 // Production main.ts and renderer, with a local read-only HTTP fixture instead of a room/DB.
 // No prototype patches, request interception, CPU throttling or streaming-budget overrides.
@@ -23,6 +27,7 @@ const quality = process.env.SU_PROFILE_QUALITY ?? 'economy';
 const coldRuns = Number(process.env.SU_PROFILE_COLD_RUNS ?? 3);
 const timeoutMs = Number(process.env.SU_PROFILE_TIMEOUT_MS ?? 120_000);
 const zoom = process.env.SU_PROFILE_ZOOM === '1';
+const throttle = process.env.SU_PROFILE_NETWORK === 'cdp';
 const software = process.env.SU_TEST_RENDERER !== 'hardware';
 assert.ok(quality === 'economy' || quality === 'standard');
 assert.ok(Number.isInteger(coldRuns) && coldRuns >= 1 && coldRuns <= 5);
@@ -85,67 +90,37 @@ const info: WorldInfo = {
   maxPlayers: 8,
   available: true,
 };
-const mime: Record<string, string> = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.wasm': 'application/wasm',
-  '.svg': 'image/svg+xml',
-  '.glb': 'model/gltf-binary',
-};
+const express = createRequire(new URL('../apps/server/package.json', import.meta.url))(
+  'express',
+) as typeof import('express');
+const app = express();
+const publication = { directory, manifest };
+const encoded = new WorldEncodings(join(output, 'encoded'));
+const acceptEncoding = new Set<string>();
 let responseDelayMs = 0;
-const server = createServer(async (request, response) => {
-  try {
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      response.writeHead(405).end();
-      return;
-    }
-    const path = new URL(request.url!, 'http://localhost').pathname;
-    if (responseDelayMs) await new Promise((resolve) => setTimeout(resolve, responseDelayMs));
-    if (path === '/api/world' || path === '/api/me') {
-      response.setHeader('Content-Type', 'application/json');
-      response.setHeader('Cache-Control', 'no-store');
-      response.end(
-        JSON.stringify(path === '/api/world' ? info : { enabled: false, account: null }),
-      );
-      return;
-    }
-    let file: string;
-    if (path.startsWith(worldPath)) {
-      const relative = path.slice(worldPath.length);
-      if (relative !== 'manifest.json' && !Object.hasOwn(manifest.files, relative)) {
-        response.writeHead(404).end();
-        return;
-      }
-      file = resolve(directory, relative);
-      if (!file.startsWith(directory + sep)) throw new Error('Invalid world path');
-      response.setHeader(
-        'Cache-Control',
-        relative === 'manifest.json' ? 'no-cache' : 'public, max-age=31536000, immutable',
-      );
-    } else {
-      file = resolve(clientDirectory, '.' + (path === '/' ? '/index.html' : path));
-      if (!file.startsWith(clientDirectory + sep)) throw new Error('Invalid client path');
-      response.setHeader('Cache-Control', 'public, max-age=0');
-    }
-    const metadata = await stat(file);
-    const etag = `W/"${metadata.size.toString(16)}-${metadata.mtimeMs.toString(16)}"`;
-    response.setHeader('ETag', etag);
-    response.setHeader('Last-Modified', metadata.mtime.toUTCString());
-    if (request.headers['if-none-match'] === etag) {
-      response.writeHead(304).end();
-      return;
-    }
-    const bytes = await readFile(file);
-    response.setHeader('Content-Type', mime[extname(file)] ?? 'application/octet-stream');
-    response.setHeader('Content-Length', bytes.byteLength);
-    response.end(request.method === 'HEAD' ? undefined : bytes);
-  } catch {
-    if (!response.headersSent) response.writeHead(404);
-    response.end();
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.sendStatus(405);
+    return;
   }
+  if (responseDelayMs) await new Promise((resolve) => setTimeout(resolve, responseDelayMs));
+  next();
 });
+app.get('/api/world', (_req, res) => res.set('Cache-Control', 'no-store').json(info));
+app.get('/api/me', (_req, res) => {
+  res.set('Cache-Control', 'no-store').json({ enabled: false, account: null });
+});
+app.use(worldPath.slice(0, -1), (req, res, next) => {
+  const file = req.path.slice(1);
+  if (file !== 'manifest.json' && !Object.hasOwn(manifest.files, file)) {
+    res.sendStatus(404);
+    return;
+  }
+  acceptEncoding.add(req.get('Accept-Encoding') ?? '');
+  sendWorldAsset(req, res, next, publication, file, encoded);
+});
+app.use(await clientStatic(clientDirectory));
+const server = createServer(app);
 
 type RunResult = Awaited<ReturnType<typeof collect>> & {
   label: string;
@@ -242,6 +217,7 @@ function summary(run: RunResult) {
     graphicsPackRequests: world.filter((entry) => entry.path.endsWith('.pack')).length,
     worldCacheHits: world.filter((entry) => entry.transferBytes === 0).length,
     worldTransferBytes: world.reduce((sum, entry) => sum + entry.transferBytes, 0),
+    worldEncodedBytes: world.reduce((sum, entry) => sum + entry.encodedBodyBytes, 0),
     worldBodyBytes: world.reduce((sum, entry) => sum + entry.decodedBodyBytes, 0),
     lastWorldResponseMs: Math.max(0, ...world.map((entry) => entry.responseEndMs)),
     wasmRequests: run.resources.filter((entry) => entry.path.endsWith('.wasm')).length,
@@ -252,6 +228,7 @@ function summary(run: RunResult) {
     drawCalls: run.report?.rendering?.drawCalls,
     frameMs: { count: sorted.length, p50: at(0.5), p95: at(0.95), p99: at(0.99) },
     longTasks: run.profile.longTasks.length,
+    maxLongTaskMs: Math.max(0, ...run.profile.longTasks.map((task: { ms: number }) => task.ms)),
     errors: run.errors,
   };
 }
@@ -269,8 +246,11 @@ async function save() {
         renderer: software ? 'SwiftShader' : 'browser default; see rendering.renderer',
         viewport: { width: 1440, height: 900, deviceScaleFactor: 1 },
         quality,
+        acceptEncoding: [...acceptEncoding],
+        worldEncodings: encoded.diagnostics(),
+        network: throttle ? 'Chromium CDP: 200 ms latency, 20 Mbit/s' : 'unthrottled loopback',
         scope:
-          'Unmodified production client preview, no room or database. Cold means fresh browser context/HTTP cache, not reset GPU/driver caches. Local HTTP, no compression/bandwidth limit; 20 ms is per-response synthetic delay, not real network RTT. Readiness marks use 100 ms sampling. Frame distributions cover loading, not steady gameplay or Safari hardware acceptance.',
+          'Production client preview and world asset route with a populated encoding store, no room or database. Cold means fresh browser context/HTTP cache. The delay20 profile adds synthetic per-response delay. Readiness marks use 100 ms sampling. Frame distributions cover loading.',
         summaries: runs.map(summary),
         runs,
         zoomPhases,
@@ -286,6 +266,15 @@ async function profile(label: string, context: BrowserContext, url: string) {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(probe);
   try {
+    if (throttle) {
+      const session = await context.newCDPSession(page);
+      await session.send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 200,
+        downloadThroughput: 2_500_000,
+        uploadThroughput: 2_500_000,
+      });
+    }
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
     await page.waitForFunction(() => (window as any).__SU_LOADING_PROFILE__?.ready, undefined, {
       polling: 100,
@@ -437,6 +426,8 @@ async function profile(label: string, context: BrowserContext, url: string) {
   }
 }
 try {
+  encoded.update(publication);
+  await encoded.idle();
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
@@ -470,6 +461,7 @@ try {
   await save();
 } finally {
   await browser?.close();
+  await encoded.close();
   server.closeAllConnections();
   await new Promise<void>((resolve) => server.close(() => resolve()));
 }

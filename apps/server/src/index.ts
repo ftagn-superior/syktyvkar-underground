@@ -3,10 +3,13 @@ import { SERVER_BUILD } from './build-identity.js';
 import { randomUUID } from 'node:crypto';
 import { WorldOwnership } from './world-ownership.js';
 import { LayoutPublications } from './layout/live.js';
+import { WorldEncodings } from './layout/encoded.js';
+import { sendWorldAsset } from './layout/asset-http.js';
 import { prepareLayoutWorld } from './layout/prepare.js';
 import { readPlacementCatalog } from './layout/placement-catalog.js';
 import { createServer } from 'node:http';
-import { resolve, sep } from 'node:path';
+import { resolve } from 'node:path';
+import { clientStatic } from './client-static.js';
 import {
   bundledReactionVersion,
   loadReactionRelease,
@@ -72,6 +75,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
     options.worldDirectory ?? `dist/worlds/${process.env.SU_WORLD ?? 'ring-block'}`,
   );
   const clientDirectory = resolve(options.clientDirectory ?? 'dist/client');
+  const serveClientStatic = await clientStatic(clientDirectory);
   if (bundledReactionVersion)
     await verifyReactionClientBuild(clientDirectory, bundledReactionVersion);
   const reactions = await loadReactionRelease(
@@ -125,7 +129,8 @@ export async function createGameServer(options: GameServerOptions = {}) {
     throw error;
   }
   const { manifest, definition } = prepared;
-  const layouts = new LayoutPublications(prepared);
+  const encodings = new WorldEncodings(resolve(worldDirectory, 'encoded'));
+  const layouts = new LayoutPublications(prepared, encodings);
   let room: WorldRoom | undefined;
   const accounts = options.accounts
     ? new AccountHttp(
@@ -239,10 +244,11 @@ export async function createGameServer(options: GameServerOptions = {}) {
           res.status(503).json({ code: 'WORLD_NOT_READY' });
           return;
         }
-        res.json(room.diagnostics());
+        res.json({ ...room.diagnostics(), worldEncodings: encodings.diagnostics() });
       });
       // Serve the in-memory verified snapshot before the manifest allowlist route.
       app.use(`${worldPath}/placement-catalogs`, (req, res) => {
+        res.vary('Accept-Encoding');
         if (
           !placementCatalog ||
           (req.method !== 'GET' && req.method !== 'HEAD') ||
@@ -254,14 +260,14 @@ export async function createGameServer(options: GameServerOptions = {}) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         res.type('application/json').send(placementCatalog.body);
       });
-      app.use(worldPath, (req, res) => {
+      app.use(worldPath, (req, res, next) => {
         const found = layouts.find(worldPath + req.path);
         if ((req.method !== 'GET' && req.method !== 'HEAD') || !found) {
+          res.vary('Accept-Encoding');
           res.sendStatus(404);
           return;
         }
-        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        res.sendFile(resolve(found.p.directory, found.file));
+        sendWorldAsset(req, res, next, found.p, found.file, encodings);
       });
       // These routes come before the SDK matcher: arbitrary room creation is
       // deliberately absent. The sole room is created once during startup.
@@ -272,21 +278,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
         }
         res.status(403).json({ code: 403, error: 'Only the active world may be joined.' });
       });
-      app.use((req, res, next) => {
-        if (req.method !== 'GET' && req.method !== 'HEAD') {
-          next();
-          return;
-        }
-        const target = resolve(clientDirectory, req.path === '/' ? 'index.html' : `.${req.path}`);
-        if (!target.startsWith(clientDirectory + sep)) {
-          res.sendStatus(404);
-          return;
-        }
-        res.sendFile(target, (error) => {
-          if (error && !res.headersSent)
-            res.status(404).send('Not found. For development run pnpm dev.');
-        });
-      });
+      app.use(serveClientStatic);
     },
   });
   // Enforced in the matcher too, independently of HTTP middleware ordering.
@@ -327,6 +319,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
     await ownedPool?.end();
     throw error;
   }
+  encodings.update(layouts.current);
   const address = http.address();
   if (!address || typeof address === 'string') throw new Error('Unexpected listening address');
   let closing: Promise<void> | undefined;
@@ -353,6 +346,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
           http.close(() => done());
           http.closeAllConnections();
         });
+        await encodings.close();
         await layouts.close().catch((error) => console.error('Layout cleanup failed', error));
         await ownership.close();
         await ownedPool?.end();

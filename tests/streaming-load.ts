@@ -14,6 +14,10 @@ import { createDatabaseFixture } from './helpers/database-fixture.js';
 import { worldCellAt } from '../packages/contracts/src/index.js';
 import { createDelayRelay } from './helpers/tcp-delay.js';
 import { hash } from './large-map/content.js';
+import {
+  profileStreamingLoads,
+  sampleEncodingStartup,
+} from './helpers/streaming-loading-profile.js';
 
 const content = process.env.SU_STREAMING_CONTENT ?? 'streaming-lab';
 const itemProfile = process.env.SU_STREAMING_ITEMS ?? 'existing';
@@ -25,13 +29,18 @@ assert.ok(
 );
 const zoom = Number(process.env.SU_STREAMING_ZOOM ?? 1);
 assert.ok([1, 30].includes(zoom), 'Measure normal and 30× views separately');
-const scenario = process.env.SU_STREAMING_SCENARIO ?? 'spread';
-assert.ok(scenario === 'spread' || scenario === 'crowd');
+const scenarioName = process.env.SU_STREAMING_SCENARIO ?? 'spread';
+assert.ok(scenarioName === 'spread' || scenarioName === 'crowd');
+const scenario = scenarioName;
 const clients = Number(process.env.SU_STREAMING_CLIENTS ?? 8);
 const seconds = Number(process.env.SU_STREAMING_SECONDS ?? 60);
 const warmupSeconds = Number(process.env.SU_STREAMING_WARMUP ?? 60);
 const rttMs = Number(process.env.SU_STREAMING_RTT ?? 100);
 const netem = process.env.SU_STREAMING_NETEM === '1';
+const loadingRuns = Number(process.env.SU_STREAMING_LOADING_RUNS ?? 0);
+const loadingOnly = process.env.SU_STREAMING_LOADING_ONLY === '1';
+assert.ok(Number.isInteger(loadingRuns) && loadingRuns >= 0 && loadingRuns <= 5);
+assert.ok(!loadingOnly || loadingRuns > 0, 'Set SU_STREAMING_LOADING_RUNS for a loading-only run');
 const renderer = process.env.SU_STREAMING_RENDERER ?? 'software';
 const quality = process.env.SU_STREAMING_QUALITY ?? 'economy';
 const width = Number(process.env.SU_STREAMING_WIDTH ?? 960),
@@ -74,13 +83,14 @@ const startFixture = async () => {
       worldDirectory: fixture.worldDirectory,
       testDiagnostics: true,
     });
+    const encodingStartup = loadingRuns ? await sampleEncodingStartup(app) : undefined;
     relay = await createDelayRelay(new URL(app.url), {
       name: `rtt${rttMs}-jitter20`,
       rttMs: netem ? 0 : rttMs,
       jitterMs: netem ? 0 : rttMs ? 20 : 0,
     });
     browser = await launchTestBrowser({ renderer: renderer as 'software' | 'default' });
-    return { database, itemEvidence, app, relay, browser };
+    return { database, itemEvidence, app, relay, browser, encodingStartup };
   } catch (error) {
     await browser?.close();
     await relay?.close();
@@ -93,7 +103,7 @@ const startFixture = async () => {
     throw error;
   }
 };
-const { database, itemEvidence, app, relay, browser } = await startFixture();
+const { database, itemEvidence, app, relay, browser, encodingStartup } = await startFixture();
 let load: Awaited<ReturnType<typeof startSdkLoad>> | undefined;
 const pages: Page[] = [];
 const inspectors: CDPSession[] = [];
@@ -140,7 +150,20 @@ const keys = async (page: Page, index: number, next: Set<string>) => {
   for (const key of next) if (!held[index].has(key)) await page.keyboard.down(key);
   held[index] = next;
 };
-try {
+async function exercise() {
+  if (loadingRuns) {
+    const loading = await profileStreamingLoads(browser, relay.url, {
+      runs: loadingRuns,
+      viewport: { width, height },
+      quality,
+      netem,
+    });
+    await writeFile(
+      join(output, 'loading.json'),
+      JSON.stringify({ ...loading, encodingStartup }, null, 2) + '\n',
+    );
+  }
+  if (loadingOnly) return;
   for (let i = 0; i < 2; i++) {
     const context = await browser.newContext({ viewport: { width, height } });
     await context.addInitScript((quality) => {
@@ -708,6 +731,9 @@ try {
       2,
     ),
   );
+}
+try {
+  await exercise();
 } catch (error) {
   await writeFile(
     join(output, 'failure.json'),

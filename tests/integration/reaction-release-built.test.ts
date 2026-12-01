@@ -24,15 +24,12 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('built reaction release', () 
     for (const path of [
       'dist/worlds/physics-lab',
       'dist/model-catalogs/physics-lab',
-      'dist/client/reactions',
+      'dist/client',
     ]) {
       await mkdir(join(directory, path, '..'), { recursive: true });
       await cp(path, join(directory, path), { recursive: true });
     }
-    await cp(
-      'dist/client/reaction-release.json',
-      join(directory, 'dist/client/reaction-release.json'),
-    );
+    await writeFile(join(directory, 'dist/client/assets/public-ABCDEFGH.js'), '// fixed URL');
   });
   afterAll(async () => {
     await stop();
@@ -108,6 +105,18 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('built reaction release', () 
     await writeFile(manifestPath, JSON.stringify(manifest));
     const url = await start();
     await ready(url);
+    const index = await fetch(url + '/index.html');
+    expect(index.headers.get('cache-control')).toBe('no-cache');
+    const entry = (await index.text()).match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
+    expect(entry).toBeDefined();
+    const chunk = await fetch(url + entry, { method: 'HEAD' });
+    expect(chunk.status).toBe(200);
+    expect(chunk.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    for (const path of ['/reaction-release.json', '/assets/public-ABCDEFGH.js']) {
+      const fixed = await fetch(url + path, { method: 'HEAD' });
+      expect(fixed.status).toBe(200);
+      expect(fixed.headers.get('cache-control')).toBe('no-cache');
+    }
     const info = await (await fetch(`${url}/api/world`)).json();
     expect(info.catalogVersions.reactions).toBe(manifest.version);
     expect(Object.keys(info.catalogVersions).sort()).toEqual(['animations', 'reactions']);

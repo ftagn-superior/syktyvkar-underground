@@ -58,6 +58,7 @@ describe('real-session diagnostic history contract', () => {
     const frame = r.history.snapshot().frames;
     expect(frame.sampleCount).toBe(2);
     expect(frame.validIntervalCount).toBe(1);
+    expect(frame.columns.slice(-2)).toEqual(['cameraMatrixReads', 'viewportReads']);
     expect(frame.samples[0]).toEqual([
       1,
       20,
@@ -72,6 +73,8 @@ describe('real-session diagnostic history contract', () => {
       0,
       null,
       null,
+      0,
+      0,
       0,
       0,
     ]);
@@ -89,6 +92,8 @@ describe('real-session diagnostic history contract', () => {
       0,
       null,
       null,
+      0,
+      0,
       0,
       0,
     ]);
@@ -276,10 +281,14 @@ describe('real-session diagnostic history contract', () => {
     r.history.beginFrame(10, 10, true);
     r.history.addPlanning(1.5);
     r.history.addPlanning(0.25);
-    for (let i = 0; i < 5; i++) r.history.countGraphicsFrame(i === 0);
+    for (let i = 0; i < 5; i++) {
+      r.history.countGraphicsFrame(i === 0);
+      r.history.countCameraReads(2, 2);
+    }
     r.history.endFrame('rendered', 3);
     // Outside a callback nothing is attributed to the previous frame.
     r.history.countGraphicsFrame(true);
+    r.history.countCameraReads(2, 2);
     r.history.addPlanning(9);
     r.at(30);
     r.history.beginFrame(30, 20, true);
@@ -291,9 +300,14 @@ describe('real-session diagnostic history contract', () => {
     expect(at(first, 'planningElapsedMs')).toBe(1.75);
     expect(at(first, 'graphicsFrameCalls')).toBe(5);
     expect(at(first, 'projectionRebuilds')).toBe(1);
+    expect(at(first, 'cameraMatrixReads')).toBe(10);
+    expect(at(first, 'viewportReads')).toBe(10);
     expect(at(first, 'gpuRenderElapsedMs')).toBe(7.25);
     expect(at(second, 'gpuRenderElapsedMs')).toBeNull();
     expect(at(second, 'graphicsFrameCalls')).toBe(0);
+    expect(at(second, 'projectionRebuilds')).toBe(0);
+    expect(at(second, 'cameraMatrixReads')).toBe(0);
+    expect(at(second, 'viewportReads')).toBe(0);
     // A late result for an overwritten or future frame is dropped, not misattributed.
     expect(r.history.gpuSample(3, 1)).toBe(false);
     for (let i = 0; i < HISTORY_LIMITS.frames; i++) {
@@ -301,6 +315,30 @@ describe('real-session diagnostic history contract', () => {
       r.history.endFrame('rendered');
     }
     expect(r.history.gpuSample(1, 1)).toBe(false);
+  });
+
+  it('records an independent numeric snapshot of the cumulative camera counters', () => {
+    const r = recorder();
+    const cameraFrame = {
+      lookups: 5,
+      builds: 1,
+      matrixReads: 10,
+      viewportReads: 10,
+      chat: 'PRIVATE',
+    };
+    r.history.sample('render.sample', { cameraFrame }, 0);
+    cameraFrame.lookups++;
+    cameraFrame.builds++;
+    cameraFrame.matrixReads = NaN;
+    r.history.sample('render.sample', { cameraFrame }, 1000);
+    const [first, second] = r.history.snapshot().samples.records;
+    expect(first.fields.cameraFrame).toEqual({
+      lookups: 5,
+      builds: 1,
+      matrixReads: 10,
+      viewportReads: 10,
+    });
+    expect(second.fields.cameraFrame).toBeUndefined();
   });
 
   it('keeps every WorldEnvironment weather amount the render sample spreads in', () => {

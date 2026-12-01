@@ -19,7 +19,7 @@ export const DIAGNOSTIC_SEMANTICS = {
   frames:
     'Visible WorldView callbacks, including warmup/preparation/deferred. Not physical display presentation. HUD filters do not filter this ring. Visibility, renderer creation/disposal and WebGL context loss start a new interval (null).',
   planning:
-    'planningElapsedMs: synchronous area/visual planning wall time in the callback; graphicsFrameCalls/projectionRebuilds: camera-frame lookups and cache misses counted without timing each call.',
+    'planningElapsedMs measures synchronous area/visual planning wall time. graphicsFrameCalls and projectionRebuilds count camera snapshot lookups and builds. cameraMatrixReads and viewportReads count the direct view/projection getter calls and CSS width/height reads in those lookups.',
   gpu: 'gpuRenderElapsedMs: opt-in (?gpuTiming=1) GPU elapsed of one sampled scene.render() submission, attached to its issuing frame; null when not sampled. Not utilization, presentation or CPU time.',
   frameOutcome:
     'rendered means scene.render returned; it does not prove GPU completion. Deferred means no scene.render call.',
@@ -68,6 +68,8 @@ export const DIAGNOSTIC_SEMANTICS = {
       'quality/camera/zoom, render dimensions (pixels), radii (world meters), hour, weather mix (0..1), RTT/ack/patch ages and server step (ms), readiness/connection flags, pending counts and cacheBytes (bytes).',
     cumulative:
       'staticRefreshes/staticDiscarded/staticFallbacks and shadow*Invalidations (redraw requests by initiator; coalesced repeats excluded) per renderer; gpuSamples/gpuDisjoint/gpuBusySkips per renderer; predictionPauses/replaySteps/correctionCount per GameSession; downloads/cacheHits/responseBodyBytes/integrityRetries per resource context. No deltas/rates are implied.',
+    cameraFrame:
+      'Render samples include cumulative lookups, builds, matrixReads and viewportReads since diagnostics were attached to the view, including work outside visible callbacks.',
     conditions:
       'antialias is the granted default-framebuffer attribute; msaaSamples/hdr/pipelineTextureType describe the allocated first post-process input attachment (null until allocated); msaaSamplesRequested/hdrRequested are pipeline requests. drawCalls/submittedTriangles are from the previous completed render; nearGroups/farGroups are resident representations.',
     sequence: 'ack is lastProcessed input sequence; serverTick is authoritative server tick.',

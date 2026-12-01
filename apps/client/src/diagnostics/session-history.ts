@@ -147,9 +147,16 @@ const FIELD_NAMES = [
   'gpuDisjoint',
   'gpuBusySkips',
 ] as const;
+export type CameraFrameCounts = {
+  lookups: number;
+  builds: number;
+  matrixReads: number;
+  viewportReads: number;
+};
 export type DiagnosticFields = Partial<
   Record<(typeof FIELD_NAMES)[number], string | number | boolean | null>
 >;
+type ObservationFields = DiagnosticFields & { cameraFrame?: Readonly<CameraFrameCounts> };
 export type DiagnosticSpan =
   | 'stream.pump'
   | 'cell.connect'
@@ -177,7 +184,7 @@ type Observation = {
   startMs?: number;
   startFrameId?: number | null;
   durationMs?: number;
-  fields: DiagnosticFields;
+  fields: ObservationFields;
 };
 const rounded = (n: number) => Math.round(n * 1000) / 1000;
 /** Exported frame columns after frameId; one extra internal slot keeps the callback start. */
@@ -196,6 +203,8 @@ const FRAME_COLUMNS = [
   'reconcileElapsedMs',
   'reconcileSlices',
   'reconcilePauseSync',
+  'cameraMatrixReads',
+  'viewportReads',
 ] as const;
 const F = Object.fromEntries(FRAME_COLUMNS.map((name, i) => [name, i])) as Record<
   (typeof FRAME_COLUMNS)[number],
@@ -239,11 +248,11 @@ export class SessionHistory {
   private boundaryPending = true;
   private visible = true;
   private phase = 'loading';
-  private context: DiagnosticFields = {};
+  private context: ObservationFields = {};
   private readonly events = new Ring<Observation>(HISTORY_LIMITS.events);
   private readonly transitions = new Ring<Observation>(HISTORY_LIMITS.transitions);
   private readonly samples = new Ring<Observation>(HISTORY_LIMITS.samples);
-  private readonly peaks = new Map<DiagnosticSpan, Observation & { context: DiagnosticFields }>();
+  private readonly peaks = new Map<DiagnosticSpan, Observation & { context: ObservationFields }>();
   private readonly peakDurations = new Map<DiagnosticSpan, number>();
   private readonly lastSamples = new Map<'render.sample' | 'network.sample', number>();
   private sequence = 0;
@@ -278,13 +287,22 @@ export class SessionHistory {
   nextScope(): number {
     return ++this.scopeSequence;
   }
-  private select(fields: DiagnosticFields): DiagnosticFields {
-    const selected: DiagnosticFields = {};
+  private select(fields: ObservationFields): ObservationFields {
+    const selected: ObservationFields = {};
     for (const key of FIELD_NAMES) {
       const value = fields[key];
       if (value === null || typeof value === 'boolean') selected[key] = value;
       else if (typeof value === 'string') selected[key] = value.slice(0, 128);
       else if (typeof value === 'number' && Number.isFinite(value)) selected[key] = rounded(value);
+    }
+    if (fields.cameraFrame) {
+      const { lookups, builds, matrixReads, viewportReads } = fields.cameraFrame;
+      if (
+        [lookups, builds, matrixReads, viewportReads].every(
+          (n) => Number.isSafeInteger(n) && n >= 0,
+        )
+      )
+        selected.cameraFrame = { lookups, builds, matrixReads, viewportReads };
     }
     return selected;
   }
@@ -294,7 +312,7 @@ export class SessionHistory {
     this.phase = FRAME_PHASES.includes(phase as (typeof FRAME_PHASES)[number]) ? phase : 'error';
     this.event('connection.state', { from, to: this.phase });
   }
-  setContext(fields: DiagnosticFields): void {
+  setContext(fields: ObservationFields): void {
     this.context = { ...this.context, ...this.select(fields) };
   }
   boundary(reason: string): void {
@@ -355,6 +373,12 @@ export class SessionHistory {
     this.frames[this.activeOffset + F.graphicsFrameCalls]++;
     if (rebuilt) this.frames[this.activeOffset + F.projectionRebuilds]++;
   }
+  /** Explicit matrix and CSS viewport reads inside the current callback. */
+  countCameraReads(matrices: number, viewport: number): void {
+    if (!this.active) return;
+    this.frames[this.activeOffset + F.cameraMatrixReads] += matrices;
+    this.frames[this.activeOffset + F.viewportReads] += viewport;
+  }
   /** Attaches an asynchronous GPU result to the frame that issued it, if still retained. */
   gpuSample(frameId: number, ms: number): boolean {
     if (
@@ -384,7 +408,7 @@ export class SessionHistory {
       outcome === 'rendered' ? 1 : outcome === 'deferred' ? 2 : 3;
     this.active = false;
   }
-  private observation(name: string, fields: DiagnosticFields, atMs: number): Observation {
+  private observation(name: string, fields: ObservationFields, atMs: number): Observation {
     return {
       sequence: ++this.sequence,
       name,
@@ -442,13 +466,13 @@ export class SessionHistory {
     this.lastSamples.set(name, atMs);
     return true;
   }
-  sample(name: 'render.sample' | 'network.sample', fields: DiagnosticFields, atMs: number): void {
+  sample(name: 'render.sample' | 'network.sample', fields: ObservationFields, atMs: number): void {
     this.samples.push(this.observation(name, fields, atMs));
   }
   /** External diagnostic getters must not interrupt gameplay if a source fails. */
   sampleSafely(
     name: 'render.sample' | 'network.sample',
-    gather: () => DiagnosticFields,
+    gather: () => ObservationFields,
     atMs: number,
     updateContext = false,
   ): void {

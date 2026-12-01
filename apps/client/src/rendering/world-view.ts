@@ -1,5 +1,5 @@
 import { FarGroups } from './far-groups';
-import type { SessionHistory } from '../diagnostics/session-history';
+import type { CameraFrameCounts, SessionHistory } from '../diagnostics/session-history';
 import { GpuRenderTimer } from '../diagnostics/gpu-timer';
 import { rayBoundsDistance, type GraphicsProjection } from '../streaming/graphics-plan';
 import type { GraphicsGroup, Bounds } from '@su/contracts';
@@ -148,6 +148,12 @@ export class WorldView {
   private editorSelectedGroup?: string;
   private readonly graphicsBoxes = new WeakMap<Bounds, BoundingInfo>();
   private readonly graphicsIds = new WeakMap<Bounds, string>();
+  private readonly cameraFrameCounts: CameraFrameCounts = {
+    lookups: 0,
+    builds: 0,
+    matrixReads: 0,
+    viewportReads: 0,
+  };
   private graphicsProjectionFrame?: {
     at: number;
     camera: Camera;
@@ -412,6 +418,7 @@ export class WorldView {
           zoom: this.zoom,
           renderWidth: this.engine.getRenderWidth(true),
           renderHeight: this.engine.getRenderHeight(true),
+          cameraFrame: this.cameraFrameCounts,
           readyRadius: this.streamingRadius,
           shownRadius: this.radial.radius,
           renderDeferred: this.renderDeferred,
@@ -588,7 +595,15 @@ export class WorldView {
       frame.projectionVersion !== projection.updateFlag ||
       frame.width !== width ||
       frame.height !== height;
-    this.diagnosticHistory?.countGraphicsFrame(rebuilt);
+    const history = this.diagnosticHistory;
+    if (history) {
+      history.countGraphicsFrame(rebuilt);
+      history.countCameraReads(2, 2);
+      this.cameraFrameCounts.lookups++;
+      this.cameraFrameCounts.matrixReads += 2;
+      this.cameraFrameCounts.viewportReads += 2;
+      if (rebuilt) this.cameraFrameCounts.builds++;
+    }
     if (rebuilt || !frame) {
       const matrix = camera.getTransformationMatrix().clone();
       frame = this.graphicsProjectionFrame = {

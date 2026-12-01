@@ -59,7 +59,8 @@ about clock accuracy or browser timer resolution. Second-resolution external log
 ```text
 [frameId, atMs, intervalMs, workElapsedMs, renderSubmitElapsedMs,
  renderOutcome, hudReason, phase, planningElapsedMs, graphicsFrameCalls,
- projectionRebuilds, gpuRenderElapsedMs]
+ projectionRebuilds, gpuRenderElapsedMs, reconcileElapsedMs, reconcileSlices,
+ reconcilePauseSync, cameraMatrixReads, viewportReads]
 ```
 
 `renderOutcome`, `hudReason` and `phase` are indices into the exported
@@ -67,10 +68,15 @@ about clock accuracy or browser timer resolution. Second-resolution external log
 callback entry. Re-planning columns show how much area work happens before the
 streaming pump: `planningElapsedMs` is the synchronous wall time of
 `planArea`/`updateVisualArea` (`setArea`, `setVisualArea`, `graphicsReadyRadius`)
-in that callback; `graphicsFrameCalls` counts camera-frame lookups by
-visibility/projection checks and `projectionRebuilds` their cache misses (a count
-per call, not a timer per call). `gpuRenderElapsedMs` is null unless GPU timing is
-enabled and this frame was sampled. A frame is a visible WorldView callback,
+in that callback. `graphicsFrameCalls` counts camera snapshot lookups by
+visibility/projection checks and `projectionRebuilds` counts snapshot builds.
+`cameraMatrixReads` counts the direct view and projection getter calls in
+`graphicsFrame()`. `viewportReads` counts its CSS canvas width and height reads.
+Each getter or dimension contributes one read. These columns cover visible
+callbacks and count work in `graphicsFrame()` only. Consumers of v3 history
+should look up columns by name because earlier exports can omit the read counters.
+`gpuRenderElapsedMs` is null unless GPU timing is enabled and this frame was sampled.
+A frame is a visible WorldView callback,
 including preparation, warmup, input pauses and render deferral. `rendered`
 means `scene.render()` returned, not that the display presented it or GPU work
 completed. `workElapsedMs` measures the synchronous callback wall duration;
@@ -107,10 +113,13 @@ it is null with fewer than two observations. An empty history is explicitly
   `area.result-ignored` distinguishes a late result rejected by existing
   plan/publication guards from an accepted preparation result.
 - `samples`: last **240** rows shared between render/network sources, each at
-  most 1 Hz. Render rows sample camera, quality/dimensions, time/weather, ready/shown radii and
-  cumulative shadow counters; network rows sample RTT/ack/patch ages, pending
-  inputs, replay/pause/correction totals, ready state, resident near/far groups
-  and resource counters. They use the render loop, not a background polling
+  most 1 Hz. Render rows sample camera, quality/dimensions, time/weather,
+  ready/shown radii and cumulative shadow counters. Their `cameraFrame` field has
+  cumulative `lookups`, `builds`, `matrixReads` and `viewportReads` since diagnostics
+  were attached to that view, including work between callbacks and in hidden
+  callbacks. Network rows sample RTT/ack/patch ages, pending inputs,
+  replay/pause/correction totals, ready state, resident near/far groups and
+  resource counters. They use the render loop, not a background polling
   timer. No fixed number of seconds is guaranteed. Individual replay-step CPU
   durations are not instrumented.
 - Render rows also carry **graphics A/B conditions**: granted canvas

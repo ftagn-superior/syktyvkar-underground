@@ -1,7 +1,10 @@
 import { abortablePreparation } from './preparation';
+import { GraphicsCoverage, type GroupCoverage } from './coverage';
 import type {
   DiagnosticFields,
   DiagnosticSpan,
+  PlanningCounts,
+  PlanningReason,
   SessionHistory,
 } from '../diagnostics/session-history';
 import {
@@ -23,7 +26,6 @@ import {
   GRAPHICS_STREAMING_POLICY,
   graphicsLevel,
   inGraphicsArea,
-  type GraphicsProjection,
 } from './graphics-plan';
 type Context = { manifest: WorldManifest; resources: VerifiedResources };
 export interface FarGroupView {
@@ -42,6 +44,7 @@ type Prepared = {
 };
 type State = {
   group: GraphicsGroup;
+  selection: GroupSelection;
   wanted?: GraphicsLevel;
   current?: Prepared;
   pending?: Prepared;
@@ -50,6 +53,52 @@ type State = {
   error?: string;
   releaseAt?: number;
 };
+type GroupSelection = {
+  visible: boolean;
+  preload: boolean;
+  retained: boolean;
+  pinned: boolean;
+  wanted: boolean;
+  level: GraphicsLevel | undefined;
+};
+
+function held(state: State | undefined): boolean {
+  return !!(
+    state?.current ||
+    state?.pending ||
+    state?.activation ||
+    (state?.controller && !state.controller.signal.aborted)
+  );
+}
+
+function evaluateGroup(
+  group: GraphicsGroup,
+  coverage: GroupCoverage,
+  pinnedByPlayer: boolean,
+  pinnedByEditor: boolean,
+  previous?: State,
+): GroupSelection {
+  const pinned = coverage.cameraPinned || pinnedByPlayer || pinnedByEditor;
+  const wanted = pinned || coverage.preload || (coverage.retain && held(previous));
+  const level = !wanted
+    ? undefined
+    : pinned
+      ? 'near'
+      : graphicsLevel(
+          group.bounds,
+          coverage.projection!,
+          [],
+          previous?.wanted ?? previous?.current?.level,
+        );
+  return {
+    visible: coverage.visible,
+    preload: coverage.preload,
+    retained: coverage.retain,
+    pinned,
+    wanted,
+    level,
+  };
+}
 type NearEntry = {
   groupId: string;
   instance: BuildingInstance;
@@ -124,7 +173,12 @@ export class GroupGraphics {
   private states = new Map<string, State>();
   private players: Vec3[] = [];
   private playerPins = new Set<string>();
-  private coverage = new Map<string, string[]>();
+  private readonly groupsByCell = new Map<string, string[]>();
+  private readonly groupsById = new Map<string, GraphicsGroup>();
+  private dirty = new Set<string>();
+  private dirtyAll = false;
+  private appliedGeneration = -1;
+  private appliedEditor?: ReadonlySet<string>;
   private visual?: { center: Vec3; radius: number };
   private generation = 0;
   private planVersion = 0;
@@ -143,17 +197,21 @@ export class GroupGraphics {
     private clock: () => number,
     private readonly diagnosticHistory?: SessionHistory,
     private readonly diagnosticScope: number | null = null,
+    private readonly cameraCoverage = new GraphicsCoverage(graphics, diagnosticHistory),
   ) {
     this.indexContext();
   }
   private indexContext() {
-    this.coverage.clear();
-    for (const g of this.context.manifest.graphics?.groups ?? [])
+    this.groupsByCell.clear();
+    this.groupsById.clear();
+    for (const g of this.context.manifest.graphics?.groups ?? []) {
+      this.groupsById.set(g.groupId, g);
       for (const id of g.coverageCellIds) {
-        let groups = this.coverage.get(id);
-        if (!groups) this.coverage.set(id, (groups = []));
+        let groups = this.groupsByCell.get(id);
+        if (!groups) this.groupsByCell.set(id, (groups = []));
         groups.push(g.groupId);
       }
+    }
     this.setPlayers(this.players);
   }
   get enabled() {
@@ -161,10 +219,17 @@ export class GroupGraphics {
   }
   setPlayers(players: Vec3[]) {
     this.players = players;
-    this.playerPins = new Set(
-      (this.context.manifest.graphics?.groups ?? [])
+    const pins = this.playerPinsFor(this.context.manifest);
+    this.markPinDelta(this.playerPins, pins, 'playerPins');
+    this.playerPins = pins;
+  }
+  private playerPinsFor(manifest: WorldManifest): Set<string> {
+    return new Set(
+      (manifest.graphics?.groups ?? [])
         .filter((g) =>
-          players.some((p) => distanceToBoundsXZ(p, g.bounds) <= GRAPHICS_LOD_POLICY.playerRadius),
+          this.players.some(
+            (p) => distanceToBoundsXZ(p, g.bounds) <= GRAPHICS_LOD_POLICY.playerRadius,
+          ),
         )
         .map((g) => g.groupId),
     );
@@ -174,7 +239,11 @@ export class GroupGraphics {
     const candidates = [...this.states.values()]
       .filter((s) => s.controller && !s.controller.signal.aborted)
       .sort((a, b) => (a.wanted === 'far' ? -1 : 0) - (b.wanted === 'far' ? -1 : 0));
-    candidates[0]?.controller?.abort();
+    const first = candidates[0];
+    if (first) {
+      first.controller?.abort();
+      this.markDirty(first.group.groupId, 'aborted');
+    }
   }
   get playerReady() {
     return (
@@ -200,88 +269,103 @@ export class GroupGraphics {
     for (const state of this.states.values()) if (state.activation) return false;
     return true;
   }
-  plan(center: Vec3, radius: number) {
+  plan(center: Vec3, radius: number, refreshLegacy = true) {
     this.visual = { center, radius };
     this.planVersion++;
-    this.refresh();
+    this.update(refreshLegacy);
   }
-  private refresh() {
-    if (!this.enabled || !this.visual || this.staged) return;
-    for (const group of this.context.manifest.graphics!.groups) {
-      let s = this.states.get(group.groupId);
-      const { wanted, level } = this.selection(group, s);
-      if (!s && !wanted) continue;
-      if (!s) {
-        s = { group };
-        this.states.set(group.groupId, s);
+  private get planning() {
+    return this.cameraCoverage.counts;
+  }
+  private markDirty(id: string, reason: PlanningReason) {
+    if (!this.cameraCoverage.versioned) return;
+    this.dirty.add(id);
+    this.cameraCoverage.countReason(reason);
+  }
+  private markPinDelta(
+    previous: ReadonlySet<string> | undefined,
+    next: ReadonlySet<string> | undefined,
+    reason: 'playerPins' | 'editorPins',
+  ) {
+    if (!this.cameraCoverage.versioned || previous === next) return;
+    for (const id of previous ?? []) if (!next?.has(id)) this.markDirty(id, reason);
+    for (const id of next ?? []) if (!previous?.has(id)) this.markDirty(id, reason);
+  }
+  private update(refreshLegacy = true) {
+    if (!this.enabled || !this.visual) return;
+    if (this.staged) {
+      this.dirtyAll = true;
+      return;
+    }
+    this.cameraCoverage.ensure(this.context.manifest, this.visual, refreshLegacy);
+    const editor = this.graphics.graphicsEditorPins?.();
+    if (
+      !this.cameraCoverage.versioned ||
+      this.dirtyAll ||
+      this.appliedGeneration !== this.cameraCoverage.generation
+    ) {
+      this.planning.selectionPasses++;
+      this.diagnosticHistory?.countPlanning('selectionPasses');
+      this.countEvaluations(this.groupsById.size);
+      this.dirty.clear();
+      for (const group of this.groupsById.values()) this.apply(group, editor);
+      this.appliedGeneration = this.cameraCoverage.generation;
+      this.dirtyAll = false;
+    } else {
+      this.markPinDelta(this.appliedEditor, editor, 'editorPins');
+    }
+    this.appliedEditor = editor;
+    // Aborting a request can remove the last retained representation during apply.
+    for (let round = 0; round < 2 && this.dirty.size; round++) {
+      const dirty = this.dirty;
+      this.dirty = new Set();
+      this.planning.partialPasses++;
+      let evaluations = 0;
+      for (const id of dirty) {
+        const group = this.groupsById.get(id);
+        if (!group) continue;
+        this.apply(group, editor);
+        evaluations++;
       }
-      if (level !== s.wanted) {
-        s.wanted = level;
-        s.controller?.abort();
-        s.pending?.release();
-        s.pending = undefined;
-        if (s.activation) s.activation.rollback = true;
-        s.error = undefined;
-      }
-      if (wanted) s.releaseAt = undefined;
-      else s.releaseAt ??= this.clock() + GRAPHICS_STREAMING_POLICY.releaseMs;
+      this.countEvaluations(evaluations);
     }
   }
-  /** Both ordinary loading and live-publication staging obey the same camera policy. */
-  private selection(group: GraphicsGroup, previous?: State) {
-    const projection: GraphicsProjection = this.graphics.projectGraphicsGroup?.(
-      group.bounds,
-      group.groupId,
-    ) ?? { pixels: Infinity, visible: true, nearPlane: false };
-    const pinned =
-      !!projection.pinned ||
-      this.players.some(
-        (p) => distanceToBoundsXZ(p, group.bounds) <= GRAPHICS_LOD_POLICY.playerRadius,
-      );
-    const visible = this.visual
-      ? inGraphicsArea(group.bounds, this.visual, 0, this.graphics)
-      : false;
-    const preload = this.visual
-      ? inGraphicsArea(
-          group.bounds,
-          this.visual,
-          GRAPHICS_STREAMING_POLICY.preloadMargin,
-          this.graphics,
-        )
-      : false;
-    const retained = this.visual
-      ? inGraphicsArea(
-          group.bounds,
-          this.visual,
-          GRAPHICS_STREAMING_POLICY.retainMargin,
-          this.graphics,
-        )
-      : false;
-    const held = !!(
-      previous?.current ||
-      previous?.pending ||
-      previous?.activation ||
-      (previous?.controller && !previous.controller.signal.aborted)
+  private countEvaluations(n: number) {
+    this.planning.groupEvaluations += n;
+    this.diagnosticHistory?.countPlanning('groupEvaluations', n);
+  }
+  private apply(group: GraphicsGroup, editor: ReadonlySet<string> | undefined): void {
+    const id = group.groupId;
+    let s = this.states.get(id);
+    const selection = evaluateGroup(
+      group,
+      this.cameraCoverage.group(id),
+      this.playerPins.has(id),
+      editor?.has(id) ?? false,
+      s,
     );
-    const wanted = pinned || preload || (held && retained);
-    return {
-      visible,
-      preload,
-      retained,
-      pinned,
-      wanted,
-      level: wanted
-        ? graphicsLevel(
-            group.bounds,
-            projection,
-            this.players,
-            previous?.wanted ?? previous?.current?.level,
-          )
-        : undefined,
-    };
+    const { wanted, level } = selection;
+    if (!s) {
+      if (!wanted) return;
+      s = { group, selection };
+      this.states.set(id, s);
+    }
+    s.selection = selection;
+    if (level !== s.wanted) {
+      const wasHeld = held(s);
+      s.wanted = level;
+      s.controller?.abort();
+      s.pending?.release();
+      s.pending = undefined;
+      if (s.activation) s.activation.rollback = true;
+      s.error = undefined;
+      if (wasHeld && !held(s)) this.markDirty(id, 'aborted');
+    }
+    if (wanted) s.releaseAt = undefined;
+    else s.releaseAt ??= this.clock() + GRAPHICS_STREAMING_POLICY.releaseMs;
   }
   schedule(available: number) {
-    if (this.scheduledPlan === this.planVersion) this.refresh();
+    if (this.cameraCoverage.versioned || this.scheduledPlan === this.planVersion) this.update();
     this.scheduledPlan = this.planVersion;
     if (!this.enabled || this.staged) return;
     const pending = [...this.states.values()]
@@ -311,18 +395,22 @@ export class GroupGraphics {
       const generation = this.generation,
         context = this.context,
         level = s.wanted!;
+      const id = s.group.groupId;
+      const live = () => generation === this.generation && this.states.get(id) === s;
       const started = this.clock();
       void this.prepare(context, s.group, level, controller.signal)
         .then((p) => {
-          if (controller.signal.aborted || generation !== this.generation || s.wanted !== level)
-            p.release();
+          if (controller.signal.aborted || !live() || s.wanted !== level) p.release();
           else s.pending = p;
         })
         .catch((e) => {
-          if (!controller.signal.aborted && generation === this.generation) s.error = String(e);
+          if (!controller.signal.aborted && live()) s.error = String(e);
         })
         .finally(() => {
-          if (s.controller === controller) s.controller = undefined;
+          if (live() && s.controller === controller) {
+            s.controller = undefined;
+            this.markDirty(id, 'settled');
+          }
           this.preparing--;
           this.peakPreparationMs = Math.max(this.peakPreparationMs, this.clock() - started);
         });
@@ -709,6 +797,7 @@ export class GroupGraphics {
 
       if (rollback && !retained.length && this.clock() < deadline) {
         s.activation = undefined;
+        this.markDirty(s.group.groupId, 'rollback');
         this.observe('group.release', details, stages, () => prepared.release());
       } else if (
         !rollback &&
@@ -775,6 +864,7 @@ export class GroupGraphics {
     const activation = s.activation;
     if (!activation) return;
     s.activation = undefined;
+    this.markDirty(s.group.groupId, 'rollback');
     const failures: unknown[] = [];
     for (let i = activation.retained.length - 1; i >= 0; i--) {
       try {
@@ -835,6 +925,7 @@ export class GroupGraphics {
           } catch (error) {
             const failure = rollbackOnError(error, prepared.release);
             s.error = String(failure);
+            this.markDirty(id, 'rollback');
             throw failure;
           }
           s.current = prepared;
@@ -874,6 +965,7 @@ export class GroupGraphics {
     this.generation++;
     for (const s of this.states.values()) {
       s.controller?.abort();
+      s.controller = undefined;
       s.pending?.release();
       s.pending = undefined;
       if (s.activation) s.activation.rollback = true;
@@ -881,10 +973,23 @@ export class GroupGraphics {
     const states = new Map<string, State>(),
       stage = { context, states, controller };
     this.staged = stage;
-    const groups = new Map(context.manifest.graphics?.groups.map((g) => [g.groupId, g]) ?? []);
-    const work = [...groups.values()].flatMap((group) => {
+    const groups = context.manifest.graphics?.groups ?? [];
+    const coverage = new GraphicsCoverage(this.graphics);
+    coverage.ensure(context.manifest, this.visual);
+    this.planning.projections += coverage.counts.projections;
+    this.planning.stageEvaluations += groups.length;
+    const playerPins = this.playerPinsFor(context.manifest);
+    const editor = this.graphics.graphicsEditorPins?.();
+    const work = groups.flatMap((group) => {
       const old = this.states.get(group.groupId);
-      const { wanted, level } = this.selection(group, old);
+      const selection = evaluateGroup(
+        group,
+        coverage.group(group.groupId),
+        playerPins.has(group.groupId),
+        editor?.has(group.groupId) ?? false,
+        old,
+      );
+      const { wanted, level } = selection;
       if (!wanted && !old?.current) return [];
       const releaseAt = wanted
         ? undefined
@@ -893,6 +998,7 @@ export class GroupGraphics {
       const s: State = {
         ...old,
         group,
+        selection,
         wanted: level,
         releaseAt,
         pending: undefined,
@@ -992,7 +1098,9 @@ export class GroupGraphics {
       this.indexContext();
       this.staged = undefined;
       this.releaseReplaced(previous, states);
-      this.refresh();
+      this.dirtyAll = true;
+      this.cameraCoverage.countReason('adopt');
+      this.update();
       ok = true;
     } finally {
       this.diagnosticHistory?.measure(
@@ -1010,6 +1118,8 @@ export class GroupGraphics {
     const stage = this.staged;
     if (!stage) return;
     this.staged = undefined;
+    this.dirtyAll = true;
+    this.cameraCoverage.countReason('cancelStage');
     stage.controller.abort();
     this.releaseReplaced(stage.states, this.states);
   }
@@ -1028,7 +1138,7 @@ export class GroupGraphics {
   readyCell(id: string) {
     return (
       !this.enabled ||
-      (this.coverage.get(id) ?? []).every((groupId) => {
+      (this.groupsByCell.get(id) ?? []).every((groupId) => {
         const s = this.states.get(groupId);
         return !s?.wanted || !!s.current;
       })
@@ -1048,8 +1158,7 @@ export class GroupGraphics {
   readyRadius(center: Vec3, targetRadius: number) {
     if (!this.enabled || !this.visual) return targetRadius;
     let radius = targetRadius;
-    for (const group of this.context.manifest.graphics!.groups) {
-      if (!inGraphicsArea(group.bounds, this.visual, 0, this.graphics)) continue;
+    for (const group of this.cameraCoverage.visibleGroups) {
       const state = this.states.get(group.groupId);
       if (!state?.current) radius = Math.min(radius, distanceToBoundsXZ(center, group.bounds));
     }
@@ -1067,7 +1176,7 @@ export class GroupGraphics {
   }
   diagnostics() {
     return [...this.states.values()].map((s) => {
-      const { visible, preload, retained, pinned } = this.selection(s.group, s);
+      const { visible, preload, retained, pinned } = s.selection;
       const activation = s.activation;
       return {
         id: s.group.groupId,
@@ -1100,6 +1209,70 @@ export class GroupGraphics {
         releaseAt: s.releaseAt,
       };
     });
+  }
+  planningCounters(): Readonly<PlanningCounts> {
+    return { ...this.planning, reasons: { ...this.planning.reasons } };
+  }
+  /** Full reference evaluation using the published camera revision and the old margin tests. */
+  debugSelectionMismatches(): string[] {
+    const area = this.visual;
+    if (!this.enabled || !area || this.staged) return [];
+    const editor = this.graphics.graphicsEditorPins?.();
+    const players = this.playerPinsFor(this.context.manifest);
+    const anchored = this.cameraCoverage.versioned;
+    const mismatches: string[] = [];
+    for (const [id, group] of this.groupsById) {
+      const { bounds } = group;
+      const projection = this.graphics.projectGraphicsGroup?.(bounds, id, false, anchored) ?? {
+        pixels: Infinity,
+        visible: true,
+        nearPlane: false,
+      };
+      const reference: GroupCoverage = {
+        visible: inGraphicsArea(bounds, area, 0, this.graphics, anchored),
+        preload: inGraphicsArea(
+          bounds,
+          area,
+          GRAPHICS_STREAMING_POLICY.preloadMargin,
+          this.graphics,
+          anchored,
+        ),
+        retain: inGraphicsArea(
+          bounds,
+          area,
+          GRAPHICS_STREAMING_POLICY.retainMargin,
+          this.graphics,
+          anchored,
+        ),
+        cameraPinned: !!projection.pinned,
+        projection,
+      };
+      const cached = this.cameraCoverage.group(id);
+      const state = this.states.get(id);
+      const expected = evaluateGroup(
+        group,
+        reference,
+        players.has(id),
+        editor?.has(id) ?? false,
+        state,
+      );
+      if (
+        reference.visible !== cached.visible ||
+        reference.preload !== cached.preload ||
+        reference.retain !== cached.retain ||
+        reference.cameraPinned !== cached.cameraPinned ||
+        state?.wanted !== expected.level ||
+        (state &&
+          (state.selection.visible !== expected.visible ||
+            state.selection.preload !== expected.preload ||
+            state.selection.retained !== expected.retained ||
+            state.selection.pinned !== expected.pinned))
+      )
+        mismatches.push(id);
+    }
+    this.planning.diagnosticEvaluations += this.groupsById.size;
+    this.planning.planningMismatches += mismatches.length;
+    return mismatches;
   }
   dispose() {
     this.generation++;

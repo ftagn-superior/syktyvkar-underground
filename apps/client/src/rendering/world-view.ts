@@ -87,6 +87,38 @@ const vector = (p: Vec3) => new Vector3(p.x, p.y, p.z);
 /** Пределы масштаба колёсиком мыши относительно исходного кадра. */
 const MIN_ZOOM = 0.6;
 const MAX_ZOOM = 30;
+const NO_EDITOR_PINS: ReadonlySet<string> = new Set();
+const COVERAGE_MATRIX_EPSILON = 1e-6;
+const COVERAGE_SIGHT_EPSILON_SQUARED = 0.001 ** 2;
+
+function sameCoverageMatrix(anchor: Matrix, current: Matrix): boolean {
+  for (let i = 0; i < 16; i++) {
+    const value = anchor.m[i];
+    if (Math.abs(value - current.m[i]) > COVERAGE_MATRIX_EPSILON * Math.max(1, Math.abs(value)))
+      return false;
+  }
+  return true;
+}
+
+type CameraFrame = {
+  camera: Camera;
+  matrix: Matrix;
+  view: Matrix;
+  planes: ReturnType<typeof Frustum.GetPlanes>;
+  width: number;
+  height: number;
+  minZ: number;
+  maxZ: number;
+  ownPosition?: Vector3;
+  sight?: Ray;
+  editor?: {
+    x: number;
+    y: number;
+    protectedIds?: ReadonlySet<string>;
+    placement: boolean;
+    candidates: ReadonlySet<string>;
+  };
+};
 
 export class WorldView {
   readonly engine: Engine;
@@ -154,17 +186,13 @@ export class WorldView {
     matrixReads: 0,
     viewportReads: 0,
   };
-  private graphicsProjectionFrame?: {
-    camera: Camera;
-    matrix: Matrix;
-    view: Matrix;
-    planes: ReturnType<typeof Frustum.GetPlanes>;
-    width: number;
-    height: number;
-    editor?: Ray;
-    editorPins?: Set<string>;
-    editorInput?: { x: number; y: number; protectedIds?: ReadonlySet<string>; placement: boolean };
-    sight?: Ray;
+  private graphicsProjectionFrame?: CameraFrame;
+  private coverageAnchor?: CameraFrame;
+  private coverageRevision = 0;
+  private editorPinSelection?: {
+    candidates: ReadonlySet<string>;
+    selected?: string;
+    pins: ReadonlySet<string>;
   };
   private placementPins = 0;
   private touchMode = false;
@@ -401,6 +429,7 @@ export class WorldView {
     active.getProjectionMatrix(true);
     this.scene.updateTransformMatrix(true);
     this.invalidateCameraFrame();
+    this.advanceCoverageRevision();
     this.cameraFrameHook?.(now, delta);
     return active;
   }
@@ -587,9 +616,36 @@ export class WorldView {
   private invalidateCameraFrame(): void {
     this.graphicsProjectionFrame = undefined;
   }
-  private graphicsFrame() {
-    const camera = this.activeCamera;
-    const cached = this.graphicsProjectionFrame;
+  private advanceCoverageRevision(): void {
+    const frame = this.graphicsFrame();
+    const anchor = this.coverageAnchor;
+    if (
+      anchor?.camera === frame.camera &&
+      anchor.width === frame.width &&
+      anchor.height === frame.height &&
+      anchor.minZ === frame.minZ &&
+      anchor.maxZ === frame.maxZ &&
+      (anchor.ownPosition && frame.ownPosition
+        ? Vector3.DistanceSquared(anchor.ownPosition, frame.ownPosition) <=
+          COVERAGE_SIGHT_EPSILON_SQUARED
+        : anchor.ownPosition === frame.ownPosition) &&
+      sameCoverageMatrix(anchor.view, frame.view) &&
+      sameCoverageMatrix(anchor.matrix, frame.matrix)
+    )
+      return;
+    this.coverageAnchor = frame;
+    this.coverageRevision++;
+    this.diagnosticHistory?.countPlanning('coverageRevisionSteps');
+  }
+  graphicsCoverageRevision(): number {
+    return this.coverageRevision;
+  }
+  private graphicsFrame(atCoverageRevision = false): CameraFrame {
+    // Coverage and its diagnostic reference use the camera that published the revision.
+    // Pointer queries can still rebuild the current snapshot after an explicit invalidation.
+    const anchor = atCoverageRevision ? this.coverageAnchor : undefined;
+    const camera = anchor?.camera ?? this.activeCamera;
+    const cached = anchor ?? this.graphicsProjectionFrame;
     const rebuilt = !cached || cached.camera !== camera;
     const history = this.diagnosticHistory;
     if (history) {
@@ -609,17 +665,20 @@ export class WorldView {
       this.cameraFrameCounts.builds++;
     }
     const matrix = camera.getTransformationMatrix().clone();
-    const frame: NonNullable<WorldView['graphicsProjectionFrame']> = {
+    const frame: CameraFrame = {
       camera,
       matrix,
       view: view.clone(),
       planes: Frustum.GetPlanes(matrix),
       width,
       height,
+      minZ: camera.minZ,
+      maxZ: camera.maxZ,
+      ownPosition: this.ownPosition?.clone(),
     };
     if (this.ownPosition) {
       const from = this.firstPerson
-        ? camera.globalPosition
+        ? camera.globalPosition.clone()
         : this.ownPosition.subtract(camera.getForwardRay().direction.scale(camera.maxZ));
       frame.sight = new Ray(
         from,
@@ -630,8 +689,8 @@ export class WorldView {
     return (this.graphicsProjectionFrame = frame);
   }
   /** Camera coverage with a world-space X/Z guard, including the complete object volume. */
-  isGraphicsVisible(bounds: Bounds, margin = 0): boolean {
-    const { planes } = this.graphicsFrame();
+  isGraphicsVisible(bounds: Bounds, margin = 0, atCoverageRevision = false): boolean {
+    const { planes } = this.graphicsFrame(atCoverageRevision);
     for (const { normal, d } of planes) {
       // The vertex furthest into a plane proves separation if even it is outside.
       // Keeping Y unchanged prevents the ground guard from loading overhead geometry.
@@ -642,14 +701,38 @@ export class WorldView {
     }
     return true;
   }
-  projectGraphicsGroup(bounds: Bounds, groupId = this.graphicsIds.get(bounds)): GraphicsProjection {
-    const camera = this.activeCamera,
-      frame = this.graphicsFrame();
+  private graphicsBox(bounds: Bounds): BoundingInfo {
     let box = this.graphicsBoxes.get(bounds);
     if (!box) {
       box = new BoundingInfo(vector(bounds.min), vector(bounds.max));
       this.graphicsBoxes.set(bounds, box);
     }
+    return box;
+  }
+  private sightPins(frame: CameraFrame, bounds: Bounds): boolean {
+    if (!frame.sight) return false;
+    const box = this.graphicsBox(bounds).boundingBox;
+    return frame.sight.intersectsBoxMinMax(box.minimumWorld, box.maximumWorld);
+  }
+  isGraphicsPinned(
+    bounds: Bounds,
+    groupId = this.graphicsIds.get(bounds),
+    includeEditor = true,
+    atCoverageRevision = false,
+  ): boolean {
+    return (
+      (includeEditor && groupId !== undefined && this.graphicsEditorPins().has(groupId)) ||
+      this.sightPins(this.graphicsFrame(atCoverageRevision), bounds)
+    );
+  }
+  projectGraphicsGroup(
+    bounds: Bounds,
+    groupId = this.graphicsIds.get(bounds),
+    includeEditor = true,
+    atCoverageRevision = false,
+  ): GraphicsProjection {
+    const frame = this.graphicsFrame(atCoverageRevision);
+    const box = this.graphicsBox(bounds);
     const { matrix, width, height } = frame,
       visible = box.isInFrustum(frame.planes);
     let minX = Infinity,
@@ -660,85 +743,93 @@ export class WorldView {
     for (const point of box.boundingBox.vectorsWorld) {
       const projected = Vector3.TransformCoordinates(point, matrix),
         m = frame.view.m;
-      nearPlane ||= point.x * m[2] + point.y * m[6] + point.z * m[10] + m[14] > -camera.minZ;
+      nearPlane ||= point.x * m[2] + point.y * m[6] + point.z * m[10] + m[14] > -frame.minZ;
       minX = Math.min(minX, projected.x);
       maxX = Math.max(maxX, projected.x);
       minY = Math.min(minY, projected.y);
       maxY = Math.max(maxY, projected.y);
     }
-    let pinned = this.editorSelectedGroup !== undefined && this.editorSelectedGroup === groupId;
-    if (
-      this.editorPicking ||
-      this.editorRayUntil > performance.now() ||
-      this.placementPins > 0 ||
-      this.ghost?.isEnabled()
-    ) {
-      const input = {
-        x: this.scene.pointerX,
-        y: this.scene.pointerY,
-        protectedIds: this.editorProtectedIds,
-        placement: this.placementPins > 0,
-      };
-      if (
-        !frame.editorInput ||
-        Object.keys(input).some(
-          (k) => input[k as keyof typeof input] !== frame!.editorInput![k as keyof typeof input],
-        )
-      ) {
-        frame.editor = undefined;
-        frame.editorPins = undefined;
-        frame.editorInput = input;
-      }
-      if (!frame.editor) {
-        const { from, to } = this.pointerRay();
-        frame.editor = new Ray(
-          vector(from),
-          vector(to).subtract(vector(from)).normalize(),
-          camera.maxZ,
-        );
-        const ray = frame.editor;
-        const candidates = new Map<string, number>(),
-          known = new Set<string>(),
-          seen = new Set<string>();
-        const consider = (id: string, bounds: Bounds) => {
-          const distance = rayBoundsDistance(ray.origin, ray.direction, bounds, ray.length);
-          if (distance !== undefined)
-            candidates.set(id, Math.min(candidates.get(id) ?? Infinity, distance));
-        };
-        for (const member of this.graphicsDefinitions?.() ?? []) {
-          const owner = this.graphicsOwners.get(member.entityId);
-          if (!owner || seen.has(member.entityId)) continue;
-          seen.add(member.entityId);
-          known.add(owner);
-          if (!this.placementPins && this.editorProtectedIds?.has(member.entityId)) continue;
-          let bounds = this.graphicsMemberBoxes.get(member);
-          if (!bounds) {
-            const asset = this.manifest?.assets[member.assetId];
-            if (!asset) continue;
-            bounds = buildingBounds(member, asset.bounds);
-            this.graphicsMemberBoxes.set(member, bounds);
-          }
-          consider(owner, bounds);
-        }
-        // Until a lightweight owner/coverage JSON arrives, conservatively request
-        // its group. Loaded members refine broad terrain/building group envelopes.
-        for (const group of this.manifest?.graphics?.groups ?? [])
-          if (!known.has(group.groupId)) consider(group.groupId, group.bounds);
-        frame.editorPins = new Set([...candidates].sort((a, b) => a[1] - b[1]).map(([id]) => id));
-      }
-      pinned ||= frame.editorPins!.has(groupId ?? '');
-    }
-    if (frame.sight)
-      pinned ||= frame.sight.intersectsBoxMinMax(
-        box.boundingBox.minimumWorld,
-        box.boundingBox.maximumWorld,
-      );
+    const pinned =
+      (includeEditor && groupId !== undefined && this.graphicsEditorPins().has(groupId)) ||
+      this.sightPins(frame, bounds);
     return {
       pixels: Math.max(((maxX - minX) * width) / 2, ((maxY - minY) * height) / 2),
       visible,
       nearPlane,
       pinned,
     };
+  }
+  graphicsEditorPins(): ReadonlySet<string> {
+    const active =
+      this.editorPicking ||
+      this.placementPins > 0 ||
+      this.ghost?.isEnabled() ||
+      (this.editorRayUntil > 0 && this.editorRayUntil > performance.now());
+    const candidates = active ? this.editorRayPins(this.graphicsFrame()) : NO_EDITOR_PINS;
+    const selected = this.editorSelectedGroup;
+    const previous = this.editorPinSelection;
+    if (previous?.candidates === candidates && previous.selected === selected) return previous.pins;
+
+    let pins =
+      selected === undefined || candidates.has(selected)
+        ? candidates
+        : new Set([...candidates, selected]);
+    if (
+      previous &&
+      pins.size === previous.pins.size &&
+      [...pins].every((id) => previous.pins.has(id))
+    )
+      pins = previous.pins;
+    this.editorPinSelection = { candidates, selected, pins };
+    return pins;
+  }
+  private editorRayPins(frame: CameraFrame): ReadonlySet<string> {
+    const { pointerX: x, pointerY: y } = this.scene;
+    const protectedIds = this.editorProtectedIds;
+    const placement = this.placementPins > 0;
+    const previous = frame.editor;
+    if (
+      previous &&
+      previous.x === x &&
+      previous.y === y &&
+      previous.protectedIds === protectedIds &&
+      previous.placement === placement
+    )
+      return previous.candidates;
+
+    const { from, to } = this.pointerRay();
+    const ray = new Ray(vector(from), vector(to).subtract(vector(from)).normalize(), frame.maxZ);
+    const distances = new Map<string, number>();
+    const known = new Set<string>();
+    const seen = new Set<string>();
+    const consider = (id: string, bounds: Bounds) => {
+      const distance = rayBoundsDistance(ray.origin, ray.direction, bounds, ray.length);
+      if (distance !== undefined)
+        distances.set(id, Math.min(distances.get(id) ?? Infinity, distance));
+    };
+    for (const member of this.graphicsDefinitions?.() ?? []) {
+      const owner = this.graphicsOwners.get(member.entityId);
+      if (!owner || seen.has(member.entityId)) continue;
+      seen.add(member.entityId);
+      known.add(owner);
+      if (!placement && protectedIds?.has(member.entityId)) continue;
+      let bounds = this.graphicsMemberBoxes.get(member);
+      if (!bounds) {
+        const asset = this.manifest?.assets[member.assetId];
+        if (!asset) continue;
+        bounds = buildingBounds(member, asset.bounds);
+        this.graphicsMemberBoxes.set(member, bounds);
+      }
+      consider(owner, bounds);
+    }
+    // Loaded members refine broad envelopes. Groups with unknown members keep their coverage bounds.
+    for (const group of this.manifest?.graphics?.groups ?? [])
+      if (!known.has(group.groupId)) consider(group.groupId, group.bounds);
+    const candidates = distances.size
+      ? new Set([...distances].sort((a, b) => a[1] - b[1]).map(([id]) => id))
+      : NO_EDITOR_PINS;
+    frame.editor = { x, y, protectedIds, placement, candidates };
+    return candidates;
   }
   prepareFarGroup(
     group: GraphicsGroup,
@@ -1562,11 +1653,14 @@ export class WorldView {
     return this.editorCandidatesReady();
   }
   private editorCandidatesReady(): boolean {
-    return !(
-      this.manifest?.graphics?.groups.some(
-        (g) =>
-          this.projectGraphicsGroup(g.bounds).pinned && !this.buildings.hasMembers(g.memberIds),
-      ) ?? false
+    const groups = this.manifest?.graphics?.groups;
+    if (!groups?.length) return true;
+    const pins = this.graphicsEditorPins();
+    const frame = this.graphicsFrame();
+    return !groups.some(
+      (group) =>
+        (pins.has(group.groupId) || this.sightPins(frame, group.bounds)) &&
+        !this.buildings.hasMembers(group.memberIds),
     );
   }
   showPlacement(typeId?: string, pose?: ItemPose, valid = false) {

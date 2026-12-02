@@ -60,21 +60,25 @@ about clock accuracy or browser timer resolution. Second-resolution external log
 [frameId, atMs, intervalMs, workElapsedMs, renderSubmitElapsedMs,
  renderOutcome, hudReason, phase, planningElapsedMs, graphicsFrameCalls,
  projectionRebuilds, gpuRenderElapsedMs, reconcileElapsedMs, reconcileSlices,
- reconcilePauseSync, cameraMatrixReads, viewportReads]
+ reconcilePauseSync, cameraMatrixReads, viewportReads, planningEarlyElapsedMs,
+ selectionPasses, groupEvaluations, coverageBuilds, coverageRevisionSteps]
 ```
 
 `renderOutcome`, `hudReason` and `phase` are indices into the exported
 `renderOutcomes`, `hudReasons` and `phases` dictionaries; phase is sampled at
-callback entry. Re-planning columns show how much area work happens before the
-streaming pump: `planningElapsedMs` is the synchronous wall time of
+callback entry. `planningElapsedMs` is the synchronous wall time of
 `planArea`/`updateVisualArea` (`setArea`, `setVisualArea`, `graphicsReadyRadius`)
-in that callback. `graphicsFrameCalls` counts camera snapshot lookups by
+in that callback. `planningEarlyElapsedMs` counts the early `planArea` subset
+before the streaming pump. `coverageRevisionSteps` counts camera changes at the
+RAF boundary. `coverageBuilds` counts live coverage builds. `selectionPasses`
+counts full LOD passes, and `groupEvaluations` includes the groups visited in
+partial passes. `graphicsFrameCalls` counts camera snapshot lookups by
 visibility/projection checks and `projectionRebuilds` counts snapshot builds.
 `cameraMatrixReads` counts the direct view and projection getter calls in
 `graphicsFrame()`. `viewportReads` counts its CSS canvas width and height reads.
 Each getter or dimension contributes one read. These columns cover visible
 callbacks and count work in `graphicsFrame()` only. Consumers of v3 history
-should look up columns by name because earlier exports can omit the read counters.
+should look up columns by name because earlier exports can omit these counters.
 `gpuRenderElapsedMs` is null unless GPU timing is enabled and this frame was sampled.
 A frame is a visible WorldView callback,
 including preparation, warmup, input pauses and render deferral. `rendered`
@@ -122,6 +126,16 @@ it is null with fewer than two observations. An empty history is explicitly
   resource counters. They use the render loop, not a background polling
   timer. No fixed number of seconds is guaranteed. Individual replay-step CPU
   durations are not instrumented.
+- Network rows include `fields.planning`, with cumulative counts per streamer.
+  `coverageBuilds`, `selectionPasses` and `groupEvaluations` include live work
+  between callbacks. `projections` includes live and staged coverage.
+  `partialPasses` counts batches of affected groups. `stageEvaluations` counts
+  groups in a staged manifest and `diagnosticEvaluations` counts reference
+  evaluations. `reasons` records triggers for builds and invalidations.
+  With `?planningCheck=1`, the late plan checks the cached decisions against a
+  full evaluation at the published camera revision at most once per second and
+  accumulates group-level `planningMismatches`. The reference work is outside
+  `planningElapsedMs` but adds to total callback time. Leave the check off for A/B.
 - Render rows also carry **graphics A/B conditions**: granted canvas
   `antialias`, `pipeline`, `msaaSamples`, `hdr`, `bloom`/`bloomWeight`,
   `hardwareScaling`, `shadows`/`shadowMapSize`, plus `drawCalls` and

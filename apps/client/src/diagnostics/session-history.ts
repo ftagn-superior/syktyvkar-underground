@@ -153,10 +153,41 @@ export type CameraFrameCounts = {
   matrixReads: number;
   viewportReads: number;
 };
+const PLANNING_REASONS = [
+  'initial',
+  'camera',
+  'manifest',
+  'area',
+  'legacy',
+  'playerPins',
+  'editorPins',
+  'settled',
+  'rollback',
+  'aborted',
+  'adopt',
+  'cancelStage',
+] as const;
+export type PlanningReason = (typeof PLANNING_REASONS)[number];
+const PLANNING_TOTALS = [
+  'coverageBuilds',
+  'selectionPasses',
+  'groupEvaluations',
+  'projections',
+  'partialPasses',
+  'stageEvaluations',
+  'diagnosticEvaluations',
+  'planningMismatches',
+] as const;
+export type PlanningCounts = Record<(typeof PLANNING_TOTALS)[number], number> & {
+  reasons: Partial<Record<PlanningReason, number>>;
+};
 export type DiagnosticFields = Partial<
   Record<(typeof FIELD_NAMES)[number], string | number | boolean | null>
 >;
-type ObservationFields = DiagnosticFields & { cameraFrame?: Readonly<CameraFrameCounts> };
+type ObservationFields = DiagnosticFields & {
+  cameraFrame?: Readonly<CameraFrameCounts>;
+  planning?: Readonly<PlanningCounts>;
+};
 export type DiagnosticSpan =
   | 'stream.pump'
   | 'cell.connect'
@@ -205,7 +236,14 @@ const FRAME_COLUMNS = [
   'reconcilePauseSync',
   'cameraMatrixReads',
   'viewportReads',
+  'planningEarlyElapsedMs',
+  'selectionPasses',
+  'groupEvaluations',
+  'coverageBuilds',
+  'coverageRevisionSteps',
 ] as const;
+type PlanningFrameCount =
+  'selectionPasses' | 'groupEvaluations' | 'coverageBuilds' | 'coverageRevisionSteps';
 const F = Object.fromEntries(FRAME_COLUMNS.map((name, i) => [name, i])) as Record<
   (typeof FRAME_COLUMNS)[number],
   number
@@ -304,6 +342,24 @@ export class SessionHistory {
       )
         selected.cameraFrame = { lookups, builds, matrixReads, viewportReads };
     }
+    if (fields.planning) {
+      const { planning } = fields;
+      const isCount = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
+      if (PLANNING_TOTALS.every((key) => isCount(planning[key]))) {
+        const reasons: PlanningCounts['reasons'] = {};
+        for (const key of PLANNING_REASONS) {
+          const value = planning.reasons?.[key];
+          if (isCount(value)) reasons[key] = value;
+        }
+        selected.planning = {
+          ...(Object.fromEntries(PLANNING_TOTALS.map((key) => [key, planning[key]])) as Omit<
+            PlanningCounts,
+            'reasons'
+          >),
+          reasons,
+        };
+      }
+    }
     return selected;
   }
   setPhase(phase: string): void {
@@ -357,8 +413,13 @@ export class SessionHistory {
     if (this.active) this.frames[this.activeOffset + F.hudReason] = HUD_REASONS.indexOf(reason);
   }
   /** Synchronous area/visual planning wall time inside the current callback. */
-  addPlanning(ms: number): void {
-    if (this.active && ms >= 0) this.frames[this.activeOffset + F.planningElapsedMs] += ms;
+  addPlanning(ms: number, early = false): void {
+    if (!this.active || ms < 0 || !Number.isFinite(ms)) return;
+    this.frames[this.activeOffset + F.planningElapsedMs] += ms;
+    if (early) this.frames[this.activeOffset + F.planningEarlyElapsedMs] += ms;
+  }
+  countPlanning(counter: PlanningFrameCount, count = 1): void {
+    if (this.active) this.frames[this.activeOffset + F[counter]] += count;
   }
   addReconcile(ms: number, pauseSync: boolean): void {
     if (!this.active || !Number.isFinite(ms) || ms < 0) return;

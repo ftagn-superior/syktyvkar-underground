@@ -58,8 +58,16 @@ describe('real-session diagnostic history contract', () => {
     const frame = r.history.snapshot().frames;
     expect(frame.sampleCount).toBe(2);
     expect(frame.validIntervalCount).toBe(1);
-    expect(frame.columns.slice(-2)).toEqual(['cameraMatrixReads', 'viewportReads']);
-    expect(frame.samples[0]).toEqual([
+    expect(frame.columns.slice(-7)).toEqual([
+      'cameraMatrixReads',
+      'viewportReads',
+      'planningEarlyElapsedMs',
+      'selectionPasses',
+      'groupEvaluations',
+      'coverageBuilds',
+      'coverageRevisionSteps',
+    ]);
+    expect(frame.samples[0].slice(0, -5)).toEqual([
       1,
       20,
       null,
@@ -78,7 +86,7 @@ describe('real-session diagnostic history contract', () => {
       0,
       0,
     ]);
-    expect(frame.samples[1]).toEqual([
+    expect(frame.samples[1].slice(0, -5)).toEqual([
       2,
       50,
       30,
@@ -279,8 +287,12 @@ describe('real-session diagnostic history contract', () => {
     const r = recorder();
     r.at(10);
     r.history.beginFrame(10, 10, true);
-    r.history.addPlanning(1.5);
+    r.history.addPlanning(1.5, true);
     r.history.addPlanning(0.25);
+    r.history.countPlanning('selectionPasses', 2);
+    r.history.countPlanning('groupEvaluations', 24);
+    r.history.countPlanning('coverageBuilds');
+    r.history.countPlanning('coverageRevisionSteps');
     for (let i = 0; i < 5; i++) {
       r.history.countGraphicsFrame(i === 0);
       r.history.countCameraReads(2, 2);
@@ -289,6 +301,10 @@ describe('real-session diagnostic history contract', () => {
     // Outside a callback nothing is attributed to the previous frame.
     r.history.countGraphicsFrame(true);
     r.history.countCameraReads(2, 2);
+    r.history.countPlanning('selectionPasses');
+    r.history.countPlanning('groupEvaluations');
+    r.history.countPlanning('coverageBuilds');
+    r.history.countPlanning('coverageRevisionSteps');
     r.history.addPlanning(9);
     r.at(30);
     r.history.beginFrame(30, 20, true);
@@ -298,6 +314,11 @@ describe('real-session diagnostic history contract', () => {
     const columns = r.history.snapshot().frames.columns;
     const at = (row: (number | null)[], name: string) => row[columns.indexOf(name as never)];
     expect(at(first, 'planningElapsedMs')).toBe(1.75);
+    expect(at(first, 'planningEarlyElapsedMs')).toBe(1.5);
+    expect(at(first, 'selectionPasses')).toBe(2);
+    expect(at(first, 'groupEvaluations')).toBe(24);
+    expect(at(first, 'coverageBuilds')).toBe(1);
+    expect(at(first, 'coverageRevisionSteps')).toBe(1);
     expect(at(first, 'graphicsFrameCalls')).toBe(5);
     expect(at(first, 'projectionRebuilds')).toBe(1);
     expect(at(first, 'cameraMatrixReads')).toBe(10);
@@ -308,6 +329,7 @@ describe('real-session diagnostic history contract', () => {
     expect(at(second, 'projectionRebuilds')).toBe(0);
     expect(at(second, 'cameraMatrixReads')).toBe(0);
     expect(at(second, 'viewportReads')).toBe(0);
+    expect(second.slice(-5)).toEqual([0, 0, 0, 0, 0]);
     // A late result for an overwritten or future frame is dropped, not misattributed.
     expect(r.history.gpuSample(3, 1)).toBe(false);
     for (let i = 0; i < HISTORY_LIMITS.frames; i++) {
@@ -339,6 +361,29 @@ describe('real-session diagnostic history contract', () => {
       viewportReads: 10,
     });
     expect(second.fields.cameraFrame).toBeUndefined();
+  });
+
+  it('copies and allowlists cumulative planning fields and reasons in network samples', () => {
+    const r = recorder();
+    const planning = {
+      coverageBuilds: 1,
+      selectionPasses: 1,
+      groupEvaluations: 4,
+      projections: 3,
+      partialPasses: 1,
+      stageEvaluations: 0,
+      diagnosticEvaluations: 4,
+      planningMismatches: 0,
+      reasons: { camera: 1, playerPins: 1, privatePayload: 'PRIVATE' },
+      secret: 'PRIVATE',
+    };
+    r.history.sample('network.sample', { planning }, 0);
+    planning.reasons.camera++;
+    planning.groupEvaluations++;
+    const exported = r.history.snapshot().samples.records[0].fields.planning;
+    expect(exported?.reasons).toEqual({ camera: 1, playerPins: 1 });
+    expect(exported?.groupEvaluations).toBe(4);
+    expect(JSON.stringify(exported)).not.toContain('PRIVATE');
   });
 
   it('keeps every WorldEnvironment weather amount the render sample spreads in', () => {

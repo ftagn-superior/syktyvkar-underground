@@ -1,8 +1,8 @@
 import { abortablePreparation } from './preparation';
 import { GroupGraphics, type FarGroupView } from './groups';
+import { GraphicsCoverage } from './coverage';
 import {
   GRAPHICS_STREAMING_POLICY,
-  inGraphicsArea,
   type GraphicsProjection,
   type GraphicsVisibility,
 } from './graphics-plan';
@@ -49,7 +49,20 @@ export interface CellGraphics extends GraphicsVisibility {
     read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
     signal: AbortSignal,
   ): Promise<FarGroupView>;
-  projectGraphicsGroup?(bounds: Bounds, groupId?: string): GraphicsProjection;
+  graphicsCoverageRevision?(): number;
+  graphicsEditorPins?(): ReadonlySet<string>;
+  isGraphicsPinned?(
+    bounds: Bounds,
+    groupId?: string,
+    includeEditor?: boolean,
+    atCoverageRevision?: boolean,
+  ): boolean;
+  projectGraphicsGroup?(
+    bounds: Bounds,
+    groupId?: string,
+    includeEditor?: boolean,
+    atCoverageRevision?: boolean,
+  ): GraphicsProjection;
   activateCell?(cell: WorldCell): () => void;
   /** When supplied, `requestSignal` owns the shared read. The caller signal only cancels its own preparation. */
   prepareCellAssets(
@@ -125,6 +138,7 @@ export function circularCells(manifest: WorldManifest, center: Vec3, radius: num
 export class CellStreamer {
   private readonly cells = new Map<string, Cell>();
   private readonly groups: GroupGraphics;
+  private readonly coverage: GraphicsCoverage;
   private critical = new Set<string>();
   private physicsWanted = new Set<string>();
   private graphicsWanted = new Set<string>();
@@ -155,12 +169,14 @@ export class CellStreamer {
     this.context = Object.freeze({ manifest, resources });
     this.diagnosticScope = diagnosticHistory?.nextScope() ?? null;
     diagnosticHistory?.event('stream.created', { scopeId: this.diagnosticScope });
+    this.coverage = new GraphicsCoverage(graphics, diagnosticHistory);
     this.groups = new GroupGraphics(
       this.context,
       graphics,
       clock,
       diagnosticHistory,
       this.diagnosticScope,
+      this.coverage,
     );
     graphics.setGraphicsManifest?.(manifest, () => this.graphicsDefinitions());
   }
@@ -561,9 +577,13 @@ export class CellStreamer {
         }
       this.cells.clear();
       for (const [id, cell] of next) this.cells.set(id, cell);
+      this.context = transition.context;
       this.graphics.setGraphicsManifest?.(transition.context.manifest);
       this.groups.adopt();
-      this.context = transition.context;
+      if (this.visual) {
+        this.coverage.ensure(this.manifest, this.visual, false);
+        this.updateVisualCells();
+      }
       previous.resources.dispose();
       this.lastTransition = {
         preparationMs: transition.preparationMs ?? 0,
@@ -696,33 +716,22 @@ export class CellStreamer {
     if (explicit) this.visualExplicit = true;
     if (this.disposed) return;
     this.visual = { center: { ...center }, radius: Math.max(125, drawRadius) };
-    const next = new Set(this.critical);
-    for (const descriptor of this.manifest.cells) {
-      const held = this.cells.get(descriptor.cellId);
-      const heldGraphics = !!(
+    this.coverage.ensure(this.manifest, this.visual);
+    this.updateVisualCells();
+    this.groups.plan(this.visual.center, this.visual.radius, false);
+    this.refresh();
+  }
+  private updateVisualCells() {
+    const next = new Set([...this.critical, ...this.coverage.preloadCells]);
+    for (const id of this.coverage.retainedOnlyCells) {
+      const held = this.cells.get(id);
+      if (
         held?.releaseModels ||
         (held?.graphicsController && !held.graphicsController.signal.aborted)
-      );
-      if (
-        inGraphicsArea(
-          descriptor.bounds,
-          this.visual,
-          GRAPHICS_STREAMING_POLICY.preloadMargin,
-          this.graphics,
-        ) ||
-        (heldGraphics &&
-          inGraphicsArea(
-            descriptor.bounds,
-            this.visual,
-            GRAPHICS_STREAMING_POLICY.retainMargin,
-            this.graphics,
-          ))
       )
-        next.add(descriptor.cellId);
+        next.add(id);
     }
     this.graphicsWanted = next;
-    this.groups.plan(center, this.visual.radius);
-    this.refresh();
   }
   private refresh() {
     const wanted = new Set([...this.critical, ...this.physicsWanted, ...this.graphicsWanted]);
@@ -1262,11 +1271,16 @@ export class CellStreamer {
   groupResidency(): { near: number; far: number } {
     return this.groups.residency();
   }
+  planningCounters() {
+    return this.groups.planningCounters();
+  }
+  debugSelectionMismatches(): string[] {
+    return this.groups.debugSelectionMismatches();
+  }
   graphicsReadyRadius(center: Vec3, targetRadius: number): number {
     let radius = targetRadius;
-    for (const descriptor of this.manifest.cells) {
-      if (this.graphics.isGraphicsVisible && !this.graphics.isGraphicsVisible(descriptor.bounds))
-        continue;
+    if (!this.visual) this.coverage.ensure(this.manifest, undefined, false);
+    for (const descriptor of this.coverage.visibleCells) {
       const cell = this.cells.get(descriptor.cellId);
       if (!cell || !this.cellGraphicsReady(cell))
         radius = Math.min(radius, distanceToBoundsXZ(center, descriptor.bounds));
@@ -1287,6 +1301,7 @@ export class CellStreamer {
       (this.physicsReady(cell) || this.graphicsReady(cell));
     return {
       groups: this.groups.diagnostics(),
+      planning: this.planningCounters(),
       graphicsTimings: {
         preparationPeakMs: this.groups.peakPreparationMs,
         swapPeakMs: this.groups.peakSwapMs,

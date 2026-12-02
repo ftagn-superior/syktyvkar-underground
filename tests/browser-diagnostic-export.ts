@@ -185,14 +185,53 @@ function checkCameraFrames(
   const builds = columns.indexOf('projectionRebuilds');
   const matrices = columns.indexOf('cameraMatrixReads');
   const viewport = columns.indexOf('viewportReads');
+  const revisions = columns.indexOf('coverageRevisionSteps');
+  const coverage = columns.indexOf('coverageBuilds');
+  const passes = columns.indexOf('selectionPasses');
+  const planning = columns.indexOf('planningElapsedMs');
+  const frameId = columns.indexOf('frameId');
   const playing = phases.indexOf('playing');
+  const preparing = phases.indexOf('preparing');
   const rendered = renderOutcomes.indexOf('rendered');
+  const deferred = renderOutcomes.indexOf('deferred');
+  const adopt = new Set(
+    history.events.records
+      .filter((record) => record.name === 'group.adopt' && record.fields.ok)
+      .map((record) => record.frameId),
+  );
+  const newStream = new Set(
+    history.events.records
+      .filter((record) => record.name === 'stream.created')
+      .map((record) => record.frameId),
+  );
   let plannedFrames = 0;
+  let deferredFrames = 0;
+  let sawCoverage = false;
   for (const row of samples) {
+    const id = row[frameId];
     const rebuilt = row[builds];
     assert.ok(typeof rebuilt === 'number', 'each callback records its snapshot builds');
     assert.equal(row[matrices], 2 * rebuilt, 'one view and projection read per build');
     assert.equal(row[viewport], 2 * rebuilt, 'one width and height read per build');
+    const steps = row[revisions],
+      cover = row[coverage],
+      full = row[passes];
+    assert.ok(
+      typeof steps === 'number' && steps <= 1,
+      `frame ${id} publishes at most one camera revision`,
+    );
+    const extra = Number(adopt.has(id)) + Number(!sawCoverage || newStream.has(id));
+    assert.ok(
+      typeof cover === 'number' && cover <= steps + extra,
+      `frame ${id} coverage builds ${cover}, revisions ${steps}`,
+    );
+    assert.ok(
+      typeof full === 'number' && full <= cover,
+      `frame ${id} full LOD passes ${full}, coverage builds ${cover}`,
+    );
+    sawCoverage ||= cover > 0;
+    if (row[phase] === preparing && row[outcome] === deferred && row[planning]! > 0)
+      deferredFrames++;
     if (
       row[phase] === playing &&
       row[outcome] === rendered &&
@@ -202,10 +241,12 @@ function checkCameraFrames(
     ) {
       plannedFrames++;
       assert.ok(rebuilt >= 1 && rebuilt <= 2, 'planning uses a fresh snapshot after camera motion');
+      if (!extra) assert.ok(cover <= 1 && full <= 1, `frame ${id} plans once during rotation`);
     }
   }
   assert.ok(plannedFrames > 0, 'rotation covered rendered callbacks with camera lookups');
-  return plannedFrames;
+  assert.ok(deferredFrames > 0, 'planning continued during deferred preparation callbacks');
+  return { plannedFrames, deferredFrames };
 }
 
 try {

@@ -288,6 +288,7 @@ export class CellStreamer {
   }
   private async prepareTransition(transition: Transition): Promise<void> {
     const frameId = this.diagnosticHistory?.frameId ?? null;
+    const endTrace = this.diagnosticHistory?.beginPreparation('publication-prepare');
     this.diagnosticHistory?.event('publication.stage', {
       scopeId: this.diagnosticScope,
       mapVersion: transition.context.manifest.mapVersion,
@@ -296,6 +297,7 @@ export class CellStreamer {
     try {
       await this.prepareTransitionWork(transition);
     } finally {
+      endTrace?.();
       this.diagnosticHistory?.measure(
         'publication.prepare',
         transition.startedAt,
@@ -798,6 +800,7 @@ export class CellStreamer {
   private async prepare(cell: Cell) {
     const diagnosticStarted = this.diagnosticHistory ? this.clock() : 0;
     const diagnosticFrameId = this.diagnosticHistory?.frameId ?? null;
+    const endTrace = this.diagnosticHistory?.beginPreparation('cell-prepare');
     const signal = cell.controller.signal;
     const context = this.context,
       generation = this.generation;
@@ -875,6 +878,7 @@ export class CellStreamer {
       if (valid()) cell.error = String(error);
     } finally {
       if (valid() && !cell.error) cell.preparedAt = this.clock();
+      endTrace?.();
       this.diagnosticHistory?.measure(
         'cell.prepare',
         diagnosticStarted,
@@ -1074,9 +1078,11 @@ export class CellStreamer {
   ) {
     const started = this.diagnosticHistory ? this.clock() : 0;
     const frameId = this.diagnosticHistory?.frameId ?? null;
+    this.diagnosticHistory?.trace('pump', 'start');
     try {
       this.pumpWork(budgetMs, groupBudgetMs, areaNotReadyPause);
     } finally {
+      this.diagnosticHistory?.trace('pump', 'end');
       this.diagnosticHistory?.measure(
         'stream.pump',
         started,

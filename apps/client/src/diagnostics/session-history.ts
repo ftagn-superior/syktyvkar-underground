@@ -131,6 +131,11 @@ const FIELD_NAMES = [
   'hardwareScaling',
   'shadows',
   'shadowMapSize',
+  'effectKind',
+  'effectPhase',
+  'shader',
+  'material',
+  'meshPrefix',
   'drawCalls',
   'submittedTriangles',
   'nearGroups',
@@ -203,7 +208,8 @@ export type DiagnosticSpan =
   | 'group.handoff'
   | 'group.adopt'
   | 'prediction.pause'
-  | 'area.prepare';
+  | 'area.prepare'
+  | 'render.effect';
 type Observation = {
   sequence: number;
   name: string;
@@ -241,9 +247,20 @@ const FRAME_COLUMNS = [
   'groupEvaluations',
   'coverageBuilds',
   'coverageRevisionSteps',
+  'effectsCreated',
+  'effectsCreatedMs',
+  'depthEffectsCreated',
+  'depthEffectsCreatedMs',
+  'staticShadowMs',
+  'staticRefresh',
+  'staticIncomplete',
+  'shownRadius',
+  'readyRadius',
 ] as const;
 type PlanningFrameCount =
   'selectionPasses' | 'groupEvaluations' | 'coverageBuilds' | 'coverageRevisionSteps';
+export type EffectKind = 'depth' | 'main';
+const effectCounts = () => ({ created: 0, createdMs: 0, hits: 0, hitMs: 0 });
 const F = Object.fromEntries(FRAME_COLUMNS.map((name, i) => [name, i])) as Record<
   (typeof FRAME_COLUMNS)[number],
   number
@@ -297,6 +314,11 @@ export class SessionHistory {
   private scopeSequence = 0;
   private readonly excluded = { hiddenCallbacks: 0, boundaryIntervals: 0, invalidIntervals: 0 };
   private readonly sampleFailures = { 'render.sample': 0, 'network.sample': 0 };
+  private readonly effects = {
+    frame: { depth: effectCounts(), main: effectCounts() },
+    prepare: { depth: effectCounts(), main: effectCounts() },
+  };
+  traceEnabled = false;
 
   constructor(
     options: {
@@ -404,6 +426,7 @@ export class SessionHistory {
     row[offset + F.workElapsedMs] = row[offset + F.renderSubmitElapsedMs] = NaN;
     row[offset + F.gpuRenderElapsedMs] = NaN;
     row[offset + F.reconcileElapsedMs] = NaN;
+    row[offset + F.shownRadius] = row[offset + F.readyRadius] = NaN;
     row[offset + F.phase] = FRAME_PHASES.indexOf(this.phase as (typeof FRAME_PHASES)[number]);
     this.activeOffset = offset;
     this.active = true;
@@ -439,6 +462,61 @@ export class SessionHistory {
     if (!this.active) return;
     this.frames[this.activeOffset + F.cameraMatrixReads] += matrices;
     this.frames[this.activeOffset + F.viewportReads] += viewport;
+  }
+  trace(phase: string, boundary: 'start' | 'end', scope?: number): void {
+    if (this.traceEnabled)
+      console.timeStamp(
+        `su:f${this.frameId ?? 0}:${phase}:${boundary}${scope === undefined ? '' : `:${scope}`}`,
+      );
+  }
+  beginPreparation(phase: string): (() => void) | undefined {
+    if (!this.traceEnabled) return;
+    const scope = this.nextScope();
+    this.trace(phase, 'start', scope);
+    return () => this.trace(phase, 'end', scope);
+  }
+  effect(
+    kind: EffectKind,
+    created: boolean,
+    startMs: number,
+    endMs: number,
+    fields?: DiagnosticFields,
+  ) {
+    const phase = this.active ? 'frame' : 'prepare';
+    const counts = this.effects[phase][kind];
+    const ms = endMs - startMs;
+    if (!created) {
+      counts.hits++;
+      counts.hitMs += ms;
+      return;
+    }
+    counts.created++;
+    counts.createdMs += ms;
+    if (this.active) {
+      this.frames[this.activeOffset + F.effectsCreated]++;
+      this.frames[this.activeOffset + F.effectsCreatedMs] += ms;
+      if (kind === 'depth') {
+        this.frames[this.activeOffset + F.depthEffectsCreated]++;
+        this.frames[this.activeOffset + F.depthEffectsCreatedMs] += ms;
+      }
+    }
+    if (ms >= 4)
+      return this.measure('render.effect', startMs, endMs, {
+        effectKind: kind,
+        effectPhase: phase,
+        ...fields,
+      });
+  }
+  staticShadow(ms: number, incomplete: boolean): void {
+    if (!this.active) return;
+    this.frames[this.activeOffset + F.staticShadowMs] += ms;
+    this.frames[this.activeOffset + F.staticRefresh]++;
+    if (incomplete) this.frames[this.activeOffset + F.staticIncomplete]++;
+  }
+  renderCoverage(shown: number, ready: number): void {
+    if (!this.active) return;
+    this.frames[this.activeOffset + F.shownRadius] = shown;
+    this.frames[this.activeOffset + F.readyRadius] = ready;
   }
   /** Attaches an asynchronous GPU result to the frame that issued it, if still retained. */
   gpuSample(frameId: number, ms: number): boolean {
@@ -504,7 +582,7 @@ export class SessionHistory {
     timing: 'sync-elapsed' | 'async-elapsed' = 'sync-elapsed',
     startFrameId: number | null = this.frameId,
     always = false,
-  ): void {
+  ): Observation | undefined {
     if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return;
     const durationMs = endMs - startMs;
     const isPeak = durationMs > (this.peakDurations.get(name) ?? -Infinity);
@@ -521,6 +599,7 @@ export class SessionHistory {
       this.peaks.set(name, { ...observation, context: { ...this.context } });
     }
     this.append(observation);
+    return observation;
   }
   sampleDue(name: 'render.sample' | 'network.sample', atMs: number): boolean {
     if (atMs - (this.lastSamples.get(name) ?? -Infinity) < 1000) return false;
@@ -620,6 +699,13 @@ export class SessionHistory {
         records: gauges,
       },
       peaks: Object.fromEntries(this.peaks),
+      effects: {
+        frame: { depth: { ...this.effects.frame.depth }, main: { ...this.effects.frame.main } },
+        prepare: {
+          depth: { ...this.effects.prepare.depth },
+          main: { ...this.effects.prepare.main },
+        },
+      },
     };
   }
 }

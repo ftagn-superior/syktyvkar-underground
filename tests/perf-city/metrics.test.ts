@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SessionHistory } from '../../apps/client/src/diagnostics/session-history.js';
 import { gpuCoverage, measure, stats, type Probe, type Window } from './metrics.js';
 import { schedule } from './options.js';
-import { counterIntervals, profileSamples } from './cpu.js';
+import { counterIntervals, profileSamples, renderTraceSpans } from './cpu.js';
 import { distanceComparable, distribution } from './series.js';
 
 describe('perf-city measurements', () => {
@@ -137,14 +137,14 @@ describe('perf-city measurements', () => {
         samples: second.frames.samples.map((row) => row.slice(0, -count)),
       },
     });
-    const baseline = measure([withoutTrailingColumns(5)], [window], null);
+    const baseline = measure([withoutTrailingColumns(14)], [window], null);
     expect(baseline.frames[0]).toMatchObject({
       cameraMatrixReads: 4,
       viewportReads: 4,
       coverageBuilds: null,
       selectionPasses: null,
     });
-    const old = measure([withoutTrailingColumns(7)], [window], null);
+    const old = measure([withoutTrailingColumns(16)], [window], null);
     expect(old.frames[0]).toMatchObject({
       graphicsFrameCalls: 2,
       projectionRebuilds: 1,
@@ -420,7 +420,10 @@ it('reads ProfileChunk events from the sampler thread for the renderer Profile i
     args: {
       data: {
         cpuProfile: {
-          nodes: [{ id: 8, callFrame: { functionName, lineNumber: 23 } }],
+          nodes: [
+            { id: 7, callFrame: { functionName: '_makeEffect' }, children: [8] },
+            { id: 8, callFrame: { functionName, lineNumber: 23 } },
+          ],
           samples: [8],
         },
         timeDeltas: [2000],
@@ -437,5 +440,80 @@ it('reads ProfileChunk events from the sampler thread for the renderer Profile i
     71,
     1,
   );
-  expect(result).toEqual([{ startMs: 10, endMs: 12, name: 'reconcileNear', line: 24, url: null }]);
+  expect(result).toEqual([
+    {
+      startMs: 10,
+      endMs: 12,
+      name: 'reconcileNear',
+      line: 24,
+      url: null,
+      category: 'depth-effect',
+    },
+  ]);
+});
+
+it('matches nested effect calls and preparation across callback boundaries in the trace', () => {
+  const mark = (ts: number, message: string) => ({
+    name: 'TimeStamp',
+    ph: 'I',
+    pid: 7,
+    tid: 71,
+    ts,
+    args: { data: { message } },
+  });
+  const marks = [
+    mark(1000, 'su:f4:group-prepare:start:8'),
+    mark(2000, 'su:f5:effect-depth:start'),
+    mark(4000, 'su:f5:effect-depth:end'),
+    mark(6000, 'su:f0:group-prepare:end:8'),
+    mark(6500, 'su:f0:group-prepare:end:9'),
+  ];
+  expect(renderTraceSpans(marks, 7, 71, 0)).toEqual([
+    { startMs: 2, endMs: 4, operation: 'effect-depth', source: 'trace', frameId: 5, endFrameId: 5 },
+    {
+      startMs: 1,
+      endMs: 6,
+      operation: 'group-prepare',
+      source: 'trace',
+      frameId: 4,
+      endFrameId: 0,
+    },
+  ]);
+});
+
+it('attributes a long interval to depth work in the preceding callback', () => {
+  const history = new SessionHistory();
+  history.beginFrame(10, 10, true);
+  history.effect('depth', true, 12, 46, { meshPrefix: 'tree-batch' });
+  history.effect('main', true, 46, 49);
+  history.staticShadow(40, true);
+  history.renderCoverage(80, 90);
+  history.endFrame('rendered', 58);
+  history.beginFrame(160, 150, true);
+  history.endFrame('rendered', 2);
+  const result = measure(
+    [history.snapshot()],
+    [
+      {
+        name: 'turn1',
+        keys: ['KeyQ'],
+        requestedMs: 200,
+        keyHoldWallMs: 200,
+        start: { atMs: 0, utcMs: 0, position: null },
+        end: { atMs: 200, utcMs: 200, position: null },
+      },
+    ],
+    null,
+  );
+  expect(result.windows[0].frames.slow[0].cause).toBe('render:depth-effect');
+  expect(result.windows[0].frames.renderWork).toMatchObject({
+    effectsCreated: { total: 2 },
+    depthEffectsCreated: { total: 1 },
+    staticIncomplete: { total: 1 },
+    shownRadius: { max: 80 },
+    readyRadius: { max: 90 },
+  });
+  expect(result.windows[0].effectEvents).toMatchObject([
+    { frameId: 1, fields: { meshPrefix: 'tree-batch' } },
+  ]);
 });

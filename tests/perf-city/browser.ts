@@ -389,6 +389,7 @@ export async function runBrowser(
       initialZoom: String(options.route.url.initialZoom),
       time: String(options.route.url.time),
       weather: options.route.url.weather,
+      ...(mode === 'cpu' ? { renderTrace: '1' } : {}),
     }).toString();
     await page.goto(target.href, { waitUntil: 'domcontentloaded' });
     // Record actual visibility transitions in all modes without changing the game loop.

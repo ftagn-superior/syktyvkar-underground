@@ -22,6 +22,7 @@ import { CLEAR_AMOUNTS, type WeatherAmounts } from './weather-mix';
 import { weatherSky } from './weather-sky';
 import { GLOW_MASK_SUPPORTED, glowMaskPatches } from './glow-mask';
 import { shadowUpdatesMuted } from '../shadow-casters';
+import type { RenderEffectDiagnostics } from '../../diagnostics/render-effects';
 
 /** Сторона квадрата теней в метрах и удаление солнца от цели камеры. */
 const SHADOW_EXTENT = 90;
@@ -119,6 +120,8 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
   refreshes = 0;
   incomplete = false;
   private rendering = false;
+  effectDiagnostics?: RenderEffectDiagnostics;
+  private measuredMapStart = 0;
   private pending = false;
   /** Requests that started a pending redraw, by initiator; repeats before it ran coalesce. */
   readonly requested = Object.fromEntries(
@@ -139,16 +142,36 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
     // Prewarming also emits before/after-render, but never clears a target.
     map.onClearObservable.add(() => {
       this.rendering = true;
+      if (this.effectDiagnostics) {
+        this.effectDiagnostics.history.trace('static-shadow', 'start');
+        this.measuredMapStart = performance.now();
+      }
     });
     map.onAfterRenderObservable.add(() => {
       if (!this.rendering) return;
       this.rendering = false;
       this.refreshes++;
-      after();
+      try {
+        after();
+      } finally {
+        const history = this.effectDiagnostics?.history;
+        if (history) {
+          history.staticShadow(performance.now() - this.measuredMapStart, this.incomplete);
+          history.trace('static-shadow', 'end');
+        }
+      }
     });
   }
   override isReady(subMesh: SubMesh, useInstances: boolean, isTransparent: boolean): boolean {
-    const ready = super.isReady(subMesh, useInstances, isTransparent);
+    const diagnostics = this.effectDiagnostics;
+    const previous = diagnostics?.caster;
+    if (diagnostics) diagnostics.caster = subMesh;
+    let ready: boolean;
+    try {
+      ready = super.isReady(subMesh, useInstances, isTransparent);
+    } finally {
+      if (diagnostics) diagnostics.caster = previous;
+    }
     // Prewarming is not an attempted map: only actual skipped draws reject a refresh.
     if (this.rendering && !ready) this.incomplete = true;
     return ready;

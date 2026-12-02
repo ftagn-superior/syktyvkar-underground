@@ -2,6 +2,7 @@ import { basename, join } from 'node:path';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { runBrowser, chromeFlags, locateChrome } from './browser.js';
 import { inspectHost } from './host.js';
+import { renderWorkColumns } from './metrics.js';
 import { baselineSha, baselineLayoutSha, layoutIdentity, readLayout } from './layout.js';
 import { baselineRouteSha, readOptions, schedule, usage } from './options.js';
 import { delay, writeJson } from './process.js';
@@ -161,6 +162,7 @@ async function main(signal: AbortSignal) {
               'groupEvaluations',
               'coverageBuilds',
               'coverageRevisionSteps',
+              ...renderWorkColumns,
             ] as const;
             await writeJson(join(out, 'frames.json'), {
               schema: 'su.perf-city.frames/1',

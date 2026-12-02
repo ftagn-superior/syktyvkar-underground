@@ -67,7 +67,19 @@ export type Frame = {
   gpuMs: number | null;
   gpuStatus: GpuStatus | null;
   window: string;
-};
+} & RenderWork;
+export const renderWorkColumns = [
+  'effectsCreated',
+  'effectsCreatedMs',
+  'depthEffectsCreated',
+  'depthEffectsCreatedMs',
+  'staticShadowMs',
+  'staticRefresh',
+  'staticIncomplete',
+  'shownRadius',
+  'readyRadius',
+] as const satisfies readonly History['frames']['columns'][number][];
+type RenderWork = Record<(typeof renderWorkColumns)[number], number | null>;
 export type Span = { startMs: number; endMs: number };
 export type Pause = Span & {
   reason: string | null;
@@ -177,8 +189,10 @@ function matchFrames(histories: History[], windows: Window[], probe: Probe | nul
       evaluations = index('groupEvaluations'),
       coverage = index('coverageBuilds'),
       revisions = index('coverageRevisionSteps');
+    const renderWork = renderWorkColumns.map((key) => [key, index(key)] as const);
     for (const row of frames.samples) {
       byId.set(row[id]!, {
+        ...(Object.fromEntries(renderWork.map(([key, i]) => [key, row[i] ?? null])) as RenderWork),
         frameId: row[id]!,
         atMs: row[at]!,
         intervalMs: row[interval],
@@ -433,6 +447,18 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
         const previousReconcilePauseSync = syncPause.has(frameId - 1);
         const heavyReconcile = (previousReconcileMs ?? 0) >= 40;
         const heavySubmit = (previousRenderSubmitMs ?? 0) >= 40;
+        const depthMs = previous?.depthEffectsCreatedMs ?? 0;
+        const mainMs = Math.max(0, (previous?.effectsCreatedMs ?? 0) - depthMs);
+        const staticMs = Math.max(0, (previous?.staticShadowMs ?? 0) - depthMs);
+        const attributed = Math.max(depthMs, mainMs, staticMs);
+        const renderCause =
+          attributed < 4
+            ? 'render'
+            : attributed === depthMs
+              ? 'render:depth-effect'
+              : attributed === mainMs
+                ? 'render:main-effect'
+                : 'render:static-shadow';
         return {
           frameId,
           intervalMs,
@@ -446,11 +472,13 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
           lastCommitGroupId: commitsByFrame.get(frameId) ?? commitsByFrame.get(frameId - 1) ?? null,
           cause: heavyReconcile
             ? heavySubmit
-              ? 'reconcile+render'
+              ? `reconcile+${renderCause}`
               : 'reconcile'
             : heavySubmit
-              ? 'render'
-              : 'other',
+              ? renderCause
+              : previous?.effectsCreated == null
+                ? 'other'
+                : 'gap',
         };
       });
     const distanceM =
@@ -486,6 +514,12 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
         callbackMs: stats(rows.map((r) => r.callbackMs)),
         workElapsedMs: stats(rows.map((r) => r.workElapsedMs)),
         renderSubmitMs: stats(rows.map((r) => r.renderSubmitMs)),
+        renderWork: Object.fromEntries(
+          renderWorkColumns.map((key) => {
+            const values = rows.flatMap((row) => row[key] ?? []);
+            return [key, { ...stats(values), total: values.length ? sum(values) : null }];
+          }),
+        ) as Record<keyof RenderWork, ReturnType<typeof stats> & { total: number | null }>,
         planningMs: stats(rows.map((r) => r.planningMs)),
         planningEarlyElapsedMs: stats(rows.map((r) => r.planningEarlyElapsedMs)),
         selectionPasses: stats(rows.map((r) => r.selectionPasses)),
@@ -541,6 +575,9 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
         spans: clippedPauses,
       },
       shadow: shadowDelta(samples, span),
+      effectEvents: events.filter(
+        (event) => event.name === 'render.effect' && inside(event.atMs, span),
+      ),
       drawCallsP50: stats(
         samples
           .filter((s) => inside(s.atMs, span))

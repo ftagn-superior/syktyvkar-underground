@@ -58,7 +58,7 @@ describe('real-session diagnostic history contract', () => {
     const frame = r.history.snapshot().frames;
     expect(frame.sampleCount).toBe(2);
     expect(frame.validIntervalCount).toBe(1);
-    expect(frame.columns.slice(-7)).toEqual([
+    expect(frame.columns.slice(frame.columns.indexOf('cameraMatrixReads'))).toEqual([
       'cameraMatrixReads',
       'viewportReads',
       'planningEarlyElapsedMs',
@@ -66,8 +66,17 @@ describe('real-session diagnostic history contract', () => {
       'groupEvaluations',
       'coverageBuilds',
       'coverageRevisionSteps',
+      'effectsCreated',
+      'effectsCreatedMs',
+      'depthEffectsCreated',
+      'depthEffectsCreatedMs',
+      'staticShadowMs',
+      'staticRefresh',
+      'staticIncomplete',
+      'shownRadius',
+      'readyRadius',
     ]);
-    expect(frame.samples[0].slice(0, -5)).toEqual([
+    expect(frame.samples[0].slice(0, frame.columns.indexOf('planningEarlyElapsedMs'))).toEqual([
       1,
       20,
       null,
@@ -86,7 +95,7 @@ describe('real-session diagnostic history contract', () => {
       0,
       0,
     ]);
-    expect(frame.samples[1].slice(0, -5)).toEqual([
+    expect(frame.samples[1].slice(0, frame.columns.indexOf('planningEarlyElapsedMs'))).toEqual([
       2,
       50,
       30,
@@ -106,6 +115,28 @@ describe('real-session diagnostic history contract', () => {
       0,
     ]);
     expect(frame.coveredDurationMs).toBe(30);
+  });
+
+  it('keeps prep effects out of the callback and resets shadow counters on the next frame', () => {
+    const r = recorder();
+    r.history.effect('depth', true, 0, 5);
+    r.history.beginFrame(10, 10, true);
+    r.history.effect('depth', true, 10, 14);
+    r.history.staticShadow(8, true);
+    r.history.renderCoverage(180, 200);
+    r.at(22);
+    r.history.endFrame('rendered', 10);
+    r.history.beginFrame(30, 20, true);
+    r.history.endFrame('deferred');
+    const { effects, frames } = r.history.snapshot();
+    expect(effects.prepare.depth).toMatchObject({ created: 1, createdMs: 5 });
+    expect(effects.frame.depth).toMatchObject({ created: 1, createdMs: 4 });
+    expect(
+      frames.samples.map((row) => row.slice(frames.columns.indexOf('effectsCreated'))),
+    ).toEqual([
+      [1, 4, 1, 4, 8, 1, 1, 180, 200],
+      [0, 0, 0, 0, 0, 0, 0, null, null],
+    ]);
   });
 
   it('does not turn a hidden interval into a hitch or discard a real visible hitch', () => {
@@ -329,7 +360,15 @@ describe('real-session diagnostic history contract', () => {
     expect(at(second, 'projectionRebuilds')).toBe(0);
     expect(at(second, 'cameraMatrixReads')).toBe(0);
     expect(at(second, 'viewportReads')).toBe(0);
-    expect(second.slice(-5)).toEqual([0, 0, 0, 0, 0]);
+    expect(
+      [
+        'planningEarlyElapsedMs',
+        'selectionPasses',
+        'groupEvaluations',
+        'coverageBuilds',
+        'coverageRevisionSteps',
+      ].map((column) => at(second, column)),
+    ).toEqual([0, 0, 0, 0, 0]);
     // A late result for an overwritten or future frame is dropped, not misattributed.
     expect(r.history.gpuSample(3, 1)).toBe(false);
     for (let i = 0; i < HISTORY_LIMITS.frames; i++) {

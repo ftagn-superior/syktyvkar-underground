@@ -7,7 +7,7 @@ import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { Material } from '@babylonjs/core/Materials/material';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import { ShadowDepthWrapper } from '@babylonjs/core/Materials/shadowDepthWrapper';
+import { SharedShadowDepthWrapper } from './shared-shadow-depth';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import {
@@ -346,9 +346,7 @@ export class TreeViews {
       new TreeMaterial(material, this.radial, recipe.foliage);
       // Standalone: the depth shader must not wait for the batch to be drawn on screen first.
       // A chunk beside the view still casts into it, and may never enter the main pass.
-      material.shadowDepthWrapper = new ShadowDepthWrapper(material, this.scene, {
-        standalone: true,
-      });
+      material.shadowDepthWrapper = new SharedShadowDepthWrapper(material, this.scene);
       this.materials.set(materialKey, material);
     }
     const mesh = template.clone(`tree-batch:${key}`, null, true)!;

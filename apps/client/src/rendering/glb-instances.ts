@@ -8,7 +8,7 @@ import { Material } from '@babylonjs/core/Materials/material';
 import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { ShadowDepthWrapper } from '@babylonjs/core/Materials/shadowDepthWrapper';
+import { SharedShadowDepthWrapper } from './shared-shadow-depth';
 import { shadowCasterRadius } from './shadow-range';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Node } from '@babylonjs/core/node';
@@ -170,9 +170,7 @@ export class GlbInstances {
     // Mutate materials only after the entire model passes validation.
     for (const material of materials) {
       new InstanceStateMaterial(material, this.radial);
-      material.shadowDepthWrapper = new ShadowDepthWrapper(material, this.scene, {
-        standalone: true,
-      });
+      material.shadowDepthWrapper = new SharedShadowDepthWrapper(material, this.scene);
     }
     this.assets.set(descriptor.version, {
       source: container,

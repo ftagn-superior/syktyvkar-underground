@@ -2,6 +2,7 @@ import { FarGroups } from './far-groups';
 import type { CameraFrameCounts, SessionHistory } from '../diagnostics/session-history';
 import { GpuRenderTimer } from '../diagnostics/gpu-timer';
 import { compiledEffectCount, RenderEffectDiagnostics } from '../diagnostics/render-effects';
+import { sharedShadowPinCount } from './shared-shadow-depth';
 import { rayBoundsDistance, type GraphicsProjection } from '../streaming/graphics-plan';
 import type { GraphicsGroup, Bounds } from '@su/contracts';
 import { Ray } from '@babylonjs/core/Culling/ray';
@@ -969,7 +970,7 @@ export class WorldView {
     return {
       geometryPeak: { ...this.geometryPeak },
       compiledEffects: compiledEffectCount(this.engine),
-      shadowPins: 0,
+      shadowPins: sharedShadowPinCount(this.scene),
       glbPooledBatches,
       treePooledBatches,
     };

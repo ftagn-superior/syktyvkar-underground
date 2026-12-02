@@ -10,6 +10,7 @@ import { AssetContainer } from '@babylonjs/core/assetContainer';
 import { BuildingViews } from './buildings';
 import { WorldView } from './world-view';
 import { GlbInstances } from './glb-instances';
+import { sharedShadowPinCount } from './shared-shadow-depth';
 import { loadBuildingContainer } from './building-container';
 import { encodeStaticGlb, inspectStaticGlb } from '../../../../tools/world-build/src/glb.js';
 import { generateKit, type KitRecipe } from '../../../../tools/world-build/src/kit.js';
@@ -114,6 +115,33 @@ const batches = (scene: Scene) =>
   );
 
 describe('static GLB thin instances', () => {
+  it('releases pinned depth effects when the final publication owner leaves', async () => {
+    const f = fixture();
+    try {
+      const releaseOld = await f.views.prepareAssets(f.manifest, [assetId], f.read);
+      const releaseStaged = await f.views.prepareAssets(f.manifest, [assetId], f.read);
+      f.add('old-building', 5);
+      f.update();
+      const batch = batches(f.scene).find((mesh) => mesh.isEnabled())!;
+      const subMesh = batch.subMeshes[0];
+      await vi.waitFor(() => expect(f.shadow.isReady(subMesh, true, false)).toBe(true));
+      const effect = batch.material!.shadowDepthWrapper!.getEffect(
+        subMesh,
+        f.shadow,
+        f.engine.currentRenderPassId,
+      )!.effect!;
+      expect(sharedShadowPinCount(f.scene)).toBe(1);
+      f.views.remove('old-building');
+      releaseOld();
+      expect(effect.isDisposed).toBe(false);
+      releaseStaged();
+      expect(effect.isDisposed).toBe(true);
+      expect(sharedShadowPinCount(f.scene)).toBe(0);
+    } finally {
+      f.dispose();
+    }
+  });
+
   it('reserves hidden placements without adding them to visible batch buffers', async () => {
     const f = fixture();
     try {

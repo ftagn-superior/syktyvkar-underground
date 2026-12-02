@@ -23,6 +23,8 @@ import { weatherSky } from './weather-sky';
 import { GLOW_MASK_SUPPORTED, glowMaskPatches } from './glow-mask';
 import { shadowUpdatesMuted } from '../shadow-casters';
 import type { RenderEffectDiagnostics } from '../../diagnostics/render-effects';
+import { SharedShadowDepthWrapper } from '../shared-shadow-depth';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 
 /** Сторона квадрата теней в метрах и удаление солнца от цели камеры. */
 const SHADOW_EXTENT = 90;
@@ -110,6 +112,21 @@ type ShadowProjection = {
 };
 
 const MAX_INCOMPLETE_REFRESHES = 5;
+const WARM_TIMEOUT_MS = 250;
+const WARM_POLL_MS = 8;
+
+function warmTick(signal: AbortSignal, ms: number) {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    signal.addEventListener('abort', finish, { once: true });
+  });
+}
 
 /**
  * Тени неподвижного мира. Карта рисуется один раз и обновляется только по запросу:
@@ -122,6 +139,8 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
   private rendering = false;
   effectDiagnostics?: RenderEffectDiagnostics;
   private measuredMapStart = 0;
+  private warmProfile?: AbortController;
+  private unsupportedReported = false;
   private pending = false;
   /** Requests that started a pending redraw, by initiator; repeats before it ran coalesce. */
   readonly requested = Object.fromEntries(
@@ -163,18 +182,126 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
     });
   }
   override isReady(subMesh: SubMesh, useInstances: boolean, isTransparent: boolean): boolean {
-    const diagnostics = this.effectDiagnostics;
-    const previous = diagnostics?.caster;
-    if (diagnostics) diagnostics.caster = subMesh;
-    let ready: boolean;
-    try {
-      ready = super.isReady(subMesh, useInstances, isTransparent);
-    } finally {
-      if (diagnostics) diagnostics.caster = previous;
-    }
+    const ready = this.checkReady(subMesh, useInstances, isTransparent);
     // Prewarming is not an attempted map: only actual skipped draws reject a refresh.
     if (this.rendering && !ready) this.incomplete = true;
     return ready;
+  }
+
+  private checkReady(subMesh: SubMesh, useInstances: boolean, isTransparent: boolean): boolean {
+    const diagnostics = this.effectDiagnostics;
+    const previous = diagnostics?.caster;
+    if (diagnostics) diagnostics.caster = subMesh;
+    try {
+      return super.isReady(subMesh, useInstances, isTransparent);
+    } finally {
+      if (diagnostics) diagnostics.caster = previous;
+    }
+  }
+
+  setWarmEnabled(enabled: boolean): void {
+    if (enabled === !!this.warmProfile) return;
+    this.warmProfile?.abort();
+    this.warmProfile = enabled ? new AbortController() : undefined;
+    this.unsupportedReported = false;
+  }
+
+  get warmSignal(): AbortSignal | undefined {
+    return this._scene.getEngine().getCaps().parallelShaderCompile
+      ? this.warmProfile?.signal
+      : undefined;
+  }
+
+  /** Prepare only the static pass variant, without binding or rendering the shadow target. */
+  async warmCaster(mesh: Mesh, useInstances: boolean, owner: AbortSignal): Promise<boolean> {
+    if (owner.aborted || mesh.isDisposed() || !this.warmProfile || !this._scene.shadowsEnabled)
+      return false;
+    const engine = this._scene.getEngine();
+    const map = this.getShadowMap();
+    const profile = this.warmSignal;
+    const targets = mesh.subMeshes.flatMap((subMesh) => {
+      const material = subMesh.getMaterial();
+      const wrapper = material?.shadowDepthWrapper;
+      return wrapper instanceof SharedShadowDepthWrapper && wrapper.sharingSupported
+        ? [{ subMesh, wrapper, transparent: material!.needAlphaBlendingForMesh(mesh) }]
+        : [];
+    });
+    const history = this.effectDiagnostics?.history;
+    const started = performance.now();
+    if (!map || !profile || !targets.length) {
+      if (!this.unsupportedReported) {
+        this.unsupportedReported = true;
+        history?.event('shadow.warm', { code: 'UNSUPPORTED' });
+      }
+      return false;
+    }
+    const gl = (engine as { _gl?: WebGL2RenderingContext })._gl;
+    if (engine.isDisposed || gl?.isContextLost()) return false;
+    const context = new AbortController();
+    const lost = engine.onContextLostObservable.addOnce(() => context.abort());
+    const signal = AbortSignal.any([owner, profile, context.signal]);
+    const endTrace = history?.beginPreparation('shadow-warm');
+    let code: 'READY' | 'CANCELLED' | 'TIMEOUT' | 'FAILED' = 'CANCELLED';
+    const passId = map.renderPassId;
+    for (const { subMesh, wrapper } of targets) wrapper.beginWarm(subMesh);
+    try {
+      // Start on a macrotask even if the caller's main shader was already compiled.
+      await warmTick(signal, 0);
+      while (!signal.aborted && !mesh.isDisposed() && this._scene.shadowsEnabled) {
+        const remaining = WARM_TIMEOUT_MS - (performance.now() - started);
+        if (remaining <= 0) {
+          code = 'TIMEOUT';
+          break;
+        }
+        let ready = true;
+        const previousPass = engine.currentRenderPassId;
+        engine.currentRenderPassId = passId;
+        try {
+          for (const { subMesh, wrapper, transparent } of targets) {
+            if (this.checkReady(subMesh, useInstances, transparent)) continue;
+            ready = false;
+            const effect = wrapper.getEffect(subMesh, this, passId)?.effect;
+            if (effect?.getCompilationError() && effect.allFallbacksProcessed()) {
+              code = 'FAILED';
+              return false;
+            }
+          }
+        } finally {
+          engine.currentRenderPassId = previousPass;
+        }
+        if (ready && !signal.aborted && performance.now() - started <= WARM_TIMEOUT_MS) {
+          code = 'READY';
+          return true;
+        }
+        await warmTick(signal, Math.min(remaining, WARM_POLL_MS));
+      }
+      return false;
+    } catch {
+      code = 'FAILED';
+      return false;
+    } finally {
+      for (const { subMesh, wrapper } of targets) wrapper.endWarm(subMesh, this, code === 'READY');
+      engine.onContextLostObservable.remove(lost);
+      endTrace?.();
+      history?.measure(
+        'shadow.warm',
+        started,
+        performance.now(),
+        {
+          code,
+          meshPrefix: mesh.name.split(':', 1)[0],
+          count: targets.length,
+        },
+        'async-elapsed',
+        null,
+        true,
+      );
+    }
+  }
+
+  override dispose(): void {
+    this.setWarmEnabled(false);
+    super.dispose();
   }
   /** Requests one redraw on the next frame. Cheap to call repeatedly. */
   invalidate(reason: ShadowInvalidationReason = 'other'): void {
@@ -460,6 +587,7 @@ export class WorldLighting {
   setQuality(quality: RenderQuality): void {
     const settings = renderQualitySettings(quality);
     this.scene.shadowsEnabled = settings.shadows;
+    this.staticShadow.setWarmEnabled(settings.shadows);
     // Disabled shadows skip the map entirely; draw it afresh when they return.
     this.staticShadow.invalidate('quality');
     if (!settings.postProcessing) {

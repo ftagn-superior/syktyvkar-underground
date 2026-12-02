@@ -525,6 +525,7 @@ export class WorldView {
     this.diagnosticHistory?.setContext({ quality });
     this.diagnosticHistory?.event('render.quality', { quality });
     this.applyQuality();
+    this.buildings.setShadowQuality(renderQualitySettings(quality).shadows);
     this.sizeCamera();
   }
   /** Holds the world at one game hour (0..24); `undefined` returns to the running clock. */

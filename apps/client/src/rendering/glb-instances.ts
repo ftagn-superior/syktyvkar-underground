@@ -9,6 +9,7 @@ import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { SharedShadowDepthWrapper } from './shared-shadow-depth';
+import { StaticShadowGenerator } from './environment/lighting';
 import { shadowCasterRadius } from './shadow-range';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Node } from '@babylonjs/core/node';
@@ -181,10 +182,11 @@ export class GlbInstances {
     });
   }
 
-  async prepareShaders(version: string, signal: AbortSignal): Promise<void> {
+  async prepareShaders(version: string, signal: AbortSignal, shadowOnly = false): Promise<void> {
     const asset = this.assets.get(version);
     if (!asset) return;
     for (const template of asset.templates) {
+      signal.throwIfAborted();
       const mesh = template.mesh.clone('glb-shader-preparation', null, true)!;
       mesh.makeGeometryUnique();
       mesh.parent = null;
@@ -208,17 +210,25 @@ export class GlbInstances {
         );
         mesh.thinInstanceCount = 1;
         if (this.radial) applyRadialFog(mesh, this.radial, 0);
-        if (mesh.material)
+        if (mesh.material && !shadowOnly)
           await abortablePreparation(
             mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
             signal,
             () => {},
           );
+        if (this.shadows instanceof StaticShadowGenerator)
+          await this.shadows.warmCaster(mesh, true, signal);
       } finally {
         signal.removeEventListener('abort', abort);
         mesh.dispose(false, false);
       }
     }
+  }
+  clearShadowPins(): void {
+    for (const { materials } of this.assets.values())
+      for (const material of materials)
+        if (material.shadowDepthWrapper instanceof SharedShadowDepthWrapper)
+          material.shadowDepthWrapper.clearPins();
   }
   release(version: string, source?: AssetContainer) {
     const asset = this.assets.get(version);

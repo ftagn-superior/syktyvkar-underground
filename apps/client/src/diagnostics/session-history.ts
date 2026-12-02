@@ -209,7 +209,8 @@ export type DiagnosticSpan =
   | 'group.adopt'
   | 'prediction.pause'
   | 'area.prepare'
-  | 'render.effect';
+  | 'render.effect'
+  | 'shadow.warm';
 type Observation = {
   sequence: number;
   name: string;

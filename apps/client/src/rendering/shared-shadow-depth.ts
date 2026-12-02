@@ -52,6 +52,7 @@ export class SharedShadowDepthWrapper extends ShadowDepthWrapper {
   readonly sharingSupported: boolean;
   private readonly cache = new Map<Effect, Map<string, Effect>>();
   private readonly bound = new Map<SubMesh, Effect>();
+  private readonly warming = new WeakSet<SubMesh>();
   private readonly observedMeshes = new Map<
     AbstractMesh,
     { subMeshes: Set<SubMesh>; remove: () => void }
@@ -171,6 +172,25 @@ export class SharedShadowDepthWrapper extends ShadowDepthWrapper {
     scenePins.set(this.scene, sharedShadowPinCount(this.scene) + 1);
   }
 
+  beginWarm(subMesh: SubMesh): void {
+    this.warming.add(subMesh);
+  }
+
+  endWarm(subMesh: SubMesh, generator: ShadowGenerator, ready: boolean): void {
+    this.warming.delete(subMesh);
+    if (!ready || this.disposed) return;
+    const internals = babylon(this);
+    const base = internals._subMeshToEffect.get(subMesh)?.[0];
+    const entry = internals._subMeshToDepthWrapper.mm.get(subMesh)?.get(generator);
+    const effect = entry?.mainDrawWrapper.effect;
+    // Until the entire template is ready it owns only temporary draw references.
+    if (base && entry && effect) this.pin(base, entry.depthDefines, effect);
+  }
+
+  clearPins(): void {
+    for (const base of this.cache.keys()) this.dropBase(base);
+  }
+
   private makeSharedEffect(
     subMesh: SubMesh,
     defines: string[],
@@ -187,7 +207,7 @@ export class SharedShadowDepthWrapper extends ShadowDepthWrapper {
     const entry = entries?.get(generator);
     if (entry?.mainDrawWrapper.effect && entry.depthDefines === key) {
       const effect = entry.mainDrawWrapper.effect;
-      this.pin(base, key, effect);
+      if (!this.warming.has(subMesh)) this.pin(base, key, effect);
       return effect;
     }
     if (entry) {
@@ -203,7 +223,7 @@ export class SharedShadowDepthWrapper extends ShadowDepthWrapper {
     const shared = this.cache.get(base)?.get(key);
     if (!shared) {
       const effect = stock._makeEffect.call(this, subMesh, defines, generator, passId);
-      if (effect) this.pin(base, key, effect);
+      if (effect && !this.warming.has(subMesh)) this.pin(base, key, effect);
       return effect;
     }
     const mainDrawWrapper = new DrawWrapper(this.scene.getEngine());
@@ -235,7 +255,7 @@ export class SharedShadowDepthWrapper extends ShadowDepthWrapper {
         internals._deleteDepthWrapperEffect(subMesh);
       internals._subMeshToEffect.clear();
       this.bound.clear();
-      for (const base of this.cache.keys()) this.dropBase(base);
+      this.clearPins();
     }
     super.dispose();
     if (this.sharingSupported) babylon(this)._meshes.clear();

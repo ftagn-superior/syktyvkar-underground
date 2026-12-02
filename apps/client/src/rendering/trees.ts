@@ -8,6 +8,7 @@ import { Ray } from '@babylonjs/core/Culling/ray';
 import { Material } from '@babylonjs/core/Materials/material';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { SharedShadowDepthWrapper } from './shared-shadow-depth';
+import { StaticShadowGenerator } from './environment/lighting';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import {
@@ -203,7 +204,10 @@ export class TreeViews {
     this.shadowed.delete(id);
     this.detach(tree);
   }
-  private warming = new Map<string, { promise: Promise<void>; controller: AbortController }>();
+  private warming = new Map<
+    string,
+    { recipe: TreeRenderRecipe; promise: Promise<void>; controller: AbortController }
+  >();
   private recipeOwners = new Map<string, Set<object>>();
   prepareRecipe(recipe: TreeRenderRecipe, owner: object): Promise<void> {
     const palette = `${recipe.crownColor}:${recipe.trunkColor}:${recipe.foliage}`;
@@ -214,59 +218,79 @@ export class TreeViews {
       pending = record?.promise;
     if (!pending) {
       const controller = new AbortController();
-      pending = (async () => {
-        const batch = this.batch(
-          {
-            entityId: 'shader-preparation',
-            assetId: 'tree',
-            position: { x: -1e9, y: 0, z: -1e9 },
-            rotation: { x: 0, y: 0, z: 0, w: 1 },
-          },
-          recipe,
-          false,
-          false,
-        );
-        this.batches.delete(batch.key);
-        const mesh = batch.mesh;
-        mesh.setEnabled(false);
-        try {
-          mesh.thinInstanceSetBuffer(
-            'matrix',
-            Float32Array.from(Matrix.Identity().asArray()),
-            16,
-            false,
-          );
-          const attributes = [
-            recipe.crowns[0],
-            recipe.crowns[1],
-            recipe.trunk,
-            [0, 1, recipe.trunkBase, 0],
-          ];
-          for (let i = 0; i < TREE_ATTRIBUTES.length; i++)
-            mesh.thinInstanceSetBuffer(
-              TREE_ATTRIBUTES[i],
-              Float32Array.from(attributes[i]),
-              4,
-              false,
-            );
-          mesh.thinInstanceCount = 1;
-          if (mesh.material)
-            await abortablePreparation(
-              mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
-              controller.signal,
-              () => {},
-            );
-        } finally {
-          this.disposeBatch(batch);
-        }
-      })();
-      record = { promise: pending, controller };
+      pending = this.prepareRecipeShaders(recipe, controller.signal);
+      record = { recipe, promise: pending, controller };
       this.warming.set(palette, record);
       void pending.catch(() => {
         if (this.warming.get(palette)?.promise === pending) this.warming.delete(palette);
       });
     }
     return pending;
+  }
+  private async prepareRecipeShaders(
+    recipe: TreeRenderRecipe,
+    signal: AbortSignal,
+    shadowOnly = false,
+  ) {
+    signal.throwIfAborted();
+    const batch = this.batch(
+      {
+        entityId: 'shader-preparation',
+        assetId: 'tree',
+        position: { x: -1e9, y: 0, z: -1e9 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
+      },
+      recipe,
+      false,
+      false,
+    );
+    this.batches.delete(batch.key);
+    const mesh = batch.mesh;
+    mesh.setEnabled(false);
+    try {
+      mesh.thinInstanceSetBuffer(
+        'matrix',
+        Float32Array.from(Matrix.Identity().asArray()),
+        16,
+        false,
+      );
+      const attributes = [
+        recipe.crowns[0],
+        recipe.crowns[1],
+        recipe.trunk,
+        [0, 1, recipe.trunkBase, 0],
+      ];
+      for (let i = 0; i < TREE_ATTRIBUTES.length; i++)
+        mesh.thinInstanceSetBuffer(TREE_ATTRIBUTES[i], Float32Array.from(attributes[i]), 4, false);
+      mesh.thinInstanceCount = 1;
+      if (mesh.material && !shadowOnly)
+        await abortablePreparation(
+          mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
+          signal,
+          () => {},
+        );
+      if (this.shadows instanceof StaticShadowGenerator)
+        await this.shadows.warmCaster(mesh, true, signal);
+    } finally {
+      this.disposeBatch(batch);
+    }
+  }
+  async warmPreparedShadows(profile: AbortSignal): Promise<void> {
+    for (const { recipe, promise, controller } of [...this.warming.values()]) {
+      if (profile.aborted) return;
+      const signal = AbortSignal.any([profile, controller.signal]);
+      try {
+        await abortablePreparation(promise, signal, () => {});
+        await this.prepareRecipeShaders(recipe, signal, true);
+      } catch {
+        // A palette can disappear while switching quality; the next draw has its normal path.
+      }
+    }
+  }
+  clearShadowPins(): void {
+    for (const material of this.materials.values())
+      if (material.shadowDepthWrapper instanceof SharedShadowDepthWrapper)
+        material.shadowDepthWrapper.clearPins();
   }
   releaseRecipe(recipe: TreeRenderRecipe, owner: object): void {
     const palette = `${recipe.crownColor}:${recipe.trunkColor}:${recipe.foliage}`;

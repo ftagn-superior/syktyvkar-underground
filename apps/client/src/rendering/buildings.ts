@@ -8,6 +8,7 @@ import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { loadBuildingContainer } from './building-container';
 import type { AssetContainer, InstantiatedEntries } from '@babylonjs/core/assetContainer';
 import type { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import { StaticShadowGenerator } from './environment/lighting';
 import type { Node } from '@babylonjs/core/node';
 import type { Ray } from '@babylonjs/core/Culling/ray';
 import '@babylonjs/loaders/glTF/2.0/glTFLoader';
@@ -143,6 +144,31 @@ export class BuildingViews {
       this.dispose();
       throw error;
     }
+  }
+
+  setShadowQuality(enabled: boolean): void {
+    if (!enabled) {
+      this.glbs.clearShadowPins();
+      this.trees.clearShadowPins();
+      return;
+    }
+    const profile =
+      this.shadow instanceof StaticShadowGenerator ? this.shadow.warmSignal : undefined;
+    if (profile) void this.warmPreparedShadows(profile);
+  }
+
+  private async warmPreparedShadows(profile: AbortSignal) {
+    for (const [version, entry] of [...this.cache]) {
+      if (profile.aborted) return;
+      if (entry.value?.parts.renderMode !== 'thin-instance') continue;
+      const signal = AbortSignal.any([profile, entry.controller.signal]);
+      try {
+        await this.glbs.prepareShaders(version, signal, true);
+      } catch {
+        // Quality and publication changes can cancel a previously prepared model.
+      }
+    }
+    await this.trees.warmPreparedShadows(profile);
   }
 
   /**

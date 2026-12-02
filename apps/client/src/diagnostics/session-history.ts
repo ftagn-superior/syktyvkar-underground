@@ -1,4 +1,6 @@
 /** Page-local, bounded observations. This module never reads player payloads or sends data. */
+import { PREPARATION_TIERS, type TierCounts } from './preparation-trace';
+
 export const HISTORY_LIMITS = {
   frames: 3600,
   events: 512,
@@ -88,6 +90,38 @@ const FIELD_NAMES = [
   'integrityRetries',
   'pendingDownloads',
   'httpActive',
+  'httpQueued',
+  'oldestHttpQueuedMs',
+  'tier',
+  'critical',
+  'publication',
+  'slotWaitMs',
+  'httpWaitMs',
+  'httpMs',
+  'verifyMs',
+  'decodeMs',
+  'compileMs',
+  'warmMs',
+  'sharedWaitMs',
+  'abortReason',
+  'rollbackReason',
+  'wastedMs',
+  'rollbackMs',
+  'preparedToAttachMs',
+  'attachMs',
+  'slices',
+  'jobAgeMs',
+  'handoffComplete',
+  'blockingCells',
+  'blockingGroups',
+  'oldestBlockerId',
+  'oldestBlockerStage',
+  'oldestBlockerAgeMs',
+  'blockedBy',
+  'resyncRoundTripMs',
+  'resyncTickWaitMs',
+  'resyncAfterReadyMs',
+  'criticalReadyToResumeMs',
   'contextSampledAtMs',
   'activateMs',
   'reconcileMs',
@@ -189,10 +223,17 @@ export type PlanningCounts = Record<(typeof PLANNING_TOTALS)[number], number> & 
 export type DiagnosticFields = Partial<
   Record<(typeof FIELD_NAMES)[number], string | number | boolean | null>
 >;
-type ObservationFields = DiagnosticFields & {
-  cameraFrame?: Readonly<CameraFrameCounts>;
-  planning?: Readonly<PlanningCounts>;
-};
+const QUEUE_FIELDS = [
+  'slotPendingByTier',
+  'slotActiveByTier',
+  'publicationActiveByTier',
+  'httpPendingByTier',
+] as const;
+type ObservationFields = DiagnosticFields &
+  Partial<Record<(typeof QUEUE_FIELDS)[number], TierCounts>> & {
+    cameraFrame?: Readonly<CameraFrameCounts>;
+    planning?: Readonly<PlanningCounts>;
+  };
 export type DiagnosticSpan =
   | 'stream.pump'
   | 'cell.connect'
@@ -257,6 +298,7 @@ const FRAME_COLUMNS = [
   'staticIncomplete',
   'shownRadius',
   'readyRadius',
+  'reconcileGateElapsedMs',
 ] as const;
 type PlanningFrameCount =
   'selectionPasses' | 'groupEvaluations' | 'coverageBuilds' | 'coverageRevisionSteps';
@@ -356,6 +398,16 @@ export class SessionHistory {
       else if (typeof value === 'string') selected[key] = value.slice(0, 128);
       else if (typeof value === 'number' && Number.isFinite(value)) selected[key] = rounded(value);
     }
+    for (const key of QUEUE_FIELDS) {
+      const counts = fields[key];
+      if (
+        counts &&
+        PREPARATION_TIERS.every((tier) => Number.isSafeInteger(counts[tier]) && counts[tier] >= 0)
+      )
+        selected[key] = Object.fromEntries(
+          PREPARATION_TIERS.map((tier) => [tier, counts[tier]]),
+        ) as TierCounts;
+    }
     if (fields.cameraFrame) {
       const { lookups, builds, matrixReads, viewportReads } = fields.cameraFrame;
       if (
@@ -427,6 +479,7 @@ export class SessionHistory {
     row[offset + F.workElapsedMs] = row[offset + F.renderSubmitElapsedMs] = NaN;
     row[offset + F.gpuRenderElapsedMs] = NaN;
     row[offset + F.reconcileElapsedMs] = NaN;
+    row[offset + F.reconcileGateElapsedMs] = NaN;
     row[offset + F.shownRadius] = row[offset + F.readyRadius] = NaN;
     row[offset + F.phase] = FRAME_PHASES.indexOf(this.phase as (typeof FRAME_PHASES)[number]);
     this.activeOffset = offset;
@@ -445,11 +498,15 @@ export class SessionHistory {
   countPlanning(counter: PlanningFrameCount, count = 1): void {
     if (this.active) this.frames[this.activeOffset + F[counter]] += count;
   }
-  addReconcile(ms: number, pauseSync: boolean): void {
+  addReconcile(ms: number, pauseSync: boolean, gating = false): void {
     if (!this.active || !Number.isFinite(ms) || ms < 0) return;
     const index = this.activeOffset + F.reconcileElapsedMs;
     this.frames[index] = (this.frames[index] || 0) + ms;
     this.frames[this.activeOffset + F.reconcileSlices]++;
+    if (gating) {
+      const gate = this.activeOffset + F.reconcileGateElapsedMs;
+      this.frames[gate] = (this.frames[gate] || 0) + ms;
+    }
     if (pauseSync) this.frames[this.activeOffset + F.reconcilePauseSync] = 1;
   }
   /** Called on every camera-frame lookup; costs one increment, no clock read. */

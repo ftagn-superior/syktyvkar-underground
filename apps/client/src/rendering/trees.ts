@@ -1,4 +1,5 @@
 import { abortablePreparation } from '../streaming/preparation';
+import type { PreparationTrace } from '../diagnostics/preparation-trace';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
@@ -206,31 +207,45 @@ export class TreeViews {
   }
   private warming = new Map<
     string,
-    { recipe: TreeRenderRecipe; promise: Promise<void>; controller: AbortController }
+    {
+      recipe: TreeRenderRecipe;
+      promise: Promise<void>;
+      controller: AbortController;
+      ready: boolean;
+    }
   >();
   private recipeOwners = new Map<string, Set<object>>();
-  prepareRecipe(recipe: TreeRenderRecipe, owner: object): Promise<void> {
+  prepareRecipe(recipe: TreeRenderRecipe, owner: object, trace?: PreparationTrace): Promise<void> {
     const palette = `${recipe.crownColor}:${recipe.trunkColor}:${recipe.foliage}`;
     let owners = this.recipeOwners.get(palette);
     if (!owners) this.recipeOwners.set(palette, (owners = new Set()));
     owners.add(owner);
-    let record = this.warming.get(palette),
-      pending = record?.promise;
-    if (!pending) {
+    let record = this.warming.get(palette);
+    if (!record) {
       const controller = new AbortController();
-      pending = this.prepareRecipeShaders(recipe, controller.signal);
-      record = { recipe, promise: pending, controller };
+      const promise = this.prepareRecipeShaders(recipe, controller.signal, false, trace);
+      record = { recipe, promise, controller, ready: false };
+      const entry = record;
       this.warming.set(palette, record);
-      void pending.catch(() => {
-        if (this.warming.get(palette)?.promise === pending) this.warming.delete(palette);
-      });
+      void promise.then(
+        () => {
+          entry.ready = true;
+        },
+        () => {
+          if (this.warming.get(palette) === entry) this.warming.delete(palette);
+        },
+      );
+    } else if (!record.ready) {
+      const finish = trace?.begin('sharedWaitMs');
+      if (finish) void record.promise.then(finish, finish);
     }
-    return pending;
+    return record.promise;
   }
   private async prepareRecipeShaders(
     recipe: TreeRenderRecipe,
     signal: AbortSignal,
     shadowOnly = false,
+    trace?: PreparationTrace,
   ) {
     signal.throwIfAborted();
     const batch = this.batch(
@@ -263,14 +278,20 @@ export class TreeViews {
       for (let i = 0; i < TREE_ATTRIBUTES.length; i++)
         mesh.thinInstanceSetBuffer(TREE_ATTRIBUTES[i], Float32Array.from(attributes[i]), 4, false);
       mesh.thinInstanceCount = 1;
-      if (mesh.material && !shadowOnly)
-        await abortablePreparation(
-          mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
-          signal,
-          () => {},
-        );
+      if (mesh.material && !shadowOnly) {
+        const finish = trace?.begin('compileMs');
+        try {
+          await abortablePreparation(
+            mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
+            signal,
+            () => {},
+          );
+        } finally {
+          finish?.();
+        }
+      }
       if (this.shadows instanceof StaticShadowGenerator)
-        await this.shadows.warmCaster(mesh, true, signal);
+        await this.shadows.warmCaster(mesh, true, signal, trace);
     } finally {
       this.disposeBatch(batch);
     }

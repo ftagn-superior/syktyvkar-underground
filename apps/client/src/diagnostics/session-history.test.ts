@@ -75,6 +75,7 @@ describe('real-session diagnostic history contract', () => {
       'staticIncomplete',
       'shownRadius',
       'readyRadius',
+      'reconcileGateElapsedMs',
     ]);
     expect(frame.samples[0].slice(0, frame.columns.indexOf('planningEarlyElapsedMs'))).toEqual([
       1,
@@ -132,7 +133,12 @@ describe('real-session diagnostic history contract', () => {
     expect(effects.prepare.depth).toMatchObject({ created: 1, createdMs: 5 });
     expect(effects.frame.depth).toMatchObject({ created: 1, createdMs: 4 });
     expect(
-      frames.samples.map((row) => row.slice(frames.columns.indexOf('effectsCreated'))),
+      frames.samples.map((row) =>
+        row.slice(
+          frames.columns.indexOf('effectsCreated'),
+          frames.columns.indexOf('reconcileGateElapsedMs'),
+        ),
+      ),
     ).toEqual([
       [1, 4, 1, 4, 8, 1, 1, 180, 200],
       [0, 0, 0, 0, 0, 0, 0, null, null],

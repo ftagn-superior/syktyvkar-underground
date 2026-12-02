@@ -1,4 +1,5 @@
 import { abortablePreparation } from '../streaming/preparation';
+import type { PreparationTrace } from '../diagnostics/preparation-trace';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { distanceToBoundsXZ, type Vec3 } from '@su/contracts';
@@ -38,6 +39,7 @@ export class FarGroups {
     group: GraphicsGroup,
     read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
     signal: AbortSignal,
+    trace?: PreparationTrace,
   ): Promise<FarGroupView> {
     const containers: AssetContainer[] = [],
       meshes: Mesh[] = [],
@@ -111,11 +113,17 @@ export class FarGroups {
         metadata.push(parts);
         const model = await read(resource.modelFile, signal);
         if (model.length > GROUP_RENDER_LIMITS.modelBytes) throw new Error('Far model byte limit');
-        const stats = inspectGroupGlb(model, parts);
-        for (const key of ['geometryBytes', 'triangles', 'drawUnits'] as const)
-          measured[key] += stats[key];
-        signal.throwIfAborted();
-        const c = await loadBuildingContainer(model, this.scene, `${group.groupId}.glb`);
+        const finishDecode = trace?.begin('decodeMs');
+        let c: AssetContainer;
+        try {
+          const stats = inspectGroupGlb(model, parts);
+          for (const key of ['geometryBytes', 'triangles', 'drawUnits'] as const)
+            measured[key] += stats[key];
+          signal.throwIfAborted();
+          c = await loadBuildingContainer(model, this.scene, `${group.groupId}.glb`);
+        } finally {
+          finishDecode?.();
+        }
         if (disposed || signal.aborted || this.disposed) {
           c.dispose();
           signal.throwIfAborted();
@@ -143,8 +151,14 @@ export class FarGroups {
           }
           applyRadialFog(m, this.radial, performance.now());
           drawUnits += m.subMeshes?.length ?? 1;
-          if (m.material)
-            await abortablePreparation(m.material.forceCompilationAsync(m), signal, () => {});
+          if (m.material) {
+            const finishCompile = trace?.begin('compileMs');
+            try {
+              await abortablePreparation(m.material.forceCompilationAsync(m), signal, () => {});
+            } finally {
+              finishCompile?.();
+            }
+          }
           m.setEnabled(false);
           meshes.push(m);
         }

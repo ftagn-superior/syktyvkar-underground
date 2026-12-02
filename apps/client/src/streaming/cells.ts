@@ -29,6 +29,15 @@ import {
 } from '@su/contracts';
 import { VerifiedResources } from './resources';
 import type { SessionHistory } from '../diagnostics/session-history';
+import {
+  abortPreparation,
+  cancellationFields,
+  PreparationTrace,
+  tierCounts,
+  type PreparationBlocker,
+  type PreparationRequest,
+  type PreparationTier,
+} from '../diagnostics/preparation-trace';
 
 const preparedModels = (pending: Promise<() => void>, signal: AbortSignal) =>
   abortablePreparation(pending, signal, (release) => release());
@@ -48,6 +57,7 @@ export interface CellGraphics extends GraphicsVisibility {
     group: GraphicsGroup,
     read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
     signal: AbortSignal,
+    trace?: PreparationTrace,
   ): Promise<FarGroupView>;
   graphicsCoverageRevision?(): number;
   graphicsEditorPins?(): ReadonlySet<string>;
@@ -70,6 +80,7 @@ export interface CellGraphics extends GraphicsVisibility {
     ids: string[],
     read: (path: string, requestSignal?: AbortSignal) => Promise<Uint8Array>,
     signal?: AbortSignal,
+    trace?: PreparationTrace,
   ): Promise<() => void>;
   retainStatic(item: StaticItem, version: string, options?: { hidden: boolean }): void;
   revealStatics?(ids: readonly string[]): void;
@@ -109,6 +120,9 @@ type Cell = {
   startedAt: number;
   preparedMs?: number;
   preparedAt?: number;
+  physicsRequestedAt?: number;
+  graphicsRequestedAt?: number;
+  preparationRequest?: PreparationRequest;
 };
 export const STREAMING_LIMITS = {
   http: 4,
@@ -150,6 +164,7 @@ export class CellStreamer {
   private terminalError?: string;
   private cleanupErrors = 0;
   private preparing = 0;
+  private readonly publicationPreparations = new Set<PreparationRequest>();
   private generation = 0;
   private context: PublicationContext;
   private pendingTransition?: Transition;
@@ -227,11 +242,12 @@ export class CellStreamer {
     // Every async continuation captures its immutable context and generation. Old partial
     // preparations and suspended release generators can never mutate the transferred cells.
     for (const cell of this.cells.values()) {
-      cell.controller.abort();
+      abortPreparation(cell.controller, 'publication', this.clock);
       cell.operations?.return(undefined);
       cell.operations = undefined;
       cell.releasing = false;
       cell.loading = false;
+      cell.preparationRequest = undefined;
       cell.controller = new AbortController();
       cell.physicsController = undefined;
       cell.graphicsController = undefined;
@@ -266,8 +282,13 @@ export class CellStreamer {
     if (!transition || transition !== expected) return;
     this.pendingTransition = undefined;
     this.transitionPrepared = false;
-    transition.controller.abort();
-    this.groups.cancelStage();
+    const cancellation = this.disposed
+      ? 'disposed'
+      : reason instanceof Error && reason.name === 'AbortError'
+        ? 'publication-cancelled'
+        : 'publication-failed';
+    abortPreparation(transition.controller, cancellation, this.clock);
+    this.groups.cancelStage(cancellation);
     for (const cell of transition.cells?.values() ?? [])
       if (transition.changed.has(cell.id)) {
         const release = cell.releaseModels;
@@ -370,58 +391,80 @@ export class CellStreamer {
           physicsBytes: 0,
         };
         cells.set(old.id, cell);
-        const read = (path: string, requestSignal?: AbortSignal) =>
-          resources.read(path, requestSignal ?? signal, this.priority(old));
-        const loaded = await loadWorldCell(manifest, old.id, (path) => read(path));
-        cell.set = { cell: loaded, buildingAssets: {} };
-        if (old.physicsLoaded || this.physicsWanted.has(old.id)) {
-          await resources.prefetchPhysics(old.id, signal, this.priority(old));
-          const set = await loadCellPhysics(manifest, old.id, (path) => read(path), loaded);
-          cell.set = set;
-          cell.physicsLoaded = true;
-          cell.physicsBytes = new TextEncoder().encode(
-            JSON.stringify(set.buildingAssets),
-          ).byteLength;
-          if (old.physics.size || this.physicsWanted.has(old.id))
-            cell.physics = new Set(
+        const request: PreparationRequest | undefined = this.diagnosticHistory
+          ? {
+              tier: this.need(old),
+              requestedAt: transition.startedAt,
+              startedAt: this.clock(),
+              publication: true,
+            }
+          : undefined;
+        const trace = request && new PreparationTrace(this.clock);
+        const observation = request && { tier: request.tier, trace };
+        const frameId = this.diagnosticHistory?.frameId ?? null;
+        if (request) this.publicationPreparations.add(request);
+        let success = false;
+        try {
+          const read = (path: string, requestSignal?: AbortSignal) =>
+            resources.read(path, requestSignal ?? signal, this.priority(old), observation);
+          const loaded = await loadWorldCell(manifest, old.id, (path) => read(path));
+          cell.set = { cell: loaded, buildingAssets: {} };
+          if (old.physicsLoaded || this.physicsWanted.has(old.id)) {
+            await resources.prefetchPhysics(old.id, signal, this.priority(old), observation);
+            const set = await loadCellPhysics(manifest, old.id, (path) => read(path), loaded);
+            cell.set = set;
+            cell.physicsLoaded = true;
+            cell.physicsBytes = new TextEncoder().encode(
+              JSON.stringify(set.buildingAssets),
+            ).byteLength;
+            if (old.physics.size || this.physicsWanted.has(old.id))
+              cell.physics = new Set(
+                [...loaded.statics, ...loaded.buildings].map((item) => item.entityId),
+              );
+          }
+          if (this.graphicsWanted.has(old.id) && this.groups.enabled) {
+            cell.releaseModels = () => {};
+            cell.graphics = new Set(loaded.statics.map((item) => item.entityId));
+          } else if (this.graphicsWanted.has(old.id)) {
+            // Already pinned models have parsed/GPU resources even if their raw bytes left
+            // the LRU. Retain them directly instead of downloading a changed pack for them.
+            const descriptor = findManifestCell(manifest, old.id)!;
+            if (descriptor.assetIds.some((id) => !heldVersions.has(manifest.assets[id].version)))
+              await resources.prefetchGraphics(old.id, signal, this.priority(old), observation);
+            const release = await preparedModels(
+              this.graphics.prepareCellAssets(
+                manifest,
+                descriptor.assetIds,
+                // Base models can acquire an ordinary old-context consumer during
+                // staging. New/changed generated supports belong to the next context.
+                (path, modelSignal) => {
+                  const owner =
+                    Object.hasOwn(modelResources.manifest.files, path) &&
+                    modelResources.manifest.files[path] === manifest.files[path]
+                      ? modelResources
+                      : resources;
+                  return owner.read(path, modelSignal ?? signal, this.priority(old), observation);
+                },
+                signal,
+                trace,
+              ),
+              signal,
+            );
+            if (signal.aborted || this.pendingTransition !== transition) {
+              release();
+              throw new DOMException('Cancelled', 'AbortError');
+            }
+            cell.releaseModels = release;
+            cell.graphics = new Set(
               [...loaded.statics, ...loaded.buildings].map((item) => item.entityId),
             );
-        }
-        if (this.graphicsWanted.has(old.id) && this.groups.enabled) {
-          cell.releaseModels = () => {};
-          cell.graphics = new Set(loaded.statics.map((item) => item.entityId));
-        } else if (this.graphicsWanted.has(old.id)) {
-          // Already pinned models have parsed/GPU resources even if their raw bytes left
-          // the LRU. Retain them directly instead of downloading a changed pack for them.
-          const descriptor = findManifestCell(manifest, old.id)!;
-          if (descriptor.assetIds.some((id) => !heldVersions.has(manifest.assets[id].version)))
-            await resources.prefetchGraphics(old.id, signal, this.priority(old));
-          const release = await preparedModels(
-            this.graphics.prepareCellAssets(
-              manifest,
-              descriptor.assetIds,
-              // Base models can acquire an ordinary old-context consumer during
-              // staging. New/changed generated supports belong to the next context.
-              (path, modelSignal) => {
-                const owner =
-                  Object.hasOwn(modelResources.manifest.files, path) &&
-                  modelResources.manifest.files[path] === manifest.files[path]
-                    ? modelResources
-                    : resources;
-                return owner.read(path, modelSignal ?? signal, this.priority(old));
-              },
-              signal,
-            ),
-            signal,
-          );
-          if (signal.aborted || this.pendingTransition !== transition) {
-            release();
-            throw new DOMException('Cancelled', 'AbortError');
           }
-          cell.releaseModels = release;
-          cell.graphics = new Set(
-            [...loaded.statics, ...loaded.buildings].map((item) => item.entityId),
-          );
+          success = true;
+        } finally {
+          if (request && trace) {
+            this.publicationPreparations.delete(request);
+            this.observePreparation(old.id, request, trace, frameId, success, [signal]);
+          }
         }
       }
     };
@@ -430,7 +473,7 @@ export class CellStreamer {
         try {
           await prepare();
         } catch (error) {
-          transition.controller.abort();
+          abortPreparation(transition.controller, 'publication-failed', this.clock);
           throw error;
         }
       }),
@@ -468,10 +511,11 @@ export class CellStreamer {
     for (const [id] of next)
       if (!transition.changed.has(id) && !this.cells.has(id)) next.delete(id);
     for (const cell of this.cells.values()) {
-      cell.controller.abort();
+      abortPreparation(cell.controller, 'publication', this.clock);
       cell.operations?.return(undefined);
       cell.operations = undefined;
       cell.loading = false;
+      cell.preparationRequest = undefined;
       if (!transition.changed.has(cell.id) && cell.set)
         next.set(cell.id, {
           ...cell,
@@ -751,16 +795,23 @@ export class CellStreamer {
           startedAt: now,
         });
     for (const cell of this.cells.values()) {
-      if (!this.physicsWanted.has(cell.id)) cell.physicsController?.abort();
-      if (!this.graphicsWanted.has(cell.id)) cell.graphicsController?.abort();
+      const physicsWanted = this.physicsWanted.has(cell.id);
+      const graphicsWanted = this.graphicsWanted.has(cell.id);
+      if (this.diagnosticHistory) {
+        cell.physicsRequestedAt = physicsWanted ? (cell.physicsRequestedAt ?? now) : undefined;
+        cell.graphicsRequestedAt = graphicsWanted ? (cell.graphicsRequestedAt ?? now) : undefined;
+      }
+      if (!physicsWanted) abortPreparation(cell.physicsController, 'unwanted', this.clock);
+      if (!graphicsWanted) abortPreparation(cell.graphicsController, 'unwanted', this.clock);
       // Joining may promote a still-loading graphical preview to critical physics.
-      if (this.physicsWanted.has(cell.id) && !cell.physicsLoaded) cell.graphicsController?.abort();
-      if (this.physicsWanted.has(cell.id)) cell.physicsReleaseAt = undefined;
+      if (physicsWanted && !cell.physicsLoaded)
+        abortPreparation(cell.graphicsController, 'physics-promotion', this.clock);
+      if (physicsWanted) cell.physicsReleaseAt = undefined;
       else cell.physicsReleaseAt ??= now + STREAMING_LIMITS.releaseMs;
-      if (this.graphicsWanted.has(cell.id)) cell.graphicsReleaseAt = undefined;
+      if (graphicsWanted) cell.graphicsReleaseAt = undefined;
       else cell.graphicsReleaseAt ??= now + STREAMING_LIMITS.releaseMs;
       if (!wanted.has(cell.id) && cell.loading && !cell.physics.size && !cell.graphics.size)
-        cell.controller.abort();
+        abortPreparation(cell.controller, 'unwanted', this.clock);
     }
     this.schedule();
   }
@@ -770,20 +821,39 @@ export class CellStreamer {
       (this.visual ? cellDistance(this.manifest, cell.id, this.visual.center) : 0)
     );
   }
+  private need(cell: Cell): PreparationTier {
+    if (this.critical.has(cell.id)) return 'gate';
+    if (this.graphicsWanted.has(cell.id) && !cell.releaseModels) return 'visible';
+    return 'periphery';
+  }
+  private isQueued(cell: Cell) {
+    return (
+      (!this.pendingTransition ||
+        (this.critical.has(cell.id) && !this.pendingTransition.changed.has(cell.id))) &&
+      !cell.error &&
+      !cell.loading &&
+      !cell.controller.signal.aborted &&
+      ((!cell.set && (this.physicsWanted.has(cell.id) || this.graphicsWanted.has(cell.id))) ||
+        (cell.set && !cell.releaseModels && this.graphicsWanted.has(cell.id)) ||
+        (cell.set && !cell.physicsLoaded && this.physicsWanted.has(cell.id)))
+    );
+  }
+  preparationQueueSample() {
+    const slotActiveByTier = tierCounts(),
+      slotPendingByTier = tierCounts(),
+      publicationActiveByTier = tierCounts();
+    for (const cell of this.cells.values()) {
+      if (cell.preparationRequest) slotActiveByTier[cell.preparationRequest.tier]++;
+      else if (this.isQueued(cell)) slotPendingByTier[this.need(cell)]++;
+    }
+    for (const request of this.publicationPreparations) publicationActiveByTier[request.tier]++;
+    this.groups.countPreparations(slotActiveByTier, slotPendingByTier, publicationActiveByTier);
+    return { slotActiveByTier, slotPendingByTier, publicationActiveByTier };
+  }
   private schedule() {
     if (this.disposed) return;
     const pending = [...this.cells.values()]
-      .filter(
-        (cell) =>
-          (!this.pendingTransition ||
-            (this.critical.has(cell.id) && !this.pendingTransition.changed.has(cell.id))) &&
-          !cell.error &&
-          !cell.loading &&
-          !cell.controller.signal.aborted &&
-          ((!cell.set && (this.physicsWanted.has(cell.id) || this.graphicsWanted.has(cell.id))) ||
-            (cell.set && !cell.releaseModels && this.graphicsWanted.has(cell.id)) ||
-            (cell.set && !cell.physicsLoaded && this.physicsWanted.has(cell.id))),
-      )
+      .filter((cell) => this.isQueued(cell))
       .sort((a, b) => this.priority(a) - this.priority(b));
     for (const cell of pending) {
       if (this.preparing + this.groups.preparing >= STREAMING_LIMITS.preparations) break;
@@ -798,7 +868,21 @@ export class CellStreamer {
     }
   }
   private async prepare(cell: Cell) {
-    const diagnosticStarted = this.diagnosticHistory ? this.clock() : 0;
+    const startedAt = this.diagnosticHistory ? this.clock() : 0;
+    const request = this.diagnosticHistory
+      ? {
+          tier: this.need(cell),
+          startedAt,
+          requestedAt: Math.min(
+            (!cell.physicsLoaded ? cell.physicsRequestedAt : undefined) ?? startedAt,
+            (!cell.releaseModels ? cell.graphicsRequestedAt : undefined) ?? startedAt,
+          ),
+        }
+      : undefined;
+    cell.preparationRequest = request;
+    const trace = request && new PreparationTrace(this.clock);
+    const observation = request && { tier: request.tier, trace };
+    const abortSignals = request ? [cell.controller.signal] : undefined;
     const diagnosticFrameId = this.diagnosticHistory?.frameId ?? null;
     const endTrace = this.diagnosticHistory?.beginPreparation('cell-prepare');
     const signal = cell.controller.signal;
@@ -811,7 +895,7 @@ export class CellStreamer {
       this.cells.get(cell.id) === cell;
     try {
       const read = (path: string, requestSignal?: AbortSignal) =>
-        context.resources.read(path, requestSignal ?? signal, this.priority(cell));
+        context.resources.read(path, requestSignal ?? signal, this.priority(cell), observation);
       if (!cell.set) {
         const loaded = await loadWorldCell(context.manifest, cell.id, (path) => read(path));
         if (!valid()) return;
@@ -819,10 +903,16 @@ export class CellStreamer {
       }
       if (this.physicsWanted.has(cell.id) && !cell.physicsLoaded) {
         const controller = new AbortController();
+        abortSignals?.push(controller.signal);
         cell.physicsController = controller;
         const physicsSignal = AbortSignal.any([signal, controller.signal]);
         try {
-          await context.resources.prefetchPhysics(cell.id, physicsSignal, this.priority(cell));
+          await context.resources.prefetchPhysics(
+            cell.id,
+            physicsSignal,
+            this.priority(cell),
+            observation,
+          );
           const set = await loadCellPhysics(
             context.manifest,
             cell.id,
@@ -847,11 +937,17 @@ export class CellStreamer {
         cell.releaseModels = () => {};
       if (this.graphicsWanted.has(cell.id) && !cell.releaseModels) {
         const controller = new AbortController();
+        abortSignals?.push(controller.signal);
         cell.graphicsController = controller;
         const graphicsSignal = AbortSignal.any([signal, controller.signal]);
         try {
           const descriptor = findManifestCell(context.manifest, cell.id)!;
-          await context.resources.prefetchGraphics(cell.id, graphicsSignal, this.priority(cell));
+          await context.resources.prefetchGraphics(
+            cell.id,
+            graphicsSignal,
+            this.priority(cell),
+            observation,
+          );
           if (!valid() || graphicsSignal.aborted) return;
           const release = await preparedModels(
             this.graphics.prepareCellAssets(
@@ -859,6 +955,7 @@ export class CellStreamer {
               descriptor.assetIds,
               read,
               graphicsSignal,
+              trace,
             ),
             graphicsSignal,
           );
@@ -879,25 +976,53 @@ export class CellStreamer {
     } finally {
       if (valid() && !cell.error) cell.preparedAt = this.clock();
       endTrace?.();
-      this.diagnosticHistory?.measure(
-        'cell.prepare',
-        diagnosticStarted,
-        this.clock(),
-        {
-          scopeId: this.diagnosticScope,
-          cellId: cell.id,
-          ok: valid() && !cell.error,
-          code: signal.aborted ? 'ABORTED' : cell.error ? 'FAILED' : null,
-        },
-        'async-elapsed',
-        diagnosticFrameId,
-      );
+      if (request)
+        this.observePreparation(
+          cell.id,
+          request,
+          trace!,
+          diagnosticFrameId,
+          valid() && !cell.error,
+          abortSignals!,
+        );
       if (this.generation === generation) {
+        cell.preparationRequest = undefined;
         cell.loading = false;
         this.preparing--;
         this.schedule();
       }
     }
+  }
+  private observePreparation(
+    cellId: string,
+    request: PreparationRequest,
+    trace: PreparationTrace,
+    frameId: number | null,
+    success: boolean,
+    signals: AbortSignal[],
+  ) {
+    const ended = this.clock();
+    const cancelled = cancellationFields(request.startedAt, ended, signals);
+    this.diagnosticHistory?.measure(
+      'cell.prepare',
+      request.startedAt,
+      ended,
+      {
+        scopeId: this.diagnosticScope,
+        cellId,
+        tier: request.tier,
+        critical: request.tier === 'gate',
+        publication: request.publication,
+        slotWaitMs: request.startedAt - request.requestedAt,
+        ...trace.finish(ended),
+        ...cancelled,
+        ok: success && !cancelled,
+        code: cancelled ? 'ABORTED' : success ? null : 'FAILED',
+      },
+      'async-elapsed',
+      frameId,
+      true,
+    );
   }
   private count(id: string, delta: number) {
     const count = (this.entities.get(id) ?? 0) + delta;
@@ -1197,7 +1322,7 @@ export class CellStreamer {
         !this.physicsWanted.has(cell.id) &&
         !this.graphicsWanted.has(cell.id)
       ) {
-        cell.controller.abort();
+        abortPreparation(cell.controller, 'unwanted', this.clock);
         cell.releaseDecoration?.();
         cell.releaseModels?.();
         this.cells.delete(cell.id);
@@ -1213,6 +1338,10 @@ export class CellStreamer {
     this.groups.retry();
     for (const cell of this.cells.values())
       if (cell.error) {
+        if (this.diagnosticHistory) {
+          if (cell.physicsRequestedAt !== undefined) cell.physicsRequestedAt = this.clock();
+          if (cell.graphicsRequestedAt !== undefined) cell.graphicsRequestedAt = this.clock();
+        }
         cell.error = undefined;
         cell.operations = undefined;
         cell.releasing = false;
@@ -1257,6 +1386,52 @@ export class CellStreamer {
       if (preparedAt !== undefined) latest = Math.max(latest ?? -Infinity, preparedAt);
     }
     return latest;
+  }
+  criticalBlockers() {
+    let blockingCells = 0,
+      blockingGroups = 0;
+    let oldest: PreparationBlocker | undefined;
+    const add = (blocker: PreparationBlocker) => {
+      if (!oldest || (blocker.requestedAt ?? Infinity) < (oldest.requestedAt ?? Infinity))
+        oldest = blocker;
+    };
+    for (const id of this.critical) {
+      const cell = this.cells.get(id);
+      const physics = cell && this.physicsReady(cell);
+      const stage = this.pendingTransition?.changed.has(id)
+        ? 'publication'
+        : cell?.error
+          ? 'error'
+          : !cell?.set || !cell.physicsLoaded || !cell.releaseModels
+            ? cell?.loading
+              ? 'preparing'
+              : 'slot-wait'
+            : !physics
+              ? 'physics-attach'
+              : !this.cellGraphicsReady(cell)
+                ? 'graphics-attach'
+                : undefined;
+      if (!stage) continue;
+      blockingCells++;
+      add({
+        id,
+        stage,
+        requestedAt:
+          (physics ? cell?.graphicsRequestedAt : cell?.physicsRequestedAt) ?? cell?.startedAt,
+      });
+    }
+    for (const blocker of this.groups.playerBlockers()) {
+      blockingGroups++;
+      add(blocker);
+    }
+    return {
+      blockingCells,
+      blockingGroups,
+      oldestBlockerId: oldest?.id,
+      oldestBlockerStage: oldest?.stage,
+      oldestBlockerAgeMs:
+        oldest?.requestedAt === undefined ? undefined : this.clock() - oldest.requestedAt,
+    };
   }
   get ready(): boolean {
     return this.criticalReady;
@@ -1380,7 +1555,7 @@ export class CellStreamer {
     this.physicsWanted.clear();
     this.graphicsWanted.clear();
     for (const cell of this.cells.values()) {
-      cell.controller.abort();
+      abortPreparation(cell.controller, 'disposed', this.clock);
       cell.operations?.return(undefined);
       for (const id of cell.graphics) this.graphics.releaseStatic(id);
       for (const id of cell.physics) this.physics.releaseStatic(id);

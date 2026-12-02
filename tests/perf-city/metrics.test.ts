@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SessionHistory } from '../../apps/client/src/diagnostics/session-history.js';
+import { tierCounts } from '../../apps/client/src/diagnostics/preparation-trace.js';
 import {
   gpuCoverage,
   measure,
@@ -13,6 +14,131 @@ import { counterIntervals, profileSamples, renderTraceSpans } from './cpu.js';
 import { distanceComparable, distribution } from './series.js';
 
 describe('perf-city measurements', () => {
+  it('summarizes streaming, queue peaks and pause attribution for each window', () => {
+    let now = 0;
+    const history = new SessionHistory({ clock: () => now });
+    const fields = { tier: 'gate', to: 'near' };
+    history.measure('group.prepare', 10, 20, { ...fields, slotWaitMs: 8, httpWaitMs: 2, ok: true });
+    history.measure('group.prepare', 20, 33, {
+      ...fields,
+      abortReason: 'slot-preempted',
+      wastedMs: 12,
+      ok: false,
+    });
+    history.event(
+      'prediction.pause',
+      {
+        reason: 'area-not-ready',
+        blockedBy: 'streaming',
+        blockingGroups: 1,
+        oldestBlockerStage: 'attaching',
+        oldestBlockerAgeMs: 14,
+      },
+      34,
+    );
+    history.measure('group.handoff', 34, 39, {
+      ...fields,
+      stage: 'rollback',
+      rollbackReason: 'level-changed',
+      handoffComplete: false,
+    });
+    history.measure('group.handoff', 39, 43, {
+      ...fields,
+      stage: 'rollback',
+      rollbackReason: 'level-changed',
+      handoffComplete: true,
+      wastedMs: 10,
+      rollbackMs: 9,
+    });
+    history.beginFrame(45, 16, true);
+    history.addReconcile(5, true, true);
+    history.measure('group.handoff', 45, 52, {
+      ...fields,
+      groupId: 'gate',
+      stage: 'commit',
+      ok: true,
+      handoffComplete: true,
+      jobAgeMs: 50,
+      preparedToAttachMs: 25,
+      attachMs: 5,
+      slices: 1,
+    });
+    now = 53;
+    history.endFrame('rendered', 0);
+    history.measure('prediction.pause', 34, 60, {
+      reason: 'area-not-ready',
+      to: 'resumed',
+      resyncRoundTripMs: 15,
+      resyncTickWaitMs: 4,
+      resyncAfterReadyMs: 8,
+      criticalReadyToResumeMs: 8,
+    });
+    history.sample(
+      'network.sample',
+      {
+        httpQueued: 3,
+        httpActive: 4,
+        slotActiveByTier: { ...tierCounts(), gate: 1, visible: 3 },
+        httpPendingByTier: { ...tierCounts(), gate: 1, visible: 2 },
+      },
+      54,
+    );
+    now = 80;
+    const window: Window = {
+      name: 'pass',
+      keys: [],
+      requestedMs: 75,
+      keyHoldWallMs: null,
+      start: { atMs: 0, utcMs: 0, position: null },
+      end: { atMs: 75, utcMs: 75, position: null },
+    };
+    const result = measure([history.snapshot()], [window], null).windows[0];
+    expect(result.streaming).toMatchObject({
+      byTier: {
+        gate: {
+          preparations: { near: { count: 2, succeeded: 1, slotWaitMs: { max: 8 } } },
+          activation: { count: 1, jobAgeMs: { max: 50 }, preparedToAttachMs: { max: 25 } },
+        },
+      },
+      cancellations: { 'slot-preempted': { count: 1, wastedMs: 12 } },
+      rollbacks: { 'level-changed': { count: 1, wastedMs: 10, rollbackMs: 9 } },
+      sampledPeaks: { httpQueue: 3, httpActive: 4, slots: { total: 4, byTier: { gate: 1 } } },
+    });
+    expect(result.reconcile.reconcileGateFrameMs.max).toBe(5);
+    expect(result.predictionPause).toMatchObject({
+      attribution: { streaming: { count: 1, totalMs: 26 } },
+      resyncAfterReadyMs: { max: 8 },
+      spans: [{ oldestBlockerStage: 'attaching', oldestBlockerAgeMs: 14 }],
+    });
+  });
+
+  it('reads a pre-streaming-diagnostics archive with missing columns and fields', () => {
+    const history = new SessionHistory({ clock: () => 10 });
+    history.beginFrame(20, 16, true);
+    history.endFrame('rendered', 0);
+    history.measure('group.prepare', 12, 21, { to: 'near', ok: true });
+    const snapshot = history.snapshot();
+    const gate = snapshot.frames.columns.indexOf('reconcileGateElapsedMs');
+    snapshot.frames.columns.splice(gate, 1);
+    for (const sample of snapshot.frames.samples) sample.splice(gate, 1);
+    const result = measure(
+      [snapshot],
+      [
+        {
+          name: 'old',
+          keys: [],
+          requestedMs: 40,
+          keyHoldWallMs: null,
+          start: { atMs: 10, utcMs: 10, position: null },
+          end: { atMs: 50, utcMs: 50, position: null },
+        },
+      ],
+      null,
+    );
+    expect(result.frames[0].reconcileGateMs).toBeNull();
+    expect(result.windows[0].streaming.sampledPeaks.httpQueue).toBeNull();
+    expect(result.windows[0].predictionPause.resyncRoundTripMs.n).toBe(0);
+  });
   it('uses separate maxima for resident near groups and retained placements', () => {
     const history = new SessionHistory();
     history.sample('network.sample', { nearGroups: 12 }, 10);
@@ -168,14 +294,14 @@ describe('perf-city measurements', () => {
         samples: second.frames.samples.map((row) => row.slice(0, -count)),
       },
     });
-    const baseline = measure([withoutTrailingColumns(14)], [window], null);
+    const baseline = measure([withoutTrailingColumns(15)], [window], null);
     expect(baseline.frames[0]).toMatchObject({
       cameraMatrixReads: 4,
       viewportReads: 4,
       coverageBuilds: null,
       selectionPasses: null,
     });
-    const old = measure([withoutTrailingColumns(16)], [window], null);
+    const old = measure([withoutTrailingColumns(17)], [window], null);
     expect(old.frames[0]).toMatchObject({
       graphicsFrameCalls: 2,
       projectionRebuilds: 1,

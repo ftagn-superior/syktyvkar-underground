@@ -1,4 +1,5 @@
 import { abortablePreparation } from '../streaming/preparation';
+import type { PreparationTrace } from '../diagnostics/preparation-trace';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -182,7 +183,12 @@ export class GlbInstances {
     });
   }
 
-  async prepareShaders(version: string, signal: AbortSignal, shadowOnly = false): Promise<void> {
+  async prepareShaders(
+    version: string,
+    signal: AbortSignal,
+    shadowOnly = false,
+    trace?: PreparationTrace,
+  ): Promise<void> {
     const asset = this.assets.get(version);
     if (!asset) return;
     for (const template of asset.templates) {
@@ -210,14 +216,20 @@ export class GlbInstances {
         );
         mesh.thinInstanceCount = 1;
         if (this.radial) applyRadialFog(mesh, this.radial, 0);
-        if (mesh.material && !shadowOnly)
-          await abortablePreparation(
-            mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
-            signal,
-            () => {},
-          );
+        if (mesh.material && !shadowOnly) {
+          const finish = trace?.begin('compileMs');
+          try {
+            await abortablePreparation(
+              mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
+              signal,
+              () => {},
+            );
+          } finally {
+            finish?.();
+          }
+        }
         if (this.shadows instanceof StaticShadowGenerator)
-          await this.shadows.warmCaster(mesh, true, signal);
+          await this.shadows.warmCaster(mesh, true, signal, trace);
       } finally {
         signal.removeEventListener('abort', abort);
         mesh.dispose(false, false);

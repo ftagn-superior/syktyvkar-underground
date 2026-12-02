@@ -4,19 +4,31 @@ import {
   type GraphicsLevel,
   type WorldManifest,
 } from '@su/contracts';
+import {
+  PREPARATION_TIERS,
+  tierCounts,
+  type PreparationObservation,
+  type PreparationPhase,
+  type PreparationTrace,
+} from '../diagnostics/preparation-trace';
 
 const aborted = () => new DOMException('Resource request cancelled', 'AbortError');
+type HttpPhase = Extract<PreparationPhase, 'httpWaitMs' | 'httpMs' | 'verifyMs'>;
 type Consumer = {
   resolve: (bytes: Uint8Array) => void;
   reject: (error: unknown) => void;
   detach: () => void;
+  observation?: PreparationObservation;
+  finishPhase?: () => void;
 };
 type Job = {
   path: string;
   priority: number;
   controller: AbortController;
   consumers: Set<Consumer>;
-  started: boolean;
+  enqueuedAt: number;
+  startedAt?: number;
+  phase?: HttpPhase;
 };
 /** Session-owned, content-addressed LRU. Contexts never authorize access through cache keys. */
 export class VerifiedByteCache {
@@ -142,7 +154,12 @@ export class VerifiedResources {
       ]),
     ]);
   }
-  read(path: string, signal?: AbortSignal, priority = 0): Promise<Uint8Array> {
+  read(
+    path: string,
+    signal?: AbortSignal,
+    priority = 0,
+    observation?: PreparationObservation,
+  ): Promise<Uint8Array> {
     if (this.disposed || signal?.aborted) return Promise.reject(aborted());
     if (!Object.hasOwn(this.manifest.files, path))
       return Promise.reject(new Error(`Unlisted resource: ${path}`));
@@ -159,7 +176,8 @@ export class VerifiedResources {
         priority,
         controller: new AbortController(),
         consumers: new Set(),
-        started: false,
+        enqueuedAt: performance.now(),
+        phase: 'httpWaitMs',
       };
       this.jobs.set(path, job);
     }
@@ -178,7 +196,12 @@ export class VerifiedResources {
       const consumer: Consumer = {
         resolve,
         reject,
-        detach: () => signal?.removeEventListener('abort', cancel),
+        detach: () => {
+          consumer.finishPhase?.();
+          signal?.removeEventListener('abort', cancel);
+        },
+        observation,
+        finishPhase: selected.phase ? observation?.trace?.begin(selected.phase) : undefined,
       };
       selected.consumers.add(consumer);
       signal?.addEventListener('abort', cancel, { once: true });
@@ -187,14 +210,29 @@ export class VerifiedResources {
     return promise;
   }
   /** Packs change transport only: callers can still read every original file after LRU eviction. */
-  async prefetchGraphics(cellId: string, signal?: AbortSignal, priority = 0): Promise<void> {
-    return this.prefetchPack(cellId, 'graphics', signal, priority);
+  async prefetchGraphics(
+    cellId: string,
+    signal?: AbortSignal,
+    priority = 0,
+    observation?: PreparationObservation,
+  ): Promise<void> {
+    return this.prefetchPack(cellId, 'graphics', signal, priority, observation);
   }
   /** Original collision files remain the fallback for older manifests and LRU eviction. */
-  async prefetchPhysics(cellId: string, signal?: AbortSignal, priority = 0): Promise<void> {
-    return this.prefetchPack(cellId, 'physics', signal, priority);
+  async prefetchPhysics(
+    cellId: string,
+    signal?: AbortSignal,
+    priority = 0,
+    observation?: PreparationObservation,
+  ): Promise<void> {
+    return this.prefetchPack(cellId, 'physics', signal, priority, observation);
   }
-  async prefetchGroup(groupId: string, level: GraphicsLevel, signal?: AbortSignal): Promise<void> {
+  async prefetchGroup(
+    groupId: string,
+    level: GraphicsLevel,
+    signal?: AbortSignal,
+    observation?: PreparationObservation,
+  ): Promise<void> {
     const group = this.manifest.graphics?.groups.find((g) => g.groupId === groupId);
     if (!group) throw new Error(`Unknown graphics group: ${groupId}`);
     // Near dependencies are filtered by actual owner-cell member IDs by CellStreamer.
@@ -202,9 +240,12 @@ export class VerifiedResources {
     if (level === 'near') return;
     const allowed = new Set(group.far.resources.flatMap((r) => [r.modelFile, r.partsFile]));
     for (const pack of group.far.packs ?? []) {
-      const entries = decodeGraphicsPack(await this.read(pack, signal));
+      const entries = decodeGraphicsPack(await this.read(pack, signal, 0, observation));
       for (const [path, bytes] of entries) {
-        if (!allowed.has(path) || (await this.digest(bytes)) !== this.manifest.files[path])
+        if (
+          !allowed.has(path) ||
+          (await this.digest(bytes, observation?.trace)) !== this.manifest.files[path]
+        )
           throw new Error('Invalid far pack entry');
       }
       signal?.throwIfAborted();
@@ -216,6 +257,7 @@ export class VerifiedResources {
     kind: 'graphics' | 'physics',
     signal?: AbortSignal,
     priority = 0,
+    observation?: PreparationObservation,
   ): Promise<void> {
     if (this.disposed || signal?.aborted) throw aborted();
     const cell = findManifestCell(this.manifest, cellId);
@@ -235,12 +277,12 @@ export class VerifiedResources {
     for (const pack of packs) {
       if ([...allowed].every((path) => this.cache.has(this.manifest.files[path]))) break;
       if (this.cache.hasVerifiedPack(this.manifest.files[pack], this.manifest, allowed)) continue;
-      const entries = decodeGraphicsPack(await this.read(pack, signal, priority));
+      const entries = decodeGraphicsPack(await this.read(pack, signal, priority, observation));
       // Validate the entire envelope before adding anything to the asset cache.
       for (const [path, bytes] of entries) {
         if (this.disposed || signal?.aborted) throw aborted();
         if (!allowed.has(path)) throw new Error(`Unexpected ${kind} pack entry: ${path}`);
-        if ((await this.digest(bytes)) !== this.manifest.files[path])
+        if ((await this.digest(bytes, observation?.trace)) !== this.manifest.files[path])
           throw new Error(`${kind} pack entry SHA-256 mismatch: ${path}`);
       }
       if (this.disposed || signal?.aborted) throw aborted();
@@ -266,10 +308,10 @@ export class VerifiedResources {
   private pump() {
     while (!this.disposed && this.running < 4) {
       const job = [...this.jobs.values()]
-        .filter((item) => !item.started)
+        .filter((item) => item.startedAt === undefined)
         .sort((a, b) => a.priority - b.priority)[0];
       if (!job) break;
-      job.started = true;
+      job.startedAt = performance.now();
       this.running++;
       this.peakRunning = Math.max(this.peakRunning, this.running);
       void this.download(job)
@@ -300,6 +342,13 @@ export class VerifiedResources {
         });
     }
   }
+  private setPhase(job: Job, phase?: HttpPhase) {
+    job.phase = phase;
+    for (const consumer of job.consumers) {
+      consumer.finishPhase?.();
+      consumer.finishPhase = phase ? consumer.observation?.trace?.begin(phase) : undefined;
+    }
+  }
   private async download(job: Job): Promise<Uint8Array> {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (job.controller.signal.aborted) throw aborted();
@@ -314,6 +363,7 @@ export class VerifiedResources {
         error: undefined as string | undefined,
       };
       let bytes: Uint8Array;
+      this.setPhase(job, 'httpMs');
       try {
         const response = await this.fetcher(`${this.baseUrl}${job.path}`, {
           signal: job.controller.signal,
@@ -328,21 +378,33 @@ export class VerifiedResources {
         sample.error = String(error);
         throw error;
       } finally {
+        this.setPhase(job);
         sample.ms = performance.now() - sample.startedAt;
         this.http.push(sample);
         if (this.http.length > 256) this.http.shift();
       }
       if (bytes.byteLength > 8 * 1024 * 1024)
         throw new Error(`Resource byte budget exceeded: ${job.path}`);
-      const hash = await this.digest(bytes);
+      this.setPhase(job, 'verifyMs');
+      let hash: string;
+      try {
+        hash = await this.digest(bytes);
+      } finally {
+        this.setPhase(job);
+      }
       if (hash === this.manifest.files[job.path]) return bytes;
       if (!attempt) this.retries++;
     }
     throw new Error(`Resource version/SHA-256 mismatch: ${job.path}`);
   }
-  private async digest(bytes: Uint8Array): Promise<string> {
-    const digest = await crypto.subtle.digest('SHA-256', Uint8Array.from(bytes).buffer);
-    return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  private async digest(bytes: Uint8Array, trace?: PreparationTrace): Promise<string> {
+    const finish = trace?.begin('verifyMs');
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', Uint8Array.from(bytes).buffer);
+      return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    } finally {
+      finish?.();
+    }
   }
   invalidate(path: string) {
     if (Object.hasOwn(this.manifest.files, path)) this.cache.delete(this.manifest.files[path]);
@@ -358,6 +420,23 @@ export class VerifiedResources {
       cacheHits: this.cacheHits,
       responseBodyBytes: this.responseBodyBytes,
     };
+  }
+  queueSample() {
+    const httpPendingByTier = tierCounts();
+    const now = performance.now();
+    let httpQueued = 0;
+    let oldestHttpQueuedMs = 0;
+    for (const job of this.jobs.values()) {
+      if (job.startedAt !== undefined) continue;
+      httpQueued++;
+      oldestHttpQueuedMs = Math.max(oldestHttpQueuedMs, now - job.enqueuedAt);
+      const consumers = [...job.consumers];
+      const tier = PREPARATION_TIERS.find((candidate) =>
+        consumers.some((consumer) => consumer.observation?.tier === candidate),
+      );
+      if (tier) httpPendingByTier[tier]++;
+    }
+    return { httpQueued, oldestHttpQueuedMs, httpPendingByTier };
   }
   diagnostics() {
     return {

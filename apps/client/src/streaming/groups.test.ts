@@ -207,8 +207,8 @@ function sharedModelFixture() {
   };
   const preparations: { signal?: AbortSignal; pending: Promise<() => void> }[] = [];
   const graphics: CellGraphics = {
-    prepareCellAssets(manifest, ids, read, signal) {
-      const pending = buildings.prepareAssets(manifest, ids, read, signal);
+    prepareCellAssets(manifest, ids, read, signal, trace) {
+      const pending = buildings.prepareAssets(manifest, ids, read, signal, trace);
       preparations.push({ signal, pending });
       return pending;
     },
@@ -387,11 +387,15 @@ describe('frame-budgeted near activation', () => {
       f.frame();
       expect(f.operations).toEqual(['retain:east']);
       expect(f.groups.playerReady).toBe(false);
+      expect([...f.groups.playerBlockers()]).toContainEqual(
+        expect.objectContaining({ id: east.groupId, stage: 'attaching' }),
+      );
       expect(f.groups.diagnostics().find((g) => g.id === east.groupId)).toMatchObject({
         activating: { attached: 1, total: 2, cover: 'none', displayed: 1, gating: true },
       });
       const { frames, events } = f.history.snapshot();
       expect(frames.samples[1][frames.columns.indexOf('reconcileElapsedMs')]).toBe(10);
+      expect(frames.samples[1][frames.columns.indexOf('reconcileGateElapsedMs')]).toBe(10);
       expect(events.records.at(-1)).toMatchObject({
         name: 'group.handoff',
         frameId: 2,
@@ -416,6 +420,13 @@ describe('frame-budgeted near activation', () => {
       expect(f.groups.playerReady).toBe(true);
       expect(residency).toHaveBeenCalledTimes(1);
       expect(f.groups.lastPlayerPreparationAt).toBe(0);
+      expect(f.history.snapshot().events.records.at(-1)?.fields).toMatchObject({
+        stage: 'commit',
+        preparedToAttachMs: 10,
+        attachMs: 20,
+        slices: 2,
+        handoffComplete: true,
+      });
     } finally {
       f.dispose();
     }
@@ -492,6 +503,16 @@ describe('frame-budgeted near activation', () => {
       expect(f.hidden.size).toBe(0);
       expect(f.far).toEqual(new Set([east.version]));
       expect(f.groups.ready).toBe(true);
+      expect(f.history.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'group.handoff',
+          fields: expect.objectContaining({
+            stage: 'rollback',
+            rollbackReason: 'level-changed',
+            handoffComplete: true,
+          }),
+        }),
+      );
     } finally {
       f.dispose();
     }
@@ -523,6 +544,12 @@ describe('frame-budgeted near activation', () => {
       expect(f.hidden.size).toBe(0);
       expect(f.live.has('east')).toBe(false);
       expect(f.groups.canAdopt).toBe(true);
+      expect(f.history.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'group.handoff',
+          fields: expect.objectContaining({ stage: 'rollback', rollbackReason: 'publication' }),
+        }),
+      );
       expect(f.far).toEqual(new Set([east.version]));
       f.groups.adopt();
       expect(f.live.get('east')?.item.position).toEqual(f.east.position);
@@ -811,9 +838,21 @@ describe('group streaming lifecycle', () => {
       expect(f.history.snapshot().events.records).toContainEqual(
         expect.objectContaining({
           name: 'group.prepare',
-          fields: expect.objectContaining({ groupId: westGroup.groupId, code: 'ABORTED' }),
+          fields: expect.objectContaining({
+            groupId: westGroup.groupId,
+            code: 'ABORTED',
+            abortReason: 'level-changed',
+          }),
         }),
       );
+      expect(
+        f.history
+          .snapshot()
+          .events.records.some(
+            ({ name, fields }) =>
+              name === 'group.prepare' && fields.tier === 'gate' && Number(fields.sharedWaitMs) > 0,
+          ),
+      ).toBe(true);
       f.groups.dispose();
       expect(f.buildings.aggregateDiagnostics().assets).toBe(0);
     } finally {
@@ -844,6 +883,15 @@ describe('group streaming lifecycle', () => {
       void live.catch(() => {});
       f.groups.cancelStage();
       await expect(stage).rejects.toMatchObject({ name: 'AbortError' });
+      expect(f.history.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'group.prepare',
+          fields: expect.objectContaining({
+            publication: true,
+            abortReason: 'publication-cancelled',
+          }),
+        }),
+      );
       expect(f.modelRequests[0].aborted).toBe(false);
       f.finishModel();
       const releaseLive = await live;

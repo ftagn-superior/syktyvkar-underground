@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { encodeGraphicsPack, type WorldManifest } from '@su/contracts';
 import { VerifiedByteCache, VerifiedResources } from './resources';
+import { PreparationTrace } from '../diagnostics/preparation-trace';
 const bytes = new TextEncoder().encode('verified');
 const manifest = {
   files: Object.fromEntries(
@@ -38,6 +39,63 @@ function packedFixture(entries?: [string, Uint8Array][]) {
 }
 
 describe('verified resources', () => {
+  it('attributes queue, HTTP and verification time once with independent shared consumers', async () => {
+    let now = 0;
+    const body = (path: number) => Uint8Array.of(path);
+    const files = Object.fromEntries(Array.from({ length: 5 }, (_, i) => [i, digest(body(i))]));
+    const finish = new Map<number, () => void>();
+    let started!: () => void;
+    const startedLast = new Promise<void>((resolve) => (started = resolve));
+    const resources = new VerifiedResources({ files } as unknown as WorldManifest, '/', {
+      fetch: async (url) => {
+        const path = Number(String(url).slice(1));
+        await new Promise<void>((resolve) => {
+          finish.set(path, resolve);
+          if (path === 4) started();
+        });
+        return new Response(body(path));
+      },
+    });
+    const hash = vi
+      .spyOn(crypto.subtle, 'digest')
+      .mockImplementation(async (_algorithm, buffer) => {
+        const data = new Uint8Array(buffer as ArrayBuffer);
+        if (data[0] === 4) now += 4;
+        return Uint8Array.from(createHash('sha256').update(data).digest()).buffer;
+      });
+    try {
+      const blockers = Array.from({ length: 4 }, (_, i) => resources.read(String(i)));
+      now = 2;
+      const trace = new PreparationTrace(() => now);
+      const pending = resources.read('4', undefined, 0, { tier: 'visible', trace });
+      now = 4;
+      const abort = new AbortController();
+      const shared = new PreparationTrace(() => now);
+      const cancelled = resources.read('4', abort.signal, 0, { tier: 'gate', trace: shared });
+      expect(resources.queueSample()).toMatchObject({
+        httpQueued: 1,
+        httpPendingByTier: { gate: 1, visible: 0 },
+      });
+      now = 6;
+      abort.abort();
+      await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+      expect(resources.queueSample().httpPendingByTier).toMatchObject({ gate: 0, visible: 1 });
+      now = 10;
+      finish.get(0)!();
+      await startedLast;
+      expect(resources.queueSample().httpQueued).toBe(0);
+      now = 20;
+      finish.get(4)!();
+      expect(await pending).toEqual(body(4));
+      expect(trace.finish(now)).toMatchObject({ httpWaitMs: 8, httpMs: 10, verifyMs: 4 });
+      expect(shared.finish(now)).toMatchObject({ httpWaitMs: 2, httpMs: 0, verifyMs: 0 });
+      for (const id of [1, 2, 3]) finish.get(id)!();
+      await Promise.all(blockers);
+    } finally {
+      hash.mockRestore();
+      resources.dispose();
+    }
+  });
   it('shares verified hashes across immutable contexts without granting unlisted paths or sharing cancellation', async () => {
     const cache = new VerifiedByteCache(16);
     const fetches: string[] = [];

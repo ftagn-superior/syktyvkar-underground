@@ -1,5 +1,6 @@
 import { FarGroups } from './far-groups';
 import type { CameraFrameCounts, SessionHistory } from '../diagnostics/session-history';
+import type { PreparationTrace } from '../diagnostics/preparation-trace';
 import { GpuRenderTimer } from '../diagnostics/gpu-timer';
 import { compiledEffectCount, RenderEffectDiagnostics } from '../diagnostics/render-effects';
 import { sharedShadowPinCount } from './shared-shadow-depth';
@@ -848,8 +849,9 @@ export class WorldView {
     group: GraphicsGroup,
     read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
     signal: AbortSignal,
+    trace?: PreparationTrace,
   ) {
-    return this.farGroups.prepare(group, read, signal);
+    return this.farGroups.prepare(group, read, signal, trace);
   }
   setGraphicsManifest(manifest: WorldManifest, definitions?: () => Iterable<BuildingInstance>) {
     if (definitions) this.graphicsDefinitions = definitions;
@@ -871,8 +873,9 @@ export class WorldView {
     ids: string[],
     read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
     signal?: AbortSignal,
+    trace?: PreparationTrace,
   ) {
-    const pending = this.buildings.prepareAssets(manifest, ids, read, signal);
+    const pending = this.buildings.prepareAssets(manifest, ids, read, signal, trace);
     this.cellPreparations.add(pending);
     void pending.then(
       () => this.cellPreparations.delete(pending),

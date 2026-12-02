@@ -1,0 +1,14 @@
+{
+  "id": "s68-ring-block-z1-qturn",
+  "version": 1,
+  "world": "ring-block",
+  "url": { "initialZoom": 1, "time": 12, "weather": "clear" },
+  "quality": "standard",
+  "settleAfterPlayingMs": 4500,
+  "segments": [
+    { "name": "turn1", "keys": ["KeyQ"], "orbitDeg": 360, "holdMs": 4000 },
+    { "name": "hold1", "holdMs": 3000, "visual": true },
+    { "name": "turn2", "keys": ["KeyQ"], "orbitDeg": 360, "holdMs": 4000 },
+    { "name": "hold2", "holdMs": 3000, "visual": true }
+  ]
+}

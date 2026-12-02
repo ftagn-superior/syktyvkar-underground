@@ -48,11 +48,9 @@ for (const [id, path] of Object.entries(catalog.assets) as [string, string][]) {
   assets[id] = { ...common, partsFile: `${id}/parts.json` };
   references[id] = { ...common, partsFile: `${id}/reference-parts.json` };
 }
-assert.equal(
-  Object.keys(assets).length,
-  13,
-  'all canonical GLBs must use the measured instancing path',
-);
+const modelCount = Object.keys(assets).length;
+assert.equal(modelCount, 15, 'all canonical GLBs must use the measured instancing path');
+const placementCount = modelCount * 16;
 payloads.set('/manifest.json', new TextEncoder().encode(JSON.stringify({ assets })));
 payloads.set('/reference.json', new TextEncoder().encode(JSON.stringify({ assets: references })));
 payloads.set('/app.js', await readFile(`${output}/app.js`));
@@ -130,10 +128,10 @@ try {
       JSON.stringify({ conditions, results, errors }, null, 2),
     );
     assert.deepEqual(errors, []);
-    assert.equal(before.instances, 208);
-    assert.equal(after.instances, 208);
-    assert.equal(after.glbInstances, 208);
-    assert.equal(after.modelLoads, 13);
+    assert.equal(before.instances, placementCount);
+    assert.equal(after.instances, placementCount);
+    assert.equal(after.glbInstances, placementCount);
+    assert.equal(after.modelLoads, modelCount);
     assert.ok(after.ready, 'all active shaders must compile');
     assert.ok(
       after.drawCalls < before.drawCalls / 2,
@@ -148,7 +146,7 @@ try {
     assert.equal(unloaded.meshes, 1);
     assert.equal(unloaded.materials, 1);
     const reloaded = await page.evaluate(() => (window as any).__STATIC_GLB_TEST__.reload());
-    assert.equal(reloaded.glbInstances, 208);
+    assert.equal(reloaded.glbInstances, placementCount);
     assert.equal(reloaded.meshes, after.meshes);
     assert.equal(reloaded.geometries, after.geometries);
     assert.equal(reloaded.materials, after.materials);

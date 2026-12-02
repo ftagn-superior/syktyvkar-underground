@@ -1,6 +1,8 @@
 import { FarGroups } from './far-groups';
 import type { CameraFrameCounts, SessionHistory } from '../diagnostics/session-history';
 import { GpuRenderTimer } from '../diagnostics/gpu-timer';
+import { compiledEffectCount, RenderEffectDiagnostics } from '../diagnostics/render-effects';
+import { sharedShadowPinCount } from './shared-shadow-depth';
 import { rayBoundsDistance, type GraphicsProjection } from '../streaming/graphics-plan';
 import type { GraphicsGroup, Bounds } from '@su/contracts';
 import { Ray } from '@babylonjs/core/Culling/ray';
@@ -202,6 +204,7 @@ export class WorldView {
   };
   private frameHook?: (now: number, delta: number) => void;
   private diagnosticHistory?: SessionHistory;
+  private effectDiagnostics?: RenderEffectDiagnostics;
   private gpuTimer?: GpuRenderTimer;
   private cameraFrameHook?: (now: number, delta: number) => void;
   private worldTimeSource: () => number = () => performance.now();
@@ -363,17 +366,23 @@ export class WorldView {
               this.radial.radius + (Math.max(1, desiredRadius) * delta) / 0.3,
             );
       this.dynamicRadial.radius = this.firstPerson ? this.radial.radius : 500;
-      this.buildings.update(
-        this.ownPosition,
-        active.globalPosition,
-        active.getForwardRay().direction,
-        active.minZ,
-        now,
-        delta,
-        this.ownPosition ?? this.target,
-        this.radial.radius,
-        this.firstPerson,
-      );
+      this.diagnosticHistory?.renderCoverage(this.radial.radius, this.streamingRadius);
+      this.diagnosticHistory?.trace('buildings-update', 'start');
+      try {
+        this.buildings.update(
+          this.ownPosition,
+          active.globalPosition,
+          active.getForwardRay().direction,
+          active.minZ,
+          now,
+          delta,
+          this.ownPosition ?? this.target,
+          this.radial.radius,
+          this.firstPerson,
+        );
+      } finally {
+        this.diagnosticHistory?.trace('buildings-update', 'end');
+      }
       this.farGroups.updateShadows(this.ownPosition ?? this.target, this.radial.radius);
       this.statics.updateShadows(this.ownPosition ?? this.target, this.radial.radius);
       const center = this.ownPosition ?? this.target;
@@ -384,12 +393,15 @@ export class WorldView {
       this.positionLabels();
       const renderStarted = this.diagnosticHistory ? performance.now() : 0;
       this.gpuTimer?.begin(this.diagnosticHistory?.frameId ?? null);
+      const history = this.diagnosticHistory;
+      history?.trace('render-submit', 'start');
+      let rendered = false;
       try {
         this.scene.render();
-      } catch (error) {
-        this.diagnosticHistory?.endFrame('failed', performance.now() - renderStarted);
-        throw error;
+        rendered = true;
       } finally {
+        history?.trace('render-submit', 'end');
+        if (!rendered) history?.endFrame('failed', performance.now() - renderStarted);
         this.gpuTimer?.end();
       }
       if (this.diagnosticHistory) {
@@ -513,6 +525,7 @@ export class WorldView {
     this.diagnosticHistory?.setContext({ quality });
     this.diagnosticHistory?.event('render.quality', { quality });
     this.applyQuality();
+    this.buildings.setShadowQuality(renderQualitySettings(quality).shadows);
     this.sizeCamera();
   }
   /** Holds the world at one game hour (0..24); `undefined` returns to the running clock. */
@@ -944,6 +957,25 @@ export class WorldView {
     );
   }
   private geometryPeak = { geometryBytes: 0, triangles: 0, cpuArrayEstimate: 0 };
+  performanceCamera() {
+    return {
+      mode: this.firstPerson ? ('first-person' as const) : ('overview' as const),
+      yaw: this.yaw,
+      azimuth: this.cameraAngle,
+      pitch: this.pitch,
+      backdrop: this.scene.clearColor.toHexString().slice(0, 7),
+    };
+  }
+  performanceMemory() {
+    const { glbPooledBatches, treePooledBatches } = this.buildings.aggregateDiagnostics();
+    return {
+      geometryPeak: { ...this.geometryPeak },
+      compiledEffects: compiledEffectCount(this.engine),
+      shadowPins: sharedShadowPinCount(this.scene),
+      glbPooledBatches,
+      treePooledBatches,
+    };
+  }
   private shadowSubmittedIndices = 0;
   recordGraphicsResidency(): void {
     const sample = this.geometryDiagnostics();
@@ -1259,8 +1291,17 @@ export class WorldView {
   onFrame(callback: (now: number, delta: number) => void): void {
     this.frameHook = callback;
   }
-  setDiagnosticHistory(history: SessionHistory, options: { gpuTiming?: boolean } = {}): void {
+  setDiagnosticHistory(
+    history: SessionHistory,
+    options: { gpuTiming?: boolean; effects?: boolean; trace?: boolean } = {},
+  ): void {
     this.diagnosticHistory = history;
+    history.traceEnabled = options.trace === true;
+    this.effectDiagnostics?.dispose();
+    this.effectDiagnostics = options.effects
+      ? new RenderEffectDiagnostics(this.engine, this.scene, history)
+      : undefined;
+    this.environment.staticShadow.effectDiagnostics = this.effectDiagnostics;
     history.setContext({ quality: this.quality, antialias: this.contextAntialias });
     history.boundary('renderer-created');
     this.gpuTimer?.dispose();
@@ -1866,6 +1907,8 @@ export class WorldView {
     this.canvas.removeEventListener('wheel', this.wheel);
     document.removeEventListener('visibilitychange', this.visibilityChanged);
     this.engine.stopRenderLoop();
+    this.environment.staticShadow.effectDiagnostics = undefined;
+    this.effectDiagnostics?.dispose();
     for (const view of this.entities.values()) this.disposeEntity(view);
     this.entities.clear();
     this.labels.replaceChildren();

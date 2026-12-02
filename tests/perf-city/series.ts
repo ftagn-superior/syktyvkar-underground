@@ -2,7 +2,7 @@ import { canonicalJson } from '../../packages/contracts/src/index.js';
 import type { runBrowser } from './browser.js';
 import type { Host } from './host.js';
 import { baselineSha, layoutIdentity, sha256 } from './layout.js';
-import { stats, type Passage } from './metrics.js';
+import { isMovement, isPass, stats, type Passage } from './metrics.js';
 import type { Options, Slot } from './options.js';
 import type { Ref, Stand } from './stand.js';
 
@@ -67,7 +67,8 @@ export function makeRun(
     authored: world.authoredManifestSha256,
   });
   // The extent follows player/camera position. Compare the projection settings above it.
-  const { drawRadius: _observedRadius, bloom, ...projectionAndRenderer } = render;
+  const { drawRadius: _observedRadius, bloom, azimuth, ...projectionAndRenderer } = render;
+  const turning = passages.some((p) => p.turn);
   const { patchedPasses: _shaderCount, ...bloomSettings } = bloom;
   const environmentFingerprint = fingerprint({
     route: [harness.routeId, harness.routeVersion, harness.routeSha256],
@@ -96,7 +97,16 @@ export function makeRun(
       browser.renderer,
       browser.webgl?.attributes ?? null,
     ],
-    render: { ...projectionAndRenderer, bloom: bloomSettings },
+    render: { ...projectionAndRenderer, ...(turning ? {} : { azimuth }), bloom: bloomSettings },
+    ...(data.delayedResource
+      ? {
+          delay: {
+            glob: data.delayedResource.glob,
+            ms: data.delayedResource.ms,
+            path: data.delayedResource.evidence?.path ?? null,
+          },
+        }
+      : {}),
     spawnHorizontal: data.spawn
       ? [Math.round(data.spawn.x * 10), Math.round(data.spawn.z * 10)]
       : null,
@@ -139,6 +149,9 @@ export function makeRun(
     },
     render,
     entry: data.entry,
+    delayedResource: data.delayedResource,
+    visual: data.visual,
+    nearResidency: data.nearResidency,
     network: {
       rttMs: data.rttMs,
       stand: stand.url,
@@ -146,19 +159,16 @@ export function makeRun(
       serverPid: stand.serverPid,
     },
     cpu: data.cpu,
-    passes: windows.filter((w) => w.keys.length),
-    stationary: windows.filter((w) => !w.keys.length),
+    passes: windows.filter(isPass),
+    stationary: windows.filter((w) => !isPass(w)),
     validity: {
       comparable:
         reasons.size === 0 &&
         !run.primer &&
         run.mode !== 'cpu' &&
-        windows.filter((w) => w.keys.length).every((w) => w.validity.comparable),
+        windows.filter(isPass).every((w) => w.validity.comparable),
       reasons: [
-        ...new Set([
-          ...reasons,
-          ...windows.filter((w) => w.keys.length).flatMap((w) => w.validity.reasons),
-        ]),
+        ...new Set([...reasons, ...windows.filter(isPass).flatMap((w) => w.validity.reasons)]),
       ],
     },
   };
@@ -213,7 +223,18 @@ const metrics = {
   callbackP50Ms: (p: Passage) => p.frames.callbackMs.p50,
   workP50Ms: (p: Passage) => p.frames.workElapsedMs.p50,
   renderSubmitP95Ms: (p: Passage) => p.frames.renderSubmitMs.p95,
+  renderSubmitP99Ms: (p: Passage) => p.frames.renderSubmitMs.p99,
   renderSubmitMaxMs: (p: Passage) => p.frames.renderSubmitMs.max,
+  rafIntervalP99Ms: (p: Passage) => p.frames.rafIntervalMs.p99,
+  rafIntervalMaxMs: (p: Passage) => p.frames.rafIntervalMs.max,
+  depthEffectsCreated: (p: Passage) => p.frames.renderWork.depthEffectsCreated.total,
+  staticShadowMaxMs: (p: Passage) => p.frames.renderWork.staticShadowMs.max,
+  coverageDropMaxM: (p: Passage) => p.coverage.maxDropM,
+  nearGroups: (p: Passage) => p.memory?.near,
+  jsHeapBytes: (p: Passage) => p.memory?.jsHeapBytes,
+  geometryPeakBytes: (p: Passage) => p.memory?.geometryPeak?.geometryBytes,
+  compiledEffects: (p: Passage) => p.memory?.compiledEffects,
+  shadowPins: (p: Passage) => p.memory?.shadowPins,
   reconcileMaxMs: (p: Passage) => p.reconcile.maxMs,
   reconcileFrameMaxMs: (p: Passage) => p.reconcile.reconcileFrameMaxMs,
   reconcileFrameOutsidePauseMaxMs: (p: Passage) => p.reconcile.reconcileFrameOutsidePauseMaxMs,
@@ -251,7 +272,8 @@ function aggregates(pairs: Pair[], grouping: 'label' | 'commit') {
       mode: run.run.mode,
       entry: run.run.entry,
       window: passage.name,
-      moving: passage.keys.length > 0,
+      moving: isMovement(passage.keys),
+      turning: !!passage.turn,
       n: compatible.length,
       total: group.length,
       environment: environment.length === 1 ? environment[0] : null,
@@ -293,10 +315,16 @@ function compare(
   const deltaFraction = a.p50 === null || b.p50 === null ? null : percentDelta(a.p50, b.p50);
   const noiseBand = Math.max(a.spread ?? 0, b.spread ?? 0, referenceNoise ?? 0);
   const enoughRepeats = a.n >= 2 && b.n >= 2;
+  const turnMetric =
+    base.turning && /^(?:rafInterval|interval|renderSubmit)(?:Max|P95|P99)Ms$/.test(metric);
+  const rangesOverlap =
+    a.min !== null && a.max !== null && b.min !== null && b.max !== null
+      ? a.min <= b.max && b.min <= a.max
+      : null;
   const verdict =
     reasons.length || deltaFraction === null || !enoughRepeats
       ? 'not-comparable'
-      : Math.abs(deltaFraction) <= noiseBand
+      : (turnMetric && rangesOverlap) || Math.abs(deltaFraction) <= noiseBand
         ? 'within-noise'
         : deltaFraction < 0
           ? 'better'
@@ -308,6 +336,7 @@ function compare(
     delta,
     deltaFraction,
     noiseBand,
+    rangesOverlap,
     verdict,
     reasons: enoughRepeats ? reasons : [...reasons, 'insufficient-repeats'],
   };
@@ -447,6 +476,20 @@ export function summarize(
       });
       const distanceMismatch =
         base.moving && (!distances.length || distances.some((row) => !row.match));
+      const turnMismatch =
+        base.turning &&
+        aRows.some(({ run, passage }) => {
+          const otherTurn = bRows.find((candidate) => candidate.run.run.repeat === run.run.repeat)
+            ?.passage.turn;
+          if (!otherTurn || !passage.turn) return true;
+          const tolerance = passage.turn.start.mode === 'first-person' ? 1 : 12;
+          const delta = otherTurn.start.azimuth - passage.turn.start.azimuth;
+          const startDegrees = (Math.atan2(Math.sin(delta), Math.cos(delta)) * 180) / Math.PI;
+          return (
+            Math.abs(startDegrees) > tolerance ||
+            Math.abs(passage.turn.observedDeg - otherTurn.observedDeg) > tolerance
+          );
+        });
       const metrics =
         base.mode === 'gpu'
           ? metricNames.filter(
@@ -455,7 +498,10 @@ export function summarize(
                 (m !== 'gpuMovingP50Ms' || base.moving),
             )
           : metricNames.filter(
-              (m) => !m.startsWith('gpu') && !['callbackP50Ms', 'distanceM'].includes(m),
+              (m) =>
+                !m.startsWith('gpu') &&
+                !m.startsWith('rafInterval') &&
+                !['callbackP50Ms', 'distanceM'].includes(m),
             );
       return [
         {
@@ -466,6 +512,7 @@ export function summarize(
           bSha: other.sha,
           distances,
           distanceMismatch,
+          turnMismatch,
           worldMismatch,
           metrics: metrics.map((metric) => {
             const refBand =
@@ -473,21 +520,17 @@ export function summarize(
                 (row) =>
                   row.entry === base.entry && row.window === base.window && row.metric === metric,
               )?.spread ?? null;
-            return compare(
-              base,
-              other,
-              metric,
-              refBand,
-              distanceMismatch && metric !== 'gpuMovingP50Ms'
-                ? [...reasons, 'distance-mismatch']
-                : reasons,
-            );
+            return compare(base, other, metric, refBand, [
+              ...reasons,
+              ...(distanceMismatch && metric !== 'gpuMovingP50Ms' ? ['distance-mismatch'] : []),
+              ...(turnMismatch ? ['turn-path-mismatch'] : []),
+            ]);
           }),
         },
       ];
     });
 
-  const control = byCommit
+  const control = (options.route.segments.some((segment) => segment.visual) ? [] : byCommit)
     .filter((a) => a.mode === 'gpu' && a.entry === 'warm')
     .flatMap((gpu) => {
       const plain = byCommit.find(
@@ -554,6 +597,8 @@ export function summarize(
       cpuEntries: options.cpuEntries,
       width: options.width,
       height: options.height,
+      refreshHz: options.refreshHz,
+      resourceDelay: options.resourceDelay,
       preCooldownMs: options.preCooldownMs,
       cooldownMs: options.cooldownMs,
       allowWorldDiff: options.allowWorldDiff,
@@ -579,6 +624,26 @@ export function summarize(
     })),
     byLabel,
     byCommit,
+    entryByLabel: groupBy(
+      runs.filter((r) => !r.run.primer),
+      (run) => [run.run.label, run.run.mode, run.run.entry].join(':'),
+    ).map((group) => {
+      const sample = group[0].run;
+      const valid = group.filter((run) => run.validity.comparable);
+      return {
+        label: sample.label,
+        mode: sample.mode,
+        entry: sample.entry,
+        n: valid.length,
+        joinToPlayingMs: stats(valid.map((run) => run.entry.joinToPlayingMs)),
+        longTaskMaxMs: stats(valid.map((run) => run.entry.longTaskMaxMs)),
+        firstTwoSecondsIntervalMaxMs: stats(
+          valid.map((run) => run.entry.firstTwoSeconds.intervalMs.max),
+        ),
+        nearGroupPeak: stats(valid.map((run) => run.nearResidency.nearGroupPeak)),
+        nearMemberPeak: stats(valid.map((run) => run.nearResidency.nearMemberPeak)),
+      };
+    }),
     noise,
     comparisons,
     control,

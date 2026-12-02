@@ -424,6 +424,7 @@ export class GroupGraphics {
   ): Promise<Prepared> {
     const started = this.diagnosticHistory ? this.clock() : 0;
     const frameId = this.diagnosticHistory?.frameId ?? null;
+    const endTrace = this.diagnosticHistory?.beginPreparation('group-prepare');
     let failureCode: 'FAILED' | 'SHARED_ABORT' | null = null;
     try {
       return await this.prepareWork(context, group, level, signal);
@@ -432,6 +433,7 @@ export class GroupGraphics {
         error instanceof Error && error.name === 'AbortError' ? 'SHARED_ABORT' : 'FAILED';
       throw error;
     } finally {
+      endTrace?.();
       this.diagnosticHistory?.measure(
         'group.prepare',
         started,

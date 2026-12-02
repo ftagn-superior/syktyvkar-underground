@@ -900,8 +900,11 @@ export function startGame(): void {
       await session.load();
       if (disposed) return;
       view = new WorldView(canvas, element('labels'), session.definition, quality);
+      const params = new URLSearchParams(location.search);
       view.setDiagnosticHistory(session.diagnosticHistory, {
-        gpuTiming: new URLSearchParams(location.search).get('gpuTiming') === '1',
+        gpuTiming: params.get('gpuTiming') === '1',
+        effects: params.get('diagnostics') === '1',
+        trace: params.get('diagnostics') === '1' && params.get('renderTrace') === '1',
       });
       view.setAudio(audio);
       view.setWorldTimeSource(() => session.worldTimeMs());
@@ -1209,6 +1212,11 @@ export function startGame(): void {
           ...gamepad!.diagnostics(),
         }),
         corrections: () => session.correctionHistory(),
+        perfCamera: () => view?.performanceCamera(),
+        perfMemory: () => ({
+          ...view?.performanceMemory(),
+          near: session.graphicsResidency()?.near ?? null,
+        }),
         report: () => ({
           ...diagnosticReport(session, view, graphicsLost),
           rendering: view?.renderingDiagnostics() ?? null,

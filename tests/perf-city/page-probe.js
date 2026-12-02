@@ -158,6 +158,7 @@
   };
 
   window.__SU_PERF_CITY__ = {
+    nextFrame: () => new Promise((resolve) => raf(resolve)),
     stop: () => {
       recording = false;
     },

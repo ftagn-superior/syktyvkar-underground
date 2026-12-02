@@ -8,6 +8,7 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import {
   validateBuildingParts,
   type BuildingInstance,
@@ -20,6 +21,9 @@ import { encodeStaticGlb, inspectStaticGlb } from '../../../../tools/world-build
 import { treeIntersectsRay, treeTemplate } from './tree-geometry';
 import { BuildingViews } from './buildings';
 import type { RadialState } from './radial-fog';
+import { sharedShadowPinCount } from './shared-shadow-depth';
+import { RenderEffectDiagnostics } from '../diagnostics/render-effects';
+import { SessionHistory } from '../diagnostics/session-history';
 
 const directory = 'content/buildings/ring-block/objects';
 const sampleId = 'tree-leaf-medium';
@@ -158,7 +162,7 @@ describe('tree instancing', () => {
     ).toBe(false);
   });
 
-  async function fixture(instancing = true, radial?: RadialState, attributes = 16) {
+  async function fixture(instancing = true, radial?: RadialState, attributes = 16, warm = false) {
     const recipe = await source();
     const generated = generateKit(sampleId, recipe),
       model = encodeStaticGlb(generated.parts);
@@ -184,6 +188,10 @@ describe('tree instancing', () => {
       128,
       new DirectionalLight('sun', new Vector3(0, -1, 0), scene),
     );
+    if (warm) {
+      scene.shadowsEnabled = false;
+      engine.getCaps().parallelShaderCompile = { COMPLETION_STATUS_KHR: 0x91b1 };
+    }
     const views = new BuildingViews(scene, shadow, header, radial);
     const reads: string[] = [];
     let release: () => void;
@@ -227,6 +235,37 @@ describe('tree instancing', () => {
       },
     };
   }
+
+  it('warms a resident tree palette on economy to standard and reuses it on the next batch', async () => {
+    const f = await fixture(true, undefined, 16, true);
+    const engine = f.scene.getEngine() as NullEngine;
+    const history = new SessionHistory();
+    const diagnostics = new RenderEffectDiagnostics(engine, f.scene, history);
+    try {
+      expect(sharedShadowPinCount(f.scene)).toBe(0);
+      f.shadow.addShadowCaster(MeshBuilder.CreateBox('resident-caster', {}, f.scene));
+      f.scene.shadowsEnabled = true;
+      f.shadow.setWarmEnabled(true);
+      f.views.setShadowQuality(true);
+      await vi.waitFor(() => expect(sharedShadowPinCount(f.scene)).toBe(1));
+      const warmed = history.snapshot().effects.prepare.depth.created;
+      expect(warmed).toBe(1);
+      f.add('warm-tree', 5);
+      f.update();
+      const batch = f.scene.meshes.find(
+        (mesh) => mesh.name.startsWith('tree-batch:') && mesh.isEnabled(),
+      )!;
+      engine.currentRenderPassId = f.shadow.getShadowMap()!.renderPassId;
+      expect(f.shadow.isReady(batch.subMeshes[0], true, false)).toBe(true);
+      expect(history.snapshot().effects.prepare.depth.created).toBe(warmed);
+      f.views.remove('warm-tree');
+      f.release();
+      expect(sharedShadowPinCount(f.scene)).toBe(0);
+    } finally {
+      diagnostics.dispose();
+      f.dispose();
+    }
+  });
 
   it('keeps hidden trees out of render batches through updates and cancels their reservations', async () => {
     const f = await fixture();

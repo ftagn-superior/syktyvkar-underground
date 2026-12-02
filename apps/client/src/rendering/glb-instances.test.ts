@@ -6,10 +6,15 @@ import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { AssetContainer } from '@babylonjs/core/assetContainer';
 import { BuildingViews } from './buildings';
 import { WorldView } from './world-view';
 import { GlbInstances } from './glb-instances';
+import { sharedShadowPinCount } from './shared-shadow-depth';
+import { StaticShadowGenerator } from './environment/lighting';
+import { RenderEffectDiagnostics } from '../diagnostics/render-effects';
+import { SessionHistory } from '../diagnostics/session-history';
 import { loadBuildingContainer } from './building-container';
 import { encodeStaticGlb, inspectStaticGlb } from '../../../../tools/world-build/src/glb.js';
 import { generateKit, type KitRecipe } from '../../../../tools/world-build/src/kit.js';
@@ -36,7 +41,7 @@ const recipe: KitRecipe = {
   ],
   colliders: [{ id: 'solid', center: [0, 0.8, 0], size: [2, 1.6, 2] }],
 };
-function fixture(instancing = true, profile = recipe) {
+function fixture(instancing = true, profile = recipe, warm = false) {
   const generated = generateKit(assetId, profile);
   const model = encodeStaticGlb(generated.parts);
   const parts = { ...inspectStaticGlb(model, assetId).parts, renderMode: 'thin-instance' };
@@ -55,10 +60,14 @@ function fixture(instancing = true, profile = recipe) {
   engine.getCaps().maxVertexAttribs = 16;
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
-  const shadow = new ShadowGenerator(
-    128,
-    new DirectionalLight('sun', new Vector3(0, -1, 0), scene),
-  );
+  const light = new DirectionalLight('sun', new Vector3(0, -1, 0), scene);
+  const shadow = warm ? new StaticShadowGenerator(128, light) : new ShadowGenerator(128, light);
+  if (shadow instanceof StaticShadowGenerator) {
+    engine.getCaps().parallelShaderCompile = { COMPLETION_STATUS_KHR: 0x91b1 };
+    shadow.setWarmEnabled(true);
+    // Keep the receiver's SHADOW defines stable while the streamed caster joins.
+    shadow.addShadowCaster(MeshBuilder.CreateBox('resident-caster', {}, scene));
+  }
   const radial = { center: { x: 0, y: 0, z: 0 }, radius: 1000, time: 10000, appearMs: 300 };
   const views = new BuildingViews(scene, shadow, header, radial);
   const reads: string[] = [];
@@ -114,6 +123,59 @@ const batches = (scene: Scene) =>
   );
 
 describe('static GLB thin instances', () => {
+  it('creates no new depth effect when an already warmed thin-instance batch joins the map', async () => {
+    const f = fixture(true, recipe, true);
+    const history = new SessionHistory();
+    const diagnostics = new RenderEffectDiagnostics(f.engine, f.scene, history);
+    try {
+      const release = await f.views.prepareAssets(f.manifest, [assetId], f.read);
+      const warmed = history.snapshot().effects.prepare.depth.created;
+      expect(warmed).toBeGreaterThan(0);
+      expect(sharedShadowPinCount(f.scene)).toBe(warmed);
+      f.add('warm-building', 5);
+      f.update();
+      f.engine.currentRenderPassId = f.shadow.getShadowMap()!.renderPassId;
+      for (const mesh of batches(f.scene).filter((mesh) => mesh.isEnabled()))
+        expect(f.shadow.isReady(mesh.subMeshes[0], true, false)).toBe(true);
+      expect(history.snapshot().effects.prepare.depth.created).toBe(warmed);
+      f.views.setShadowQuality(false);
+      expect(sharedShadowPinCount(f.scene)).toBe(0);
+      f.views.remove('warm-building');
+      release();
+      expect(sharedShadowPinCount(f.scene)).toBe(0);
+    } finally {
+      diagnostics.dispose();
+      f.dispose();
+    }
+  });
+
+  it('releases pinned depth effects when the final publication owner leaves', async () => {
+    const f = fixture();
+    try {
+      const releaseOld = await f.views.prepareAssets(f.manifest, [assetId], f.read);
+      const releaseStaged = await f.views.prepareAssets(f.manifest, [assetId], f.read);
+      f.add('old-building', 5);
+      f.update();
+      const batch = batches(f.scene).find((mesh) => mesh.isEnabled())!;
+      const subMesh = batch.subMeshes[0];
+      await vi.waitFor(() => expect(f.shadow.isReady(subMesh, true, false)).toBe(true));
+      const effect = batch.material!.shadowDepthWrapper!.getEffect(
+        subMesh,
+        f.shadow,
+        f.engine.currentRenderPassId,
+      )!.effect!;
+      expect(sharedShadowPinCount(f.scene)).toBe(1);
+      f.views.remove('old-building');
+      releaseOld();
+      expect(effect.isDisposed).toBe(false);
+      releaseStaged();
+      expect(effect.isDisposed).toBe(true);
+      expect(sharedShadowPinCount(f.scene)).toBe(0);
+    } finally {
+      f.dispose();
+    }
+  });
+
   it('reserves hidden placements without adding them to visible batch buffers', async () => {
     const f = fixture();
     try {

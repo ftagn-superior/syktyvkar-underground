@@ -8,7 +8,6 @@ import { rayBoundsDistance, type GraphicsProjection } from '../streaming/graphic
 import type { GraphicsGroup, Bounds } from '@su/contracts';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { Engine } from '@babylonjs/core/Engines/engine';
-import { Constants } from '@babylonjs/core/Engines/constants';
 import { Scene } from '@babylonjs/core/scene';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
@@ -46,6 +45,11 @@ import { renderQualitySettings, type RenderQuality } from './render-quality';
 import { WorldEnvironment } from './environment/world-environment';
 import type { DayClock, WorldWeather } from '@su/contracts';
 import { BuildingViews } from './buildings';
+import {
+  GraphicsResidency,
+  texturePayloadEstimate,
+  type StreamingResidencyBytes,
+} from './gpu-bytes';
 import {
   CameraOrbit,
   INITIAL_CAMERA_ANGLE,
@@ -136,6 +140,7 @@ export class WorldView {
   private readonly environment: WorldEnvironment;
   private readonly shadow: ShadowGenerator;
   private readonly buildings: BuildingViews;
+  private readonly streamingResidency = new GraphicsResidency();
   private readonly statics: StaticViews;
   private manifest?: WorldManifest;
   private graphicsDefinitions?: () => Iterable<BuildingInstance>;
@@ -291,12 +296,14 @@ export class WorldView {
       definition,
       this.radial,
       this.environment.nightLights,
+      this.streamingResidency,
     );
     this.farGroups = new FarGroups(
       this.scene,
       this.environment.staticShadow,
       this.radial,
       this.environment.nightLights,
+      this.streamingResidency,
     );
     this.statics = new StaticViews(this.scene, this.environment.staticShadow);
     this.sizeCamera();
@@ -452,6 +459,7 @@ export class WorldView {
     this.diagnosticHistory.sampleSafely(
       'render.sample',
       () => {
+        const geometry = this.recordGraphicsResidency();
         const shadow = this.environment.shadowDiagnostics();
         const shadowRequests = this.environment.shadowInvalidations(),
           invalidations = shadowRequests.requested;
@@ -497,6 +505,8 @@ export class WorldView {
           // Last completed render: counters of the previous scene.render(), not this callback.
           drawCalls: this.instrumentation.drawCallsCounter.current,
           submittedTriangles: (this.scene.getActiveIndices() - this.shadowSubmittedIndices) / 3,
+          geometryBytes: geometry.geometryBytes,
+          geometryPeakBytes: this.geometryPeak.geometryBytes,
           gpuSamples: this.gpuTimer?.samples ?? null,
           gpuDisjoint: this.gpuTimer?.disjoint ?? null,
           gpuBusySkips: this.gpuTimer?.busySkips ?? null,
@@ -970,20 +980,27 @@ export class WorldView {
     };
   }
   performanceMemory() {
+    this.recordGraphicsResidency();
     const { glbPooledBatches, treePooledBatches } = this.buildings.aggregateDiagnostics();
     return {
       geometryPeak: { ...this.geometryPeak },
+      residencyBytes: this.residencyBytes(),
       compiledEffects: compiledEffectCount(this.engine),
       shadowPins: sharedShadowPinCount(this.scene),
       glbPooledBatches,
       treePooledBatches,
     };
   }
+  residencyBytes(): StreamingResidencyBytes {
+    return { ...this.streamingResidency.bytes(), farGeometryBytes: this.farGroups.geometryBytes };
+  }
   private shadowSubmittedIndices = 0;
-  recordGraphicsResidency(): void {
+  /** The scene-wide peak observes periodic samples and explicit memory snapshots. */
+  private recordGraphicsResidency() {
     const sample = this.geometryDiagnostics();
     for (const key of ['geometryBytes', 'triangles', 'cpuArrayEstimate'] as const)
       this.geometryPeak[key] = Math.max(this.geometryPeak[key], sample[key]);
+    return sample;
   }
   private geometryDiagnostics() {
     const buffers = new Set<object>(),
@@ -1087,6 +1104,7 @@ export class WorldView {
       })),
       geometry: this.geometryDiagnostics(),
       geometryPeak: { ...this.geometryPeak },
+      residencyBytes: this.residencyBytes(),
       submittedTriangles: {
         main: (this.scene.getActiveIndices() - this.shadowSubmittedIndices) / 3,
         shadow: this.shadowSubmittedIndices / 3,
@@ -1148,65 +1166,10 @@ export class WorldView {
       buildings: this.buildings.aggregateDiagnostics(),
     };
   }
-  /** Uncompressed color/depth payloads, including mips and multisample resolve.
-   * Uses uncompressed dimensions; default framebuffers, driver compression and padding are outside this estimate. */
   private texturePayloadEstimate(): number {
     let bytes = 0;
-    for (const t of new Set(this.engine.getLoadedTexturesCache())) {
-      const channels = [
-        Constants.TEXTUREFORMAT_ALPHA,
-        Constants.TEXTUREFORMAT_LUMINANCE,
-        Constants.TEXTUREFORMAT_RED,
-        Constants.TEXTUREFORMAT_RED_INTEGER,
-      ].includes(t.format)
-        ? 1
-        : [
-              Constants.TEXTUREFORMAT_RG,
-              Constants.TEXTUREFORMAT_RG_INTEGER,
-              Constants.TEXTUREFORMAT_LUMINANCE_ALPHA,
-            ].includes(t.format)
-          ? 2
-          : [Constants.TEXTUREFORMAT_RGB, Constants.TEXTUREFORMAT_RGB_INTEGER].includes(t.format)
-            ? 3
-            : 4;
-      const component =
-        t.type === Constants.TEXTURETYPE_FLOAT ||
-        t.type === Constants.TEXTURETYPE_INT ||
-        t.type === Constants.TEXTURETYPE_UNSIGNED_INTEGER
-          ? 4
-          : t.type === Constants.TEXTURETYPE_HALF_FLOAT ||
-              t.type === Constants.TEXTURETYPE_SHORT ||
-              t.type === Constants.TEXTURETYPE_UNSIGNED_SHORT
-            ? 2
-            : 1;
-      const packed =
-        t.type >= 8 && t.type <= 10
-          ? 2
-          : t.type >= 11 && t.type <= 14
-            ? 4
-            : t.type === Constants.TEXTURETYPE_FLOAT_32_UNSIGNED_INT_24_8_REV
-              ? 8
-              : undefined;
-      const depth =
-        t.format === Constants.TEXTUREFORMAT_DEPTH16
-          ? 2
-          : t.format === Constants.TEXTUREFORMAT_DEPTH32FLOAT_STENCIL8
-            ? 8
-            : t.format >= Constants.TEXTUREFORMAT_DEPTH24_STENCIL8 &&
-                t.format <= Constants.TEXTUREFORMAT_DEPTH24UNORM_STENCIL8
-              ? 4
-              : undefined;
-      const faces = t.isCube ? 6 : 1,
-        layers = Math.max(1, t.depth);
-      bytes +=
-        t.width *
-        t.height *
-        faces *
-        layers *
-        (depth ?? packed ?? channels * component) *
-        (t.generateMipMaps ? 4 / 3 : 1) *
-        (t.samples > 1 ? t.samples + 1 : 1);
-    }
+    for (const texture of new Set(this.engine.getLoadedTexturesCache()))
+      bytes += texturePayloadEstimate(texture);
     return Math.ceil(bytes);
   }
   graphicalArea() {

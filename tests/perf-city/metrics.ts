@@ -418,6 +418,10 @@ function streamingSummary(events: Observation[], samples: Observation[], span: S
       slots: queuePeak('slotActiveByTier'),
       slotsPending: queuePeak('slotPendingByTier'),
       publicationSlots: queuePeak('publicationActiveByTier'),
+      residentBytes: stats(queue.map(({ fields }) => numberField(fields, 'streamingResidentBytes')))
+        .max,
+      runningPeakBytes: stats(queue.map(({ fields }) => numberField(fields, 'streamingPeakBytes')))
+        .max,
     },
   };
 }

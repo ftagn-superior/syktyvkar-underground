@@ -9,6 +9,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { AssetContainer } from '@babylonjs/core/assetContainer';
 import { BuildingViews } from './buildings';
+import { GraphicsResidency } from './gpu-bytes';
+import { auditGeometryBytes } from '../../../../tests/helpers/gpu-audit.js';
 import { WorldView } from './world-view';
 import { GlbInstances } from './glb-instances';
 import { sharedShadowPinCount } from './shared-shadow-depth';
@@ -69,7 +71,8 @@ function fixture(instancing = true, profile = recipe, warm = false) {
     shadow.addShadowCaster(MeshBuilder.CreateBox('resident-caster', {}, scene));
   }
   const radial = { center: { x: 0, y: 0, z: 0 }, radius: 1000, time: 10000, appearMs: 300 };
-  const views = new BuildingViews(scene, shadow, header, radial);
+  const residency = new GraphicsResidency();
+  const views = new BuildingViews(scene, shadow, header, radial, undefined, residency);
   const reads: string[] = [];
   const read = async (path: string) => {
     reads.push(path);
@@ -101,6 +104,7 @@ function fixture(instancing = true, profile = recipe, warm = false) {
     engine,
     shadow,
     views,
+    residency,
     radial,
     read,
     reads,
@@ -123,6 +127,33 @@ const batches = (scene: Scene) =>
   );
 
 describe('static GLB thin instances', () => {
+  it('tracks thin-instance growth and keeps idle GPU buffers resident until the asset releases', async () => {
+    const f = fixture();
+    try {
+      const release = await f.views.prepareAssets(f.manifest, [assetId], f.read);
+      const templateBytes = f.residency.bytes().geometryBytes;
+      f.add('initial', 0);
+      f.update();
+      const initial = f.residency.bytes();
+      for (let i = 0; i < 8; i++) f.add('extra-' + i);
+      f.update();
+      const grown = f.residency.bytes();
+      expect(grown.instanceBufferBytes).toBe(initial.instanceBufferBytes * 2);
+      expect(grown.instanceBufferBytes).toBe(f.views.aggregateDiagnostics().glbInstanceBufferBytes);
+      expect(grown.geometryBytes).toBe(
+        auditGeometryBytes([...f.views.residentMeshes(), ...f.scene.meshes]),
+      );
+      expect(grown.geometryBytes).toBeGreaterThan(templateBytes);
+      f.views.remove('initial');
+      for (let i = 0; i < 8; i++) f.views.remove('extra-' + i);
+      f.update();
+      expect(f.residency.bytes().totalBytes).toBe(grown.totalBytes);
+      release();
+      expect(f.residency.bytes()).toMatchObject({ totalBytes: 0, peakBytes: grown.peakBytes });
+    } finally {
+      f.dispose();
+    }
+  });
   it('creates no new depth effect when an already warmed thin-instance batch joins the map', async () => {
     const f = fixture(true, recipe, true);
     const history = new SessionHistory();

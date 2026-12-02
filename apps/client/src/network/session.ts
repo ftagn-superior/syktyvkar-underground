@@ -1389,7 +1389,8 @@ export class GameSession {
         'network.sample',
         () => {
           const resources = this.resources?.counters(),
-            residency = this.streamer?.groupResidency?.();
+            residency = this.streamer?.groupResidency?.(),
+            bytes = this.streamer?.residencyBytes();
           return {
             connectionNumber: this.diagnosticConnectionNumber,
             rttMs: this.room?.clock?.smoothedRtt() ?? null,
@@ -1410,6 +1411,12 @@ export class GameSession {
             backgroundReady: this.streamer?.backgroundReady ?? null,
             nearGroups: residency?.near ?? null,
             farGroups: residency?.far ?? null,
+            streamingGeometryBytes: bytes?.geometryBytes,
+            streamingInstanceBufferBytes: bytes?.instanceBufferBytes,
+            streamingTextureBytes: bytes?.textureBytes,
+            streamingResidentBytes: bytes?.totalBytes,
+            streamingPeakBytes: bytes?.peakBytes,
+            streamingFarGeometryBytes: bytes?.farGeometryBytes,
             planning: this.streamer?.planningCounters?.(),
             mapVersion: this.info?.mapVersion ?? null,
             layoutRevision: this.info?.layoutRevision ?? null,

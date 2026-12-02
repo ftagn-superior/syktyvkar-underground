@@ -42,6 +42,7 @@ export interface FarGroupView {
   activate(): void;
   dispose(): void;
   readonly active?: boolean;
+  readonly geometryBytes?: number;
 }
 type Prepared = {
   group: GraphicsGroup;
@@ -670,7 +671,7 @@ export class GroupGraphics {
       }
     }
   }
-  private reconcileNear(touched: GroupChanges, work?: ReconcileWork): () => void {
+  private reconcileNear(touched: GroupChanges, work?: ReconcileWork): void {
     const previous = new Map<string, NearEntry>(),
       next = new Map<string, NearEntry>();
     const released: NearEntry[] = [],
@@ -736,10 +737,6 @@ export class GroupGraphics {
       }
     }
     this.replaceNear(touched, previous, next);
-    return () => {
-      restoreScene();
-      this.replaceNear(touched, next, previous);
-    };
   }
   private replaceNear(
     touched: GroupChanges,
@@ -761,28 +758,10 @@ export class GroupGraphics {
     touched: GroupChanges,
     fields: DiagnosticFields,
     stages: DiagnosticFields,
-    recordResidency = false,
   ) {
+    if (!touched.size) return;
     const work = this.reconcileWork();
-    const undo = touched.size
-      ? this.observe(
-          'group.reconcile',
-          fields,
-          stages,
-          () => this.reconcileNear(touched, work),
-          work,
-        )
-      : undefined;
-    if (!recordResidency) return;
-    try {
-      this.observe('group.residency', fields, stages, () =>
-        this.graphics.recordGraphicsResidency?.(),
-      );
-    } catch (error) {
-      const failure = undo ? rollbackOnError(error, undo) : error;
-      if (work) stages.nearResident = this.near.size;
-      throw failure;
-    }
+    this.observe('group.reconcile', fields, stages, () => this.reconcileNear(touched, work), work);
   }
   /**
    * Times one handoff stage. Stage durations always reach the enclosing `group.handoff`
@@ -943,9 +922,6 @@ export class GroupGraphics {
         this.observe('group.reconcile', { ...details, stage: phase }, stages, () => {
           if (hidden)
             this.graphics.revealStatics!(retained.map(({ instance }) => instance.entityId));
-          this.observe('group.residency', details, stages, () =>
-            this.graphics.recordGraphicsResidency?.(),
-          );
           for (const entry of retained) this.insertNear(entry);
           s.current = prepared;
           s.activation = undefined;
@@ -1077,7 +1053,7 @@ export class GroupGraphics {
           s.pending = undefined;
           try {
             this.observe('group.activate', details, stages, () => prepared.far?.activate());
-            this.observeReconcile(new Map([[id, prepared]]), details, stages, true);
+            this.observeReconcile(new Map([[id, prepared]]), details, stages);
           } catch (error) {
             details.rollbackReason = 'far-handoff-failed';
             if (request) details.wastedMs = prepared.preparedAt - request.startedAt;
@@ -1273,7 +1249,7 @@ export class GroupGraphics {
     try {
       try {
         for (const prepared of touched.values()) prepared?.far?.activate();
-        this.observeReconcile(touched, details, stages, true);
+        this.observeReconcile(touched, details, stages);
       } catch (error) {
         details.rollbackReason = 'adopt-failed';
         throw rollbackOnError(error, () => this.cancelStage('publication-failed'));
@@ -1400,6 +1376,8 @@ export class GroupGraphics {
         error: s.error,
         nearInstances: s.current?.members.length ?? 0,
         geometryBytes: s.current?.level === 'far' ? s.group.far.geometryBytes : 0,
+        residentFarGeometryBytes:
+          (s.current?.far?.geometryBytes ?? 0) + (s.pending?.far?.geometryBytes ?? 0),
         visible,
         preload,
         retained,

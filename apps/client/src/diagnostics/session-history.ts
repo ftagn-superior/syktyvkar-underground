@@ -150,7 +150,14 @@ const FIELD_NAMES = [
   'retained',
   'transferred',
   'nearResident',
-  'residencyMs',
+  'geometryBytes',
+  'geometryPeakBytes',
+  'streamingGeometryBytes',
+  'streamingInstanceBufferBytes',
+  'streamingTextureBytes',
+  'streamingResidentBytes',
+  'streamingPeakBytes',
+  'streamingFarGeometryBytes',
   'releaseMs',
   'antialias',
   'pipeline',
@@ -244,7 +251,6 @@ export type DiagnosticSpan =
   | 'group.prepare'
   | 'group.activate'
   | 'group.reconcile'
-  | 'group.residency'
   | 'group.release'
   | 'group.handoff'
   | 'group.adopt'

@@ -29,6 +29,7 @@ import {
 } from '@su/contracts';
 import { VerifiedResources } from './resources';
 import type { SessionHistory } from '../diagnostics/session-history';
+import type { StreamingResidencyBytes } from '../rendering/gpu-bytes';
 import {
   abortPreparation,
   cancellationFields,
@@ -48,7 +49,7 @@ export interface CellPhysics {
   releaseStatic(id: string): void;
 }
 export interface CellGraphics extends GraphicsVisibility {
-  recordGraphicsResidency?(): void;
+  residencyBytes?(): StreamingResidencyBytes;
   setGraphicsManifest?(
     manifest: WorldManifest,
     definitions?: () => Iterable<BuildingInstance>,
@@ -1452,6 +1453,9 @@ export class CellStreamer {
   groupResidency(): { near: number; far: number } {
     return this.groups.residency();
   }
+  residencyBytes() {
+    return this.graphics.residencyBytes?.();
+  }
   planningCounters() {
     return this.groups.planningCounters();
   }
@@ -1482,6 +1486,7 @@ export class CellStreamer {
       (this.physicsReady(cell) || this.graphicsReady(cell));
     return {
       groups: this.groups.diagnostics(),
+      residencyBytes: this.residencyBytes(),
       planning: this.planningCounters(),
       graphicsTimings: {
         preparationPeakMs: this.groups.peakPreparationMs,

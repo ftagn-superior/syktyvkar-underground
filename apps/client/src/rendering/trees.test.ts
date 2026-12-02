@@ -20,6 +20,8 @@ import { treeRenderRecipe } from '../../../../tools/world-build/src/tree-instanc
 import { encodeStaticGlb, inspectStaticGlb } from '../../../../tools/world-build/src/glb.js';
 import { treeIntersectsRay, treeTemplate } from './tree-geometry';
 import { BuildingViews } from './buildings';
+import { GraphicsResidency } from './gpu-bytes';
+import { auditGeometryBytes } from '../../../../tests/helpers/gpu-audit.js';
 import type { RadialState } from './radial-fog';
 import { sharedShadowPinCount } from './shared-shadow-depth';
 import { RenderEffectDiagnostics } from '../diagnostics/render-effects';
@@ -192,7 +194,8 @@ describe('tree instancing', () => {
       scene.shadowsEnabled = false;
       engine.getCaps().parallelShaderCompile = { COMPLETION_STATUS_KHR: 0x91b1 };
     }
-    const views = new BuildingViews(scene, shadow, header, radial);
+    const residency = new GraphicsResidency();
+    const views = new BuildingViews(scene, shadow, header, radial, undefined, residency);
     const reads: string[] = [];
     let release: () => void;
     try {
@@ -221,6 +224,7 @@ describe('tree instancing', () => {
       views.update(own, new Vector3(0, 1, 20), new Vector3(0, 0, -1), 0.1, now, 0.1, own, Infinity);
     return {
       views,
+      residency,
       scene,
       shadow,
       reads,
@@ -316,6 +320,11 @@ describe('tree instancing', () => {
         batches.map((m) => m.getBoundingInfo().boundingBox.minimumWorld.x).sort((a, b) => a - b)[1],
       ).toBeGreaterThan(500);
       expect(batches[0].geometry).not.toBe(batches[1].geometry);
+      const bytes = f.residency.bytes();
+      expect(bytes.geometryBytes).toBe(auditGeometryBytes(f.scene.meshes));
+      expect(bytes.instanceBufferBytes).toBe(
+        f.views.aggregateDiagnostics().treeInstanceBufferBytes,
+      );
       f.views.remove('a');
       f.update();
       expect(f.views.aggregateDiagnostics().treeInstances).toBe(3);
@@ -331,6 +340,7 @@ describe('tree instancing', () => {
       );
       f.release();
       expect(f.views.aggregateDiagnostics().assets).toBe(0);
+      expect(f.residency.bytes()).toMatchObject({ totalBytes: 0, peakBytes: bytes.peakBytes });
       f.views.dispose();
       expect(f.scene.meshes).toHaveLength(0);
       expect(f.scene.geometries).toHaveLength(0);

@@ -15,6 +15,7 @@ import {
 } from '@su/contracts';
 import type { FarGroupView } from '../streaming/groups';
 import { loadBuildingContainer } from './building-container';
+import { GraphicsResidency } from './gpu-bytes';
 import { applyRadialFog, type RadialState } from './radial-fog';
 import {
   adoptGlowAttribute,
@@ -28,12 +29,14 @@ export class FarGroups {
   private resident = new Set<AssetContainer>();
   private casters = new Set<Mesh>();
   private shadowed = new Set<Mesh>();
+  private loadedGeometryBytes = 0;
   private disposed = false;
   constructor(
     private scene: Scene,
     private shadow: ShadowGenerator,
     private radial: RadialState,
     private lights: WorldNightLights,
+    private readonly residency = new GraphicsResidency(),
   ) {}
   async prepare(
     group: GraphicsGroup,
@@ -47,10 +50,14 @@ export class FarGroups {
       eligible = new Set<Mesh>();
     let active = false,
       disposed = false;
+    let residentGeometryBytes = 0;
     const metadata = [] as ReturnType<typeof validateGroupRenderParts>[];
     const view: FarGroupView = {
       get active() {
         return active && !disposed && meshes.some((mesh) => mesh.isEnabled());
+      },
+      get geometryBytes() {
+        return residentGeometryBytes;
       },
       activate: () => {
         if (disposed || active) return;
@@ -84,8 +91,11 @@ export class FarGroups {
           this.shadowed.delete(m);
         }
         for (const id of lightIds) this.lights.releaseSources(id);
+        this.loadedGeometryBytes -= residentGeometryBytes;
+        residentGeometryBytes = 0;
         for (const c of containers) {
           this.resident.delete(c);
+          this.residency.release(c);
           c.dispose();
         }
         this.views.delete(view);
@@ -94,6 +104,7 @@ export class FarGroups {
     signal.addEventListener('abort', view.dispose, { once: true });
     try {
       if (this.disposed) throw new Error('Far renderer disposed');
+      this.views.add(view);
       let drawUnits = 0;
       const measured = { geometryBytes: 0, triangles: 0, drawUnits: 0 };
       const lightIdsSeen = new Set<string>();
@@ -115,8 +126,10 @@ export class FarGroups {
         if (model.length > GROUP_RENDER_LIMITS.modelBytes) throw new Error('Far model byte limit');
         const finishDecode = trace?.begin('decodeMs');
         let c: AssetContainer;
+        let payloadBytes: number;
         try {
           const stats = inspectGroupGlb(model, parts);
+          payloadBytes = stats.geometryBytes;
           for (const key of ['geometryBytes', 'triangles', 'drawUnits'] as const)
             measured[key] += stats[key];
           signal.throwIfAborted();
@@ -131,6 +144,9 @@ export class FarGroups {
         }
         containers.push(c);
         this.resident.add(c);
+        this.residency.track(c, c.meshes, c.textures);
+        residentGeometryBytes += payloadBytes;
+        this.loadedGeometryBytes += payloadBytes;
         const renderMeshes = c.meshes.filter((m): m is Mesh => m instanceof Mesh && !!m.geometry);
         if (renderMeshes.length !== parts.parts.length) throw new Error('Far part/node mismatch');
         for (const m of renderMeshes) {
@@ -159,9 +175,12 @@ export class FarGroups {
               finishCompile?.();
             }
           }
+          if (disposed) throw new DOMException('Far preparation cancelled', 'AbortError');
           m.setEnabled(false);
           meshes.push(m);
         }
+        // The GLB attributes may have been replaced with custom GPU buffers.
+        this.residency.track(c, c.meshes, c.textures);
       }
       signal.throwIfAborted();
       for (const key of ['geometryBytes', 'triangles', 'drawUnits'] as const)
@@ -169,7 +188,6 @@ export class FarGroups {
       if (drawUnits !== group.far.drawUnits || drawUnits > GROUP_RENDER_LIMITS.drawUnits)
         throw new Error('Far draw units mismatch');
       signal.removeEventListener('abort', view.dispose);
-      this.views.add(view);
       return view;
     } catch (e) {
       view.dispose();
@@ -178,6 +196,9 @@ export class FarGroups {
   }
   residentMeshes() {
     return [...this.resident].flatMap((c) => c.meshes.filter((m): m is Mesh => m instanceof Mesh));
+  }
+  get geometryBytes() {
+    return this.loadedGeometryBytes;
   }
   updateShadows(center: Vec3, visibleRadius: number) {
     const radius = Math.min(shadowCasterRadius(this.shadow), visibleRadius);

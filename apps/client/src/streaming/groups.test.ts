@@ -373,10 +373,8 @@ describe('frame-budgeted near activation', () => {
       retain(item, version, options);
       f.advance(10);
     };
-    const residency = vi.fn(() => {
-      f.advance(3);
-    });
-    f.graphics.recordGraphicsResidency = residency;
+    const residency = vi.fn();
+    Object.assign(f.graphics, { recordGraphicsResidency: residency, residencyBytes: residency });
     try {
       await f.prepare();
       expect(residency).not.toHaveBeenCalled();
@@ -418,15 +416,21 @@ describe('frame-budgeted near activation', () => {
       expect(f.groups.playerReady).toBe(false);
       f.frame();
       expect(f.groups.playerReady).toBe(true);
-      expect(residency).toHaveBeenCalledTimes(1);
+      expect(residency).not.toHaveBeenCalled();
       expect(f.groups.lastPlayerPreparationAt).toBe(0);
-      expect(f.history.snapshot().events.records.at(-1)?.fields).toMatchObject({
-        stage: 'commit',
-        preparedToAttachMs: 10,
-        attachMs: 20,
-        slices: 2,
-        handoffComplete: true,
-      });
+      expect(f.history.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'group.handoff',
+          fields: expect.objectContaining({
+            groupId: east.groupId,
+            stage: 'commit',
+            preparedToAttachMs: 10,
+            attachMs: 20,
+            slices: 2,
+            handoffComplete: true,
+          }),
+        }),
+      );
     } finally {
       f.dispose();
     }
@@ -758,7 +762,7 @@ describe('near reconcile', () => {
     }
   });
 
-  it('rolls back adoption after the scene delta and releases only the staged views', async () => {
+  it('rolls back a partial adoption and releases only the staged views', async () => {
     const f = nearFixture();
     const west = f.groupOf('west');
     f.pixels.set(west.groupId, 0);
@@ -770,22 +774,30 @@ describe('near reconcile', () => {
       const previousGroups = f.groups.diagnostics();
       f.west.position.x -= 1;
       f.east.position.x += 1;
+      const extra = f.world.buildings.find((item) => item.entityId === 'east-extra')!;
+      extra.position.x += 1;
       const next = f.publish();
       const newWest = f.groupOf('west', next);
       expect(newWest.version).not.toBe(west.version);
       await f.stage(next);
-      f.graphics.recordGraphicsResidency = () => {
-        expect(f.far).toEqual(new Set([west.version, newWest.version]));
-        expect(f.live.get('east')?.item.position).toEqual(f.east.position);
-        throw new Error('recording residency failed');
+      const retain = f.graphics.retainStatic;
+      let replacements = 0;
+      f.graphics.retainStatic = (item, version, options) => {
+        const old = previous.get(item.entityId)?.item;
+        if (old && old.position.x !== item.position.x && ++replacements === 2) {
+          expect(f.far).toEqual(new Set([west.version, newWest.version]));
+          throw new Error('replacing near member failed');
+        }
+        retain(item, version, options);
       };
-      expect(() => f.groups.adopt()).toThrow('recording residency failed');
+      expect(() => f.groups.adopt()).toThrow('replacing near member failed');
+      expect(replacements).toBe(2);
       expect(f.groups.diagnostics()).toEqual(previousGroups);
       expect(f.live).toEqual(previous);
       expect(f.pins).toEqual(previousPins);
       expect(f.far).toEqual(new Set([west.version]));
 
-      f.graphics.recordGraphicsResidency = undefined;
+      f.graphics.retainStatic = retain;
       await f.stage(next);
       f.groups.adopt();
       expect(f.live.get('east')?.item.position).toEqual(f.east.position);
@@ -796,6 +808,27 @@ describe('near reconcile', () => {
     expect(f.pins.size).toBe(0);
     expect(f.live.size).toBe(0);
     expect(f.far.size).toBe(0);
+  });
+
+  it('keeps residency queries outside far activation and publication adoption', async () => {
+    const f = nearFixture();
+    const west = f.groupOf('west');
+    const residency = vi.fn();
+    Object.assign(f.graphics, { recordGraphicsResidency: residency, residencyBytes: residency });
+    f.pixels.set(west.groupId, 0);
+    try {
+      await f.prepare();
+      f.groups.pump(Infinity);
+      expect(f.far.has(west.version)).toBe(true);
+      f.west.position.x -= 1;
+      const next = f.publish();
+      await f.stage(next);
+      f.groups.adopt();
+      expect(f.far.has(f.groupOf('west', next).version)).toBe(true);
+      expect(residency).not.toHaveBeenCalled();
+    } finally {
+      f.dispose();
+    }
   });
 });
 

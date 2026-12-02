@@ -293,6 +293,8 @@ describe('saved spawn resource preparation', () => {
       cancelTransition: vi.fn(),
       pumpFrame: vi.fn(),
       dispose: vi.fn(),
+      residencyBytes: () => undefined,
+      preparationQueueSample: () => undefined,
       problem: undefined as string | undefined,
       backgroundProblem: undefined as string | undefined,
       criticalReady: false,

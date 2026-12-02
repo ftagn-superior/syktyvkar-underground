@@ -10,6 +10,8 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { cityLodFixture } from '../../../../tests/fixtures/city-lod.js';
 import { visualTemplate } from '../../../../packages/visual-build/src/index.js';
 import { FarGroups } from './far-groups';
+import { GraphicsResidency } from './gpu-bytes';
+import { auditGeometryBytes } from '../../../../tests/helpers/gpu-audit.js';
 import { WorldNightLights, GLOW_ORIGIN_ATTRIBUTE } from './environment/night-lights';
 import { registerWallSurface } from './environment/wall-surface';
 import { WorldClouds } from './environment/clouds';
@@ -34,11 +36,13 @@ it('prepares hidden HLOD with dynamic material plugins, preserves light ownershi
     128,
     new DirectionalLight('sun', new Vector3(0, -1, 0), scene),
   );
+  const residency = new GraphicsResidency();
   const far = new FarGroups(
     scene,
     shadow,
     { center: { x: 0, y: 0, z: 0 }, radius: 1000, time: 0, appearMs: 0 },
     night,
+    residency,
   );
   try {
     const view = await far.prepare(
@@ -47,6 +51,9 @@ it('prepares hidden HLOD with dynamic material plugins, preserves light ownershi
       new AbortController().signal,
     );
     const meshes = far.residentMeshes().filter((m) => m.geometry);
+    expect(view.geometryBytes).toBe(group.far.geometryBytes);
+    expect(far.geometryBytes).toBe(group.far.geometryBytes);
+    expect(residency.bytes().geometryBytes).toBe(auditGeometryBytes(meshes));
     expect(meshes).toHaveLength(1);
     expect(meshes.every((m) => !m.isEnabled() && !scene.meshes.includes(m))).toBe(true);
     for (const mesh of meshes) {
@@ -66,6 +73,7 @@ it('prepares hidden HLOD with dynamic material plugins, preserves light ownershi
     }
     view.activate();
     view.activate();
+    expect(far.geometryBytes).toBe(group.far.geometryBytes);
     expect(night.sourceCount).toBe(1);
     expect(meshes.every((m) => m.isEnabled() && scene.meshes.includes(m))).toBe(true);
     far.updateShadows({ x: -127, y: 0, z: -30 }, 1000);
@@ -76,8 +84,20 @@ it('prepares hidden HLOD with dynamic material plugins, preserves light ownershi
     night.releaseSources('west');
     expect(night.sourceCount).toBe(0);
     expect(far.residentMeshes()).toHaveLength(0);
+    expect(far.geometryBytes).toBe(0);
+    expect(residency.bytes().totalBytes).toBe(0);
     expect(meshes.every((m) => m.isDisposed() && !scene.meshes.includes(m))).toBe(true);
     expect(shadow.getShadowMap()!.renderList).toHaveLength(0);
+    const invalid = { ...group, far: { ...group.far, geometryBytes: group.far.geometryBytes + 1 } };
+    await expect(
+      far.prepare(
+        invalid,
+        async (path) => publication.payloads.get(path)!,
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow('Far statistics mismatch');
+    expect(far.geometryBytes).toBe(0);
+    expect(residency.bytes().totalBytes).toBe(0);
   } finally {
     far.dispose();
     weather.dispose();

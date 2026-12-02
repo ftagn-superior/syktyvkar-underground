@@ -29,6 +29,14 @@ describe('perf-city measurements', () => {
     history.sample('render.sample', { shadowFollowInvalidations: 8, staticRefreshes: 10 }, now);
     now = 11;
     history.beginFrame(now, 17, true);
+    history.countGraphicsFrame(true);
+    history.countGraphicsFrame(false);
+    history.countCameraReads(4, 4);
+    history.addPlanning(0.5, true);
+    history.countPlanning('selectionPasses');
+    history.countPlanning('groupEvaluations', 4);
+    history.countPlanning('coverageBuilds');
+    history.countPlanning('coverageRevisionSteps');
     now = 12;
     history.measure(
       'group.handoff',
@@ -85,10 +93,28 @@ describe('perf-city measurements', () => {
     const result = measure([first, second], [window], probe);
     expect(result.frames).toHaveLength(2);
     expect(result.frames[0].callbackMs).toBeCloseTo(3.9);
+    expect(result.frames[0]).toMatchObject({
+      graphicsFrameCalls: 2,
+      projectionRebuilds: 1,
+      cameraMatrixReads: 4,
+      viewportReads: 4,
+      planningEarlyElapsedMs: 0.5,
+      selectionPasses: 1,
+      groupEvaluations: 4,
+      coverageBuilds: 1,
+      coverageRevisionSteps: 1,
+    });
     expect(result.frames[1]).toMatchObject({ intervalMs: 23, gpuStatus: 'disjoint', gpuMs: null });
     expect(result.windows[0]).toMatchObject({
       distanceM: 5,
       movingMs: 15,
+      frames: {
+        graphicsFrameCalls: { n: 2, p50: 1, max: 2 },
+        projectionRebuilds: { n: 2, p50: 0.5, max: 1 },
+        cameraMatrixReads: { n: 2, p50: 2, p95: 3.8, max: 4 },
+        viewportReads: { n: 2, p50: 2, p95: 3.8, max: 4 },
+        groupEvaluations: { n: 2, p50: 2, max: 4 },
+      },
       reconcile: { count: 1, sumMs: 0.5 },
       shadow: { delta: { shadowFollowInvalidations: 4, staticRefreshes: 3 } },
       gpu: {
@@ -101,6 +127,70 @@ describe('perf-city measurements', () => {
       },
       predictionPause: { count: 1, totalMs: 25 },
       history: { framesComplete: true, eventsComplete: true },
+    });
+
+    const withoutTrailingColumns = (count: number) => ({
+      ...second,
+      frames: {
+        ...second.frames,
+        columns: second.frames.columns.slice(0, -count),
+        samples: second.frames.samples.map((row) => row.slice(0, -count)),
+      },
+    });
+    const baseline = measure([withoutTrailingColumns(5)], [window], null);
+    expect(baseline.frames[0]).toMatchObject({
+      cameraMatrixReads: 4,
+      viewportReads: 4,
+      coverageBuilds: null,
+      selectionPasses: null,
+    });
+    const old = measure([withoutTrailingColumns(7)], [window], null);
+    expect(old.frames[0]).toMatchObject({
+      graphicsFrameCalls: 2,
+      projectionRebuilds: 1,
+      cameraMatrixReads: null,
+      viewportReads: null,
+      planningEarlyElapsedMs: null,
+      selectionPasses: null,
+      groupEvaluations: null,
+      coverageBuilds: null,
+      coverageRevisionSteps: null,
+    });
+    expect(old.windows[0].frames).toMatchObject({
+      cameraMatrixReads: { n: 0, p50: null, p95: null, max: null },
+      viewportReads: { n: 0, p50: null, p95: null, max: null },
+    });
+  });
+
+  it('summarizes idle-steady from the original RAF rows after the first two seconds', () => {
+    let now = 0;
+    const history = new SessionHistory({ clock: () => now });
+    for (const at of [100, 1900, 2000, 3000, 4000]) {
+      now = at;
+      history.beginFrame(at, 100, true);
+      if (at < 2000) history.countPlanning('coverageBuilds');
+      history.endFrame('rendered');
+    }
+    const result = measure(
+      [history.snapshot()],
+      [
+        {
+          name: 'idle',
+          start: { atMs: 0, utcMs: 10000, position: null },
+          end: { atMs: 4000, utcMs: 14000, position: null },
+          keys: [],
+          requestedMs: 4000,
+          keyHoldWallMs: null,
+        },
+      ],
+      null,
+    );
+    expect(result.frames.map((frame) => frame.window)).toEqual(['idle', 'idle', 'idle', 'idle']);
+    expect(result.windows[1]).toMatchObject({
+      name: 'idle-steady',
+      derivedFrom: 'idle',
+      start: { atMs: 2000, utcMs: 12000 },
+      frames: { n: 2, coverageBuilds: { n: 2, max: 0 } },
     });
   });
 

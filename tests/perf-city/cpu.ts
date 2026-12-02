@@ -415,7 +415,8 @@ export async function correlateCpu(
   const names = new Map(
     events.filter((e) => e.name === 'thread_name').map((e) => [`${e.pid}:${e.tid}`, e.args?.name]),
   );
-  const marks = measured.windows.flatMap((window) =>
+  const routeWindows = measured.windows.filter((window) => !window.derivedFrom);
+  const marks = routeWindows.flatMap((window) =>
     (['start', 'end'] as const).map((boundary) => {
       const name = `su-perf:${window.name}:${boundary}`;
       const mark = events.find(
@@ -450,8 +451,8 @@ export async function correlateCpu(
   const page = (ms: number) => ms - clock.timeOriginUtcMs - pageToUtcOffsetMs;
   const traceTime = (ms: number) => (offsetMs === null ? null : (ms + offsetMs) * 1000);
   const range = {
-    startMs: measured.windows[0].start.atMs,
-    endMs: measured.windows.at(-1)!.end.atMs,
+    startMs: routeWindows[0].start.atMs,
+    endMs: routeWindows.at(-1)!.end.atMs,
   };
   const mainTasks =
     offsetMs === null ? null : traceSpans(events, marks[0].pid!, marks[0].tid!, offsetMs);
@@ -566,7 +567,9 @@ export async function correlateCpu(
   });
   const countersAvailable =
     !cpu.samplerIssue &&
-    counterCoverage.every((w) => w.withLogicalProcessors > 0 && w.withChrome > 0);
+    counterCoverage
+      .filter((w) => routeWindows.some((window) => window.name === w.window))
+      .every((w) => w.withLogicalProcessors > 0 && w.withChrome > 0);
   const result = {
     schema: 'su.perf-city.cpu/1',
     sources: {

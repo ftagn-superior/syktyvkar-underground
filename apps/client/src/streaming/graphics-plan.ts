@@ -15,7 +15,7 @@ export interface GraphicsArea {
   radius: number;
 }
 export interface GraphicsVisibility {
-  isGraphicsVisible?(bounds: Bounds, margin?: number): boolean;
+  isGraphicsVisible?(bounds: Bounds, margin?: number, atCoverageRevision?: boolean): boolean;
 }
 /** Camera-backed clients use the complete AABB. Headless callers supply a circular area. */
 export function inGraphicsArea(
@@ -23,9 +23,10 @@ export function inGraphicsArea(
   area: GraphicsArea,
   margin: number,
   graphics: GraphicsVisibility,
+  atCoverageRevision = false,
 ): boolean {
   return graphics.isGraphicsVisible
-    ? graphics.isGraphicsVisible(bounds, margin)
+    ? graphics.isGraphicsVisible(bounds, margin, atCoverageRevision)
     : distanceToBoundsXZ(area.center, bounds) <= area.radius + margin;
 }
 export interface GraphicsProjection {

@@ -1,0 +1,188 @@
+import type { Bounds, GraphicsGroup, WorldCellManifest, WorldManifest } from '@su/contracts';
+import type {
+  PlanningCounts,
+  PlanningReason,
+  SessionHistory,
+} from '../diagnostics/session-history';
+import type { CellGraphics } from './cells';
+import {
+  GRAPHICS_STREAMING_POLICY,
+  inGraphicsArea,
+  type GraphicsArea,
+  type GraphicsProjection,
+} from './graphics-plan';
+
+export type CellCoverage = { visible: boolean; preload: boolean; retain: boolean };
+export type GroupCoverage = CellCoverage & {
+  cameraPinned: boolean;
+  projection?: GraphicsProjection;
+};
+
+const OUTSIDE: CellCoverage = { visible: false, preload: false, retain: false };
+const NO_GROUP_COVERAGE: GroupCoverage = { ...OUTSIDE, cameraPinned: false };
+const DEFAULT_PROJECTION: GraphicsProjection = {
+  pixels: Infinity,
+  visible: true,
+  nearPlane: false,
+};
+
+export class GraphicsCoverage {
+  private current?: {
+    manifest: WorldManifest;
+    revision: number | undefined;
+    area: GraphicsArea | undefined;
+    cells: Map<string, CellCoverage>;
+    groups: Map<string, GroupCoverage>;
+    visibleCells: WorldCellManifest[];
+    visibleGroups: GraphicsGroup[];
+    preloadCells: string[];
+    retainedOnlyCells: string[];
+  };
+  generation = 0;
+  readonly counts: PlanningCounts = {
+    coverageBuilds: 0,
+    selectionPasses: 0,
+    groupEvaluations: 0,
+    projections: 0,
+    partialPasses: 0,
+    stageEvaluations: 0,
+    diagnosticEvaluations: 0,
+    planningMismatches: 0,
+    reasons: {},
+  };
+
+  constructor(
+    private readonly graphics: CellGraphics,
+    private readonly history?: SessionHistory,
+  ) {}
+
+  get versioned(): boolean {
+    return this.graphics.graphicsCoverageRevision !== undefined;
+  }
+  get visibleCells(): readonly WorldCellManifest[] {
+    return this.current?.visibleCells ?? [];
+  }
+  get visibleGroups(): readonly GraphicsGroup[] {
+    return this.current?.visibleGroups ?? [];
+  }
+  get preloadCells(): readonly string[] {
+    return this.current?.preloadCells ?? [];
+  }
+  get retainedOnlyCells(): readonly string[] {
+    return this.current?.retainedOnlyCells ?? [];
+  }
+  cell(id: string): CellCoverage {
+    return this.current?.cells.get(id) ?? OUTSIDE;
+  }
+  group(id: string): GroupCoverage {
+    return this.current?.groups.get(id) ?? NO_GROUP_COVERAGE;
+  }
+  countReason(reason: PlanningReason): void {
+    const reasons = this.counts.reasons;
+    reasons[reason] = (reasons[reason] ?? 0) + 1;
+  }
+  ensure(manifest: WorldManifest, area?: GraphicsArea, refreshLegacy = true): boolean {
+    const previous = this.current;
+    const revision = this.graphics.graphicsCoverageRevision?.();
+    let reason: PlanningReason;
+    if (!previous) reason = 'initial';
+    else if (previous.manifest !== manifest) reason = 'manifest';
+    else if (previous.revision !== revision) reason = 'camera';
+    else if (
+      !!previous.area !== !!area ||
+      (!this.graphics.isGraphicsVisible &&
+        (previous.area?.center.x !== area?.center.x ||
+          previous.area?.center.z !== area?.center.z ||
+          previous.area?.radius !== area?.radius))
+    )
+      reason = 'area';
+    else if (revision === undefined && refreshLegacy) reason = 'legacy';
+    else return false;
+
+    const cells = new Map<string, CellCoverage>(),
+      groups = new Map<string, GroupCoverage>();
+    const visibleCells: WorldCellManifest[] = [],
+      visibleGroups: GraphicsGroup[] = [];
+    const preloadCells: string[] = [],
+      retainedOnlyCells: string[] = [];
+    for (const cell of manifest.cells) {
+      const flags = this.flags(cell.bounds, area);
+      // Without a camera the legacy radius calculation checks all cells.
+      const coverage =
+        area && this.graphics.isGraphicsVisible
+          ? flags
+          : {
+              ...flags,
+              visible: this.graphics.isGraphicsVisible?.(cell.bounds, 0, this.versioned) ?? true,
+            };
+      cells.set(cell.cellId, coverage);
+      if (coverage.visible) visibleCells.push(cell);
+      if (coverage.preload) preloadCells.push(cell.cellId);
+      else if (coverage.retain) retainedOnlyCells.push(cell.cellId);
+    }
+    if (this.graphics.prepareFarGroup)
+      for (const group of manifest.graphics?.groups ?? []) {
+        const flags = this.flags(group.bounds, area);
+        // Legacy graphics may supply their only pin information through the projection.
+        const projection =
+          flags.retain || !this.graphics.isGraphicsPinned ? this.project(group) : undefined;
+        const cameraPinned = projection
+          ? !!projection.pinned
+          : !!this.graphics.isGraphicsPinned?.(group.bounds, group.groupId, false, this.versioned);
+        groups.set(group.groupId, {
+          ...flags,
+          cameraPinned,
+          projection: flags.retain ? projection : undefined,
+        });
+        if (flags.visible) visibleGroups.push(group);
+      }
+
+    this.current = {
+      manifest,
+      revision,
+      area: area && { center: { ...area.center }, radius: area.radius },
+      cells,
+      groups,
+      visibleCells,
+      visibleGroups,
+      preloadCells,
+      retainedOnlyCells,
+    };
+    this.generation++;
+    this.counts.coverageBuilds++;
+    this.history?.countPlanning('coverageBuilds');
+    this.countReason(reason);
+    return true;
+  }
+
+  private flags(bounds: Bounds, area: GraphicsArea | undefined): CellCoverage {
+    if (
+      !area ||
+      !inGraphicsArea(
+        bounds,
+        area,
+        GRAPHICS_STREAMING_POLICY.retainMargin,
+        this.graphics,
+        this.versioned,
+      )
+    )
+      return OUTSIDE;
+    const preload = inGraphicsArea(
+      bounds,
+      area,
+      GRAPHICS_STREAMING_POLICY.preloadMargin,
+      this.graphics,
+      this.versioned,
+    );
+    return {
+      retain: true,
+      preload,
+      visible: preload && inGraphicsArea(bounds, area, 0, this.graphics, this.versioned),
+    };
+  }
+  private project(group: GraphicsGroup): GraphicsProjection {
+    if (!this.graphics.projectGraphicsGroup) return DEFAULT_PROJECTION;
+    this.counts.projections++;
+    return this.graphics.projectGraphicsGroup(group.bounds, group.groupId, false, this.versioned);
+  }
+}

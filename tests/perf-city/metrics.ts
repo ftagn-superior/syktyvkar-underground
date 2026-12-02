@@ -6,6 +6,7 @@ export type Position = { x: number; y: number; z: number };
 export type Marker = { atMs: number; utcMs: number; position: Position | null };
 export type Window = {
   name: string;
+  derivedFrom?: string;
   start: Marker;
   end: Marker;
   keys: string[];
@@ -50,6 +51,15 @@ export type Frame = {
   reconcileSlices: number | null;
   reconcilePauseSync: boolean;
   planningMs: number | null;
+  planningEarlyElapsedMs: number | null;
+  selectionPasses: number | null;
+  groupEvaluations: number | null;
+  coverageBuilds: number | null;
+  coverageRevisionSteps: number | null;
+  graphicsFrameCalls: number | null;
+  projectionRebuilds: number | null;
+  cameraMatrixReads: number | null;
+  viewportReads: number | null;
   outcome: string;
   phase: string;
   callbackMs: number | null;
@@ -158,6 +168,15 @@ function matchFrames(histories: History[], windows: Window[], probe: Probe | nul
     const planning = index('planningElapsedMs'),
       outcome = index('renderOutcome'),
       phase = index('phase');
+    const calls = index('graphicsFrameCalls'),
+      builds = index('projectionRebuilds'),
+      matrices = index('cameraMatrixReads'),
+      viewport = index('viewportReads');
+    const early = index('planningEarlyElapsedMs'),
+      passes = index('selectionPasses'),
+      evaluations = index('groupEvaluations'),
+      coverage = index('coverageBuilds'),
+      revisions = index('coverageRevisionSteps');
     for (const row of frames.samples) {
       byId.set(row[id]!, {
         frameId: row[id]!,
@@ -169,6 +188,15 @@ function matchFrames(histories: History[], windows: Window[], probe: Probe | nul
         reconcileSlices: row[slices] ?? null,
         reconcilePauseSync: row[pauseSync] === 1,
         planningMs: row[planning],
+        planningEarlyElapsedMs: row[early] ?? null,
+        selectionPasses: row[passes] ?? null,
+        groupEvaluations: row[evaluations] ?? null,
+        coverageBuilds: row[coverage] ?? null,
+        coverageRevisionSteps: row[revisions] ?? null,
+        graphicsFrameCalls: row[calls] ?? null,
+        projectionRebuilds: row[builds] ?? null,
+        cameraMatrixReads: row[matrices] ?? null,
+        viewportReads: row[viewport] ?? null,
         outcome: frames.renderOutcomes[row[outcome]!] ?? 'unknown',
         phase: frames.phases[row[phase]!] ?? 'unknown',
       });
@@ -351,9 +379,28 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
       })),
       span,
     );
-  const passages = windows.map((window) => {
+  // Keep the original frame tags while also summarizing the steady part of the idle window.
+  const idle = windows.find((window) => window.name === 'idle' && !window.keys.length);
+  const idleSteady =
+    idle &&
+    idle.end.atMs - idle.start.atMs > 2000 &&
+    !windows.some((window) => window.name === 'idle-steady')
+      ? {
+          ...idle,
+          name: 'idle-steady',
+          derivedFrom: idle.name,
+          start: { atMs: idle.start.atMs + 2000, utcMs: idle.start.utcMs + 2000, position: null },
+          requestedMs: Math.max(0, idle.requestedMs - 2000),
+        }
+      : undefined;
+  const summarizedWindows = windows.flatMap((window) =>
+    window === idle && idleSteady ? [window, idleSteady] : [window],
+  );
+  const passages = summarizedWindows.map((window) => {
     const span = spanOf(window);
-    const rows = frames.filter((f) => f.window === window.name);
+    const rows = frames.filter((f) =>
+      window === idleSteady ? inside(f.atMs, span) : f.window === window.name,
+    );
     const frameIds = new Set(rows.map((f) => f.frameId));
     const intervals = rows.map((r) => r.intervalMs);
     const distribution = stats(intervals);
@@ -440,6 +487,15 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
         workElapsedMs: stats(rows.map((r) => r.workElapsedMs)),
         renderSubmitMs: stats(rows.map((r) => r.renderSubmitMs)),
         planningMs: stats(rows.map((r) => r.planningMs)),
+        planningEarlyElapsedMs: stats(rows.map((r) => r.planningEarlyElapsedMs)),
+        selectionPasses: stats(rows.map((r) => r.selectionPasses)),
+        groupEvaluations: stats(rows.map((r) => r.groupEvaluations)),
+        coverageBuilds: stats(rows.map((r) => r.coverageBuilds)),
+        coverageRevisionSteps: stats(rows.map((r) => r.coverageRevisionSteps)),
+        graphicsFrameCalls: stats(rows.map((r) => r.graphicsFrameCalls)),
+        projectionRebuilds: stats(rows.map((r) => r.projectionRebuilds)),
+        cameraMatrixReads: stats(rows.map((r) => r.cameraMatrixReads)),
+        viewportReads: stats(rows.map((r) => r.viewportReads)),
       },
       gpu,
       reconcile: {

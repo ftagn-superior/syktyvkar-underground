@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Page } from 'playwright';
 import { createGameServer } from './helpers/game-server.js';
 import { launchTestBrowser } from './helpers/browser.js';
-import { rotateCamera } from './helpers/camera.js';
+import { holdCamera, rotateCamera } from './helpers/camera.js';
 import { hudClick } from './helpers/hud.js';
 
 // Один функциональный городской маршрут; это не аппаратный бенчмарк и не A/B-стенд.
@@ -59,6 +59,13 @@ async function ready(page: Page, connection: 'ready' | 'playing') {
 
 async function record(page: Page, phase: string, screenshot = false) {
   const value = await report(page);
+  const planning = value.report.streaming.planning;
+  assert.ok(planning.diagnosticEvaluations > 0, `${phase} ran the planning reference check`);
+  assert.equal(
+    planning.planningMismatches,
+    0,
+    `${phase} LOD matches the full reference evaluation`,
+  );
   observations.push({ phase, ...value });
   await writeFile(join(output, 'observations.json'), JSON.stringify(observations, null, 2) + '\n');
   if (screenshot) await page.screenshot({ path: join(output, `${phase}.png`) });
@@ -66,7 +73,7 @@ async function record(page: Page, phase: string, screenshot = false) {
   return value.report;
 }
 
-async function zoom(page: Page, target: 1 | 3 | 30) {
+async function zoom(page: Page, target: 0.6 | 1 | 3 | 30) {
   const current = (await report(page)).report.rendering.camera.zoom;
   await page.locator('#world').focus();
   await page
@@ -247,12 +254,15 @@ async function releasedAfterZoom(page: Page, cycle: number) {
     .sort((a: string[], b: string[]) => a[0].localeCompare(b[0]));
 }
 
-async function captureFirstPerson(page: Page) {
+async function captureFirstPerson(page: Page, enterFromOverview = false) {
   for (let attempt = 0; attempt < 4; attempt++) {
     await page.waitForTimeout(900);
-    if (await page.evaluate(() => (window as any).__SU_DEBUG__.controls().pointerLocked)) break;
+    const controls = await page.evaluate(() => (window as any).__SU_DEBUG__.controls());
+    if (controls.pointerLocked && controls.firstPersonAvailable) return;
+    if (controls.pointerLocked || controls.pointerPending) continue;
     await page.waitForFunction(() => (window as any).__SU_DEBUG__.controls().firstPersonAvailable);
-    await page.locator('#world').click({ position: { x: 320, y: 180 } });
+    if (enterFromOverview && controls.view === 'overview') await hudClick(page, '#view-toggle');
+    else await page.locator('#world').click({ position: { x: 320, y: 180 } });
   }
   await page.waitForFunction(() => {
     const controls = (window as any).__SU_DEBUG__.controls();
@@ -272,7 +282,7 @@ try {
       httpErrors.push(`${response.status()} ${new URL(response.url()).pathname}`);
   });
   await page.addInitScript(() => localStorage.setItem('su:render-quality:v1', 'economy'));
-  await page.goto(`${app.url}/?diagnostics=1&time=12&initialZoom=1`);
+  await page.goto(`${app.url}/?diagnostics=1&planningCheck=1&time=12&initialZoom=1`);
   await page.locator('#join:not([disabled])').waitFor();
   await ready(page, 'ready');
   assert.equal(app.room.diagnostics().sessions, 0, 'preview does not reserve a player seat');
@@ -311,10 +321,7 @@ try {
   await zoom(page, 1);
   await ready(page, 'playing');
 
-  await page.locator('#world').focus();
-  await page.keyboard.press('v');
-  await page.waitForFunction(() => (window as any).__SU_DEBUG__.controls().view === 'first-person');
-  await captureFirstPerson(page);
+  await captureFirstPerson(page, true);
   await ready(page, 'playing');
   await record(page, 'first-person', true);
   const yaw = (await report(page)).report.rendering.camera.yaw;
@@ -337,6 +344,23 @@ try {
   await page.keyboard.press('v');
   await page.waitForFunction(() => (window as any).__SU_DEBUG__.controls().view === 'overview');
   await ready(page, 'playing');
+
+  await zoom(page, 0.6);
+  await ready(page, 'playing');
+  const minimum = await record(page, 'minimum-zoom');
+  await holdCamera(page, 'q', 600);
+  await ready(page, 'playing');
+  const left = await record(page, 'minimum-zoom-q');
+  await holdCamera(page, 'e', 600);
+  await ready(page, 'playing');
+  const right = await record(page, 'minimum-zoom-e');
+  const arc = (delta: number) => Math.atan2(Math.sin(delta), Math.cos(delta));
+  const q = arc(left.rendering.camera.azimuth - minimum.rendering.camera.azimuth);
+  const e = arc(right.rendering.camera.azimuth - left.rendering.camera.azimuth);
+  assert.ok(
+    Math.abs(q) > 0.05 && Math.abs(e) > 0.05 && q * e < 0,
+    'Q/E turn in opposite directions',
+  );
 
   await hudClick(page, '#leave');
   await ready(page, 'ready');

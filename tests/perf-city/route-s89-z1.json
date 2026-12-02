@@ -1,0 +1,13 @@
+{
+  "id": "s89-ring-block-z1",
+  "version": 1,
+  "world": "ring-block",
+  "url": { "initialZoom": 1, "time": 12, "weather": "clear" },
+  "quality": "standard",
+  "settleAfterPlayingMs": 4500,
+  "segments": [
+    { "name": "pass1-forward", "keys": ["ShiftLeft", "KeyS", "KeyA"], "holdMs": 20000 },
+    { "name": "idle", "holdMs": 6000, "drainHistoryAtMs": 1000 },
+    { "name": "pass2-return", "keys": ["ShiftLeft", "KeyW", "KeyD"], "holdMs": 16000 }
+  ]
+}

@@ -115,6 +115,10 @@ function percentile(values: number[], percentile: number): number {
 
 export class GameSession {
   readonly diagnosticHistory = new SessionHistory();
+  private readonly planningCheck =
+    typeof location !== 'undefined' &&
+    new URLSearchParams(location.search).get('planningCheck') === '1';
+  private nextPlanningCheckAt = 0;
   private diagnosticConnectionNumber = 0;
   private diagnosticPause?: { atMs: number; frameId: number | null; reason: string };
   accountId?: string;
@@ -596,7 +600,12 @@ export class GameSession {
     if (!this.room) this.streamer?.setPreview(center, drawRadius);
     else this.streamer?.setVisualArea(center, drawRadius);
     const radius = this.streamer?.graphicsReadyRadius(center, drawRadius) ?? 0;
-    this.diagnosticHistory.addPlanning(performance.now() - started);
+    const finished = performance.now();
+    this.diagnosticHistory.addPlanning(finished - started);
+    if (this.planningCheck && finished >= this.nextPlanningCheckAt && this.streamer) {
+      this.nextPlanningCheckAt = finished + 1000;
+      this.streamer.debugSelectionMismatches();
+    }
     return radius;
   }
   get areaProblem(): string | undefined {
@@ -1351,6 +1360,7 @@ export class GameSession {
             backgroundReady: this.streamer?.backgroundReady ?? null,
             nearGroups: residency?.near ?? null,
             farGroups: residency?.far ?? null,
+            planning: this.streamer?.planningCounters?.(),
             mapVersion: this.info?.mapVersion ?? null,
             layoutRevision: this.info?.layoutRevision ?? null,
             cacheBytes: resources?.cacheBytes ?? null,
@@ -1397,7 +1407,7 @@ export class GameSession {
     this.updateLayoutPredictionGate();
     const planningStarted = performance.now();
     this.planArea();
-    this.diagnosticHistory.addPlanning(performance.now() - planningStarted);
+    this.diagnosticHistory.addPlanning(performance.now() - planningStarted, true);
     this.streamer?.pumpFrame(delta, this.diagnosticPause?.reason === 'area-not-ready');
     if (!room?.state?.worldEpoch || !this.streamer) return { entities: this.preview() };
     const selfNow = room.state.players?.get(room.sessionId);

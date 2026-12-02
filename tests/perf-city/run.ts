@@ -152,6 +152,15 @@ async function main(signal: AbortSignal) {
               'reconcileMs',
               'reconcileSlices',
               'reconcilePauseSync',
+              'graphicsFrameCalls',
+              'projectionRebuilds',
+              'cameraMatrixReads',
+              'viewportReads',
+              'planningEarlyElapsedMs',
+              'selectionPasses',
+              'groupEvaluations',
+              'coverageBuilds',
+              'coverageRevisionSteps',
             ] as const;
             await writeJson(join(out, 'frames.json'), {
               schema: 'su.perf-city.frames/1',

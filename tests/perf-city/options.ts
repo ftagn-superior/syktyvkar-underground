@@ -9,13 +9,22 @@ export type Mode = 'gpu' | 'control' | 'cpu';
 export type Entry = 'cold' | 'warm';
 export type Quality = 'standard' | 'economy';
 export type Label = 'A' | 'B';
-type Segment = { name: string; holdMs: number; keys?: string[]; drainHistoryAtMs?: number };
+export type Segment = {
+  name: string;
+  holdMs: number;
+  keys?: string[];
+  look?: { yawDeg: number };
+  orbitDeg?: number;
+  visual?: boolean;
+  drainHistoryAtMs?: number;
+};
 export type Route = {
   id: string;
   version: number;
   world: string;
   url: { initialZoom: number; time: number; weather: string };
   quality: Quality;
+  camera?: 'overview' | 'first-person';
   settleAfterPlayingMs: number;
   segments: Segment[];
 };
@@ -31,6 +40,8 @@ export const usage = `Usage: pnpm perf:city --layout <snapshot.json> [options]
   --quality standard|economy   defaults to the route profile
   --route <file>               defaults to route-s89.json
   --width 1920 --height 1080   native kiosk viewport in CSS pixels
+  --refresh-hz 60|48           expected native refresh rate (default: 60)
+  --delay-resource <glob>=<ms> hold the first matching world request after settle
   --cooldown 60                seconds between runs; --pre-cooldown 120 before the series
   --chrome <path>              installed Chrome executable
   --layout-sha256 <hex>        default: the S-64 snapshot SHA-256
@@ -77,7 +88,8 @@ function validateRoute(route: Route) {
     !Number.isInteger(route.settleAfterPlayingMs) ||
     route.settleAfterPlayingMs < 1 ||
     !Array.isArray(route.segments) ||
-    !route.segments.some((s) => s.keys?.length) ||
+    (route.camera !== undefined && !['overview', 'first-person'].includes(route.camera)) ||
+    !route.segments.some((s) => s.keys?.length || s.look) ||
     new Set(['settle', ...route.segments.map((s) => s.name)]).size !== route.segments.length + 1
   )
     throw new Error('Invalid perf-city route header or segments');
@@ -89,15 +101,40 @@ function validateRoute(route: Route) {
       (segment.keys &&
         (!Array.isArray(segment.keys) ||
           new Set(segment.keys).size !== segment.keys.length ||
-          segment.keys.some((key) => !/^(?:ShiftLeft|Key[WASD])$/.test(key)))) ||
+          segment.keys.some((key) => !/^(?:ShiftLeft|Key[WASDQE])$/.test(key)))) ||
+      (segment.look !== undefined &&
+        (route.camera !== 'first-person' ||
+          segment.keys?.length ||
+          !Number.isFinite(segment.look?.yawDeg) ||
+          Math.abs(segment.look.yawDeg) > 360 ||
+          segment.look.yawDeg === 0)) ||
+      (segment.orbitDeg !== undefined &&
+        (route.camera === 'first-person' ||
+          segment.keys?.length !== 1 ||
+          !['KeyQ', 'KeyE'].includes(segment.keys[0]) ||
+          !Number.isFinite(segment.orbitDeg) ||
+          segment.orbitDeg <= 0 ||
+          segment.orbitDeg > 360)) ||
+      (segment.visual && (segment.keys?.length || segment.look || segment.holdMs < 1000)) ||
       (segment.drainHistoryAtMs !== undefined &&
         (segment.keys?.length ||
+          segment.look ||
+          segment.visual ||
           !Number.isInteger(segment.drainHistoryAtMs) ||
           segment.drainHistoryAtMs < 0 ||
           segment.drainHistoryAtMs >= segment.holdMs))
     )
       throw new Error(`Invalid perf-city segment: ${segment.name}`);
   }
+}
+
+export function parseResourceDelay(value: string | undefined) {
+  if (value === undefined) return null;
+  const split = value.lastIndexOf('=');
+  const glob = value.slice(0, split);
+  const ms = value.slice(split + 1);
+  if (split < 1 || !/^\d+$/.test(ms)) throw new Error('Expected --delay-resource <glob>=<ms>');
+  return { glob, ms: number(ms, 'delay-resource time', 3000, 1, 60_000) };
 }
 
 export function loopbackStand(value: string) {
@@ -128,6 +165,8 @@ export async function readOptions(args: string[], env = process.env) {
       route: { type: 'string' },
       width: { type: 'string' },
       height: { type: 'string' },
+      'refresh-hz': { type: 'string' },
+      'delay-resource': { type: 'string' },
       cooldown: { type: 'string' },
       'pre-cooldown': { type: 'string' },
       chrome: { type: 'string' },
@@ -167,8 +206,12 @@ export async function readOptions(args: string[], env = process.env) {
   const requestedEntries = get('entries');
   const out = get('out');
   const seriesId = new Date().toISOString().replaceAll(':', '-');
+  const refreshHz = number(get('refresh-hz'), 'refresh-hz', 60, 48, 60);
+  if (refreshHz !== 48 && refreshHz !== 60) throw new Error('Choose --refresh-hz 60 or 48');
   return {
     refs,
+    refreshHz,
+    resourceDelay: parseResourceDelay(get('delay-resource')),
     url: url ? loopbackStand(url) : null,
     repeats: number(get('repeats'), 'repeats', 3, 1, 50),
     entries: list(requestedEntries ?? 'cold,warm', ['cold', 'warm'] as const, 'entries'),

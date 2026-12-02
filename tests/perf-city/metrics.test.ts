@@ -1,11 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import { SessionHistory } from '../../apps/client/src/diagnostics/session-history.js';
-import { gpuCoverage, measure, stats, type Probe, type Window } from './metrics.js';
+import {
+  gpuCoverage,
+  measure,
+  measureNearResidency,
+  stats,
+  type Probe,
+  type Window,
+} from './metrics.js';
 import { schedule } from './options.js';
 import { counterIntervals, profileSamples, renderTraceSpans } from './cpu.js';
 import { distanceComparable, distribution } from './series.js';
 
 describe('perf-city measurements', () => {
+  it('uses separate maxima for resident near groups and retained placements', () => {
+    const history = new SessionHistory();
+    history.sample('network.sample', { nearGroups: 12 }, 10);
+    history.event('group.handoff', { nearResident: 480 }, 10);
+    const snapshot = history.snapshot();
+    const at = { atMs: 1, utcMs: 1, position: null };
+    const result = measureNearResidency(
+      [snapshot],
+      [
+        {
+          name: 'turn1',
+          keys: [],
+          requestedMs: 1,
+          keyHoldWallMs: null,
+          start: at,
+          end: at,
+          memory: { near: 9, jsHeapBytes: null },
+        },
+      ],
+      snapshot.events.records,
+    );
+    expect(result).toEqual({ nearGroupPeak: 12, nearMemberPeak: 480 });
+  });
+
   it('uses the render callback clock, merges histories and leaves missing GPU values null', () => {
     let now = 0;
     const history = new SessionHistory({

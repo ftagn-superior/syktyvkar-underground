@@ -1,15 +1,35 @@
 import { access, readFile, rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type CDPSession, type Page } from 'playwright';
+import {
+  chromium,
+  type Browser,
+  type CDPSession,
+  type Page,
+  type Request,
+  type Route as HttpRoute,
+} from 'playwright';
+import { FIRST_PERSON } from '../../apps/client/src/rendering/camera-controller.js';
 import type { WorldView } from '../../apps/client/src/rendering/world-view.js';
 import type { diagnosticReport } from '../../apps/client/src/ui/diagnostic-report.js';
 import { correlateCpu, startCpu } from './cpu.js';
 import type { Host } from './host.js';
-import { measure, type Marker, type Position, type Probe, type Window } from './metrics.js';
-import type { Mode, Options } from './options.js';
+import {
+  isMovement,
+  measure,
+  measureEntry,
+  measureNearResidency,
+  type CameraSample,
+  type Marker,
+  type MemorySample,
+  type Position,
+  type Probe,
+  type Window,
+} from './metrics.js';
+import type { Mode, Options, Segment } from './options.js';
 import { delay, startChild, stopChild, until, writeJson } from './process.js';
 import type { Stand } from './stand.js';
+import { captureTurnVisuals, checkTurnVisuals } from './visual.js';
 
 type Report = Omit<ReturnType<typeof diagnosticReport>, 'rendering'> & {
   rendering: ReturnType<WorldView['renderingDiagnostics']> | null;
@@ -17,8 +37,24 @@ type Report = Omit<ReturnType<typeof diagnosticReport>, 'rendering'> & {
 type Motion = { connection: string; authoritative: { position: Position } | null; rttMs: number };
 declare global {
   interface Window {
-    __SU_DEBUG__?: { report: () => Report; motion: () => Motion };
-    __SU_PERF_CITY__?: { stop: () => void; pending: () => number; snapshot: () => Probe };
+    __SU_DEBUG__?: {
+      report: () => Report;
+      motion: () => Motion;
+      perfCamera?: () => CameraSample | undefined;
+      perfMemory?: () => Omit<MemorySample, 'jsHeapBytes'>;
+      controls?: () => {
+        view: string;
+        mode: string;
+        firstPersonAvailable: boolean;
+        pointerLocked: boolean;
+      };
+    };
+    __SU_PERF_CITY__?: {
+      nextFrame: () => Promise<number>;
+      stop: () => void;
+      pending: () => number;
+      snapshot: () => Probe;
+    };
   }
 }
 
@@ -162,48 +198,291 @@ async function clockProbe(page: Page) {
 }
 
 const report = (page: Page) => page.evaluate(() => window.__SU_DEBUG__!.report());
-const mark = (page: Page, name: string) =>
-  page.evaluate((name) => {
-    const position = window.__SU_DEBUG__!.motion().authoritative?.position ?? null;
-    const { startTime: atMs } = performance.mark(name);
-    return { atMs, utcMs: performance.timeOrigin + atMs, position } satisfies Marker;
-  }, name);
+const mark = (page: Page, name: string, sampleMemory = false) =>
+  page.evaluate(
+    ({ name, sampleMemory }) => {
+      const position = window.__SU_DEBUG__!.motion().authoritative?.position ?? null;
+      const { startTime: atMs } = performance.mark(name);
+      const memory = sampleMemory ? window.__SU_DEBUG__?.perfMemory?.() : undefined;
+      const heap = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+      return {
+        atMs,
+        utcMs: performance.timeOrigin + atMs,
+        position,
+        memory: memory ? { ...memory, jsHeapBytes: heap?.usedJSHeapSize ?? null } : null,
+      } satisfies Marker & { memory: MemorySample | null };
+    },
+    { name, sampleMemory },
+  );
 
-async function captureRoute(page: Page, options: Options, out: string, signal: AbortSignal) {
+async function cameraSample(page: Page) {
+  const camera = await page.evaluate(() => window.__SU_DEBUG__?.perfCamera?.());
+  if (!camera) throw new Error('Turn routes require client camera diagnostics (S-68 C2 or newer)');
+  return camera;
+}
+
+function nextFrame(page: Page) {
+  return page.evaluate(
+    () =>
+      window.__SU_PERF_CITY__?.nextFrame() ??
+      new Promise<number>((resolve) => requestAnimationFrame(resolve)),
+  );
+}
+
+function angleDeg(from: number, to: number) {
+  return (Math.atan2(Math.sin(to - from), Math.cos(to - from)) * 180) / Math.PI;
+}
+
+async function lockFirstPerson(page: Page, x: number, y: number) {
+  const canvas = page.locator('#world');
+  await page.bringToFront();
+  await canvas.focus();
+  if ((await page.evaluate(() => window.__SU_DEBUG__?.controls?.().mode)) === 'touch')
+    await page.keyboard.press('w'); // The game consumes the input-mode switching press.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const ready = await page
+      .waitForFunction(() => window.__SU_DEBUG__?.controls?.().firstPersonAvailable, undefined, {
+        polling: 100,
+        timeout: 7500,
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!ready) continue;
+    const controls = await page.evaluate(() => window.__SU_DEBUG__?.controls?.());
+    if (controls?.pointerLocked) return;
+    if (controls?.view === 'first-person') await canvas.click({ position: { x, y } });
+    else {
+      await page.mouse.move(x, y);
+      await page.keyboard.press('v');
+    }
+    const locked = await page
+      .waitForFunction(
+        () =>
+          window.__SU_DEBUG__?.controls?.().pointerLocked &&
+          document.pointerLockElement?.id === 'world',
+        undefined,
+        { polling: 100, timeout: 2500 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    if (locked) return;
+  }
+  const state = await page.evaluate(() => ({
+    controls: window.__SU_DEBUG__?.controls?.(),
+    connection: window.__SU_DEBUG__?.motion().connection,
+    focus: document.hasFocus(),
+    target: document.activeElement?.id,
+    lock: document.pointerLockElement?.id,
+  }));
+  throw new Error(
+    'First-person route could not acquire native Pointer Lock: ' + JSON.stringify(state),
+  );
+}
+
+type ResourceDelayEvidence = {
+  path: string;
+  interceptedUtcMs: number;
+  releasedUtcMs: number | null;
+  responseUtcMs: number | null;
+  status: number | null;
+};
+
+async function holdResource(
+  page: Page,
+  options: NonNullable<Options['resourceDelay']>,
+  signal: AbortSignal,
+) {
+  const origin = new URL(page.url()).origin;
+  const matches = (url: URL) =>
+    url.origin === origin &&
+    url.pathname.startsWith('/worlds/') &&
+    posix.matchesGlob(url.pathname, options.glob);
+  let request: Request | undefined;
+  let evidence: ResourceDelayEvidence | null = null;
+  let pending: Promise<void> | undefined;
+  page.on('response', (response) => {
+    if (!evidence || response.request() !== request) return;
+    evidence.responseUtcMs = Date.now();
+    evidence.status = response.status();
+  });
+  const handler = (route: HttpRoute) => {
+    request = route.request();
+    const record: ResourceDelayEvidence = (evidence = {
+      path: new URL(request.url()).pathname,
+      interceptedUtcMs: Date.now(),
+      releasedUtcMs: null,
+      responseUtcMs: null,
+      status: null,
+    });
+    pending = (async () => {
+      try {
+        await delay(options.ms, signal);
+        record.releasedUtcMs = Date.now();
+        await route.continue();
+      } catch {
+        await route.abort().catch(() => undefined);
+      }
+    })();
+    return pending;
+  };
+  await page.route(matches, handler, { times: 1 });
+  return async () => {
+    await page.unroute(matches, handler);
+    await pending;
+    return { ...options, evidence };
+  };
+}
+
+async function captureRoute(
+  page: Page,
+  cdp: CDPSession,
+  mode: Mode,
+  options: Options,
+  out: string,
+  signal: AbortSignal,
+) {
   const histories: Report['history'][] = [];
   const windows: Window[] = [];
+  const visuals: { window: string; frames: Awaited<ReturnType<typeof captureTurnVisuals>> }[] = [];
+  const turnRoute = options.route.segments.some((segment) => segment.look || segment.orbitDeg);
+  let finishDelay: Awaited<ReturnType<typeof holdResource>> | undefined;
+  const anchorX = Math.floor(options.width / 2);
+  let mouseX = anchorX;
+  const mouseY = Math.floor(options.height / 2);
+  const moveMouse = async (x: number) => {
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x,
+      y: mouseY,
+      button: 'none',
+      buttons: 0,
+      modifiers: 0,
+      pointerType: 'mouse',
+    });
+    mouseX = x;
+  };
+  if (options.route.camera === 'first-person') await lockFirstPerson(page, mouseX, mouseY);
   const capture = async () => {
     const current = await report(page);
     histories.push(current.history);
     await writeJson(join(out, 'history-' + histories.length + '.json'), current.history);
     return current;
   };
-  for (const segment of [
-    {
-      name: 'settle',
-      holdMs: options.route.settleAfterPlayingMs,
-      keys: [],
-      drainHistoryAtMs: undefined,
-    },
-    ...options.route.segments,
-  ]) {
+  const settle: Segment = {
+    name: 'settle',
+    holdMs: options.route.settleAfterPlayingMs,
+  };
+  for (const segment of [settle, ...options.route.segments]) {
     const name = segment.name;
     const keys = segment.keys ?? [];
+    if (
+      segment.look &&
+      !(await page.evaluate(() => window.__SU_DEBUG__?.controls?.().pointerLocked))
+    ) {
+      await lockFirstPerson(page, anchorX, mouseY);
+      mouseX = anchorX;
+    }
     const start = await mark(page, `su-perf:${name}:start`);
+    const before = segment.look || segment.orbitDeg ? await cameraSample(page) : null;
+    let turn: Window['turn'];
     let keyHoldWallMs: number | null = null;
-    if (keys.length) {
+    if (segment.look && before) {
+      const { yawDeg } = segment.look;
+      const originX = mouseX;
+      const pixels = -(yawDeg * Math.PI) / (180 * FIRST_PERSON.sensitivity);
+      const time = performance.now();
+      do {
+        await nextFrame(page);
+        const progress = Math.min(1, (performance.now() - time) / segment.holdMs);
+        const x = Math.round(originX + pixels * progress);
+        if (x !== mouseX) await moveMouse(x);
+        if (progress === 1) break;
+      } while (!signal.aborted);
+      await nextFrame(page);
+      let end = await cameraSample(page);
+      let corrections = 0;
+      const target = before.yaw + (yawDeg * Math.PI) / 180;
+      // Real input can be suspended during a long software-rendered frame. Recover
+      // the pose so the next passage still starts where the route expects it.
+      while (Math.abs(angleDeg(end.yaw, target)) > 1 && corrections < 2) {
+        if (!(await page.evaluate(() => window.__SU_DEBUG__?.controls?.().pointerLocked))) {
+          await lockFirstPerson(page, anchorX, mouseY);
+          mouseX = anchorX;
+        }
+        await moveMouse(
+          mouseX -
+            Math.round((angleDeg(end.yaw, target) * Math.PI) / (180 * FIRST_PERSON.sensitivity)),
+        );
+        corrections++;
+        await nextFrame(page);
+        end = await cameraSample(page);
+      }
+      const actual = angleDeg(before.yaw, end.yaw);
+      turn = {
+        targetDeg: yawDeg,
+        observedDeg: actual + 360 * Math.round((yawDeg - actual) / 360),
+        wallMs: performance.now() - time,
+        corrections,
+        start: before,
+        end,
+      };
+    } else if (keys.length) {
       const pressed: string[] = [];
+      let sweep = 0,
+        latest = before;
+      const direction = keys.includes('KeyQ') ? -1 : 1;
       try {
         for (const key of keys) {
           await page.keyboard.down(key);
           pressed.unshift(key);
         }
         const heldAt = performance.now();
-        await delay(segment.holdMs, signal);
+        if (segment.orbitDeg && latest) {
+          // Leave room for CameraOrbit's 45 ms smoothing tail. Slow RAFs clamp simulated dt,
+          // so a fixed 4 s wall-clock hold could compare two different views.
+          const releaseAt = segment.orbitDeg - 4.05;
+          do {
+            await nextFrame(page);
+            const current = await cameraSample(page);
+            sweep += angleDeg(latest.azimuth, current.azimuth);
+            latest = current;
+          } while (
+            direction * sweep < releaseAt &&
+            performance.now() - heldAt < segment.holdMs * 8 &&
+            !signal.aborted
+          );
+        } else await delay(segment.holdMs, signal);
         keyHoldWallMs = performance.now() - heldAt;
       } finally {
         for (const key of pressed) await page.keyboard.up(key).catch(() => undefined);
       }
+      if (segment.orbitDeg && before && latest) {
+        await delay(250, signal);
+        const end = await cameraSample(page);
+        turn = {
+          targetDeg: direction * segment.orbitDeg,
+          observedDeg: sweep + angleDeg(latest.azimuth, end.azimuth),
+          wallMs: keyHoldWallMs!,
+          start: before,
+          end,
+        };
+      }
+    } else if (mode === 'control' && segment.visual) {
+      visuals.push({
+        window: name,
+        frames: await captureTurnVisuals(
+          page,
+          out,
+          name,
+          segment.holdMs,
+          () => cameraSample(page),
+          signal,
+        ),
+      });
     } else {
       const deadline = performance.now() + segment.holdMs;
       if (segment.drainHistoryAtMs !== undefined) {
@@ -212,19 +491,36 @@ async function captureRoute(page: Page, options: Options, out: string, signal: A
       }
       await delay(deadline - performance.now(), signal);
     }
-    const end = await mark(page, `su-perf:${name}:end`);
-    if (keys.length) {
+    const { memory, ...end } = await mark(page, `su-perf:${name}:end`, turnRoute);
+    if (turn)
+      console.log(`  ${name}: ${turn.observedDeg.toFixed(1)}° in ${Math.round(turn.wallMs)} ms`);
+    else if (isMovement(keys)) {
       const distance =
         start.position && end.position
           ? Math.hypot(end.position.x - start.position.x, end.position.z - start.position.z)
           : null;
       console.log(`  ${name}: ${distance?.toFixed(2) ?? 'unavailable'} m`);
     }
-    windows.push({ name, keys, requestedMs: segment.holdMs, keyHoldWallMs, start, end });
+    windows.push({
+      name,
+      keys,
+      requestedMs: segment.holdMs,
+      keyHoldWallMs,
+      start,
+      end,
+      ...(turn ? { turn } : {}),
+      ...(turnRoute ? { memory } : {}),
+    });
+    if (name === 'settle' && options.resourceDelay)
+      finishDelay = await holdResource(page, options.resourceDelay, signal);
   }
   await page.evaluate(() => window.__SU_PERF_CITY__?.stop());
   const endReport = await capture();
-  return { histories, windows, endReport };
+  const resourceDelay = (await finishDelay?.()) ?? null;
+  const visual = [];
+  for (const { window, frames } of visuals)
+    visual.push({ window, frames: await checkTurnVisuals(page, frames) });
+  return { histories, windows, endReport, resourceDelay, visual };
 }
 
 export function classifyRenderer(renderer: string) {
@@ -347,6 +643,7 @@ export async function runBrowser(
     const pageCdp = await context.newCDPSession(page);
     // Xvfb without a desktop window manager cannot resize Chrome's native window.
     if (options.smoke) {
+      await pageCdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
       await pageCdp.send('Emulation.setDeviceMetricsOverride', {
         width: options.width,
         height: options.height,
@@ -423,7 +720,7 @@ export async function runBrowser(
         undefined,
         { polling: 100 },
       );
-      return captureRoute(page, options, out, signal);
+      return captureRoute(page, pageCdp, mode, options, out, signal);
     })().catch(async (error) => {
       await cpu?.finish();
       throw error;
@@ -507,7 +804,7 @@ export async function runBrowser(
       )
     )
       issues.add('reference-host-mismatch');
-    if (host.refreshHz !== 60) issues.add('refresh-mismatch');
+    if (host.refreshHz !== options.refreshHz) issues.add('refresh-mismatch');
     if (host.ac !== true) issues.add('ac-power-unverified');
     if (
       host.displayWidth !== 1920 ||
@@ -527,7 +824,7 @@ export async function runBrowser(
     if (
       options.quality !== rendering.quality ||
       options.route.url.initialZoom !== rendering.camera.zoom ||
-      rendering.camera.mode !== 'overview' ||
+      rendering.camera.mode !== (options.route.camera ?? 'overview') ||
       !passport.timeFixed ||
       options.route.url.time !== rendering.hour
     )
@@ -559,8 +856,32 @@ export async function runBrowser(
       endReport.publication.layoutRevision !== stand.info.layoutRevision
     )
       issues.add('publication-changed');
-    const passes = measured.windows.filter((w) => w.keys.length);
+    const passes = measured.windows.filter((w) => isMovement(w.keys));
     if (passes.some((p) => (p.distanceM ?? 0) < 1)) issues.add('distance-short');
+    for (const { name, turn, distanceM } of measured.windows) {
+      if (!turn) continue;
+      const tolerance = turn.start.mode === 'first-person' ? 1 : 12;
+      if (Math.abs(turn.observedDeg - turn.targetDeg) > tolerance || (distanceM ?? Infinity) > 0.25)
+        issues.add('turn-path-mismatch');
+      if (turn.corrections && /^turn/.test(name)) issues.add('turn-input-interrupted');
+    }
+    if (windows.some((w) => w.turn) && measured.windows.some((w) => w.coverage.aboveReadyFrames))
+      issues.add('shown-radius-exceeds-ready');
+    if (route.visual.some((w) => w.frames.some((f) => f.possibleBlankFrame)))
+      issues.add('possible-blank-frame');
+    const delayed = route.resourceDelay?.evidence;
+    if (route.resourceDelay && !delayed) issues.add('delayed-resource-not-requested');
+    else if (
+      delayed &&
+      (!delayed.releasedUtcMs ||
+        !delayed.responseUtcMs ||
+        delayed.status === null ||
+        delayed.status >= 400)
+    )
+      issues.add('delayed-resource-incomplete');
+    const resourceArrivalMs = delayed?.responseUtcMs
+      ? delayed.responseUtcMs - endReport.history.clock.timeOriginUtcMs - before.offsetMs
+      : null;
     const cpuResult = cpuData
       ? await correlateCpu(
           out,
@@ -613,11 +934,11 @@ export async function runBrowser(
       },
       render: passport,
       entry: {
+        ...measureEntry(histories, probe, joinMs, playingAtMs),
         lobbyReadyMs,
         joinMs,
         playingMs: playingAtMs,
         playingObservedMs: windows[0].start.atMs,
-        longTasks: probe?.longTasks?.filter((t) => t.startTime < playingAtMs) ?? null,
         resourceSampleAtMs: entryResources?.atMs ?? null,
         downloads: entryResources?.fields.downloads ?? null,
         cacheHits: entryResources?.fields.cacheHits ?? null,
@@ -630,6 +951,19 @@ export async function runBrowser(
             }
           : null,
       },
+      delayedResource: route.resourceDelay && {
+        ...route.resourceDelay,
+        responsePageMs: resourceArrivalMs,
+        // A short HTTP-to-render window for inspecting the handoff alongside its frame IDs.
+        followingFrameIds:
+          resourceArrivalMs === null
+            ? []
+            : measured.frames
+                .filter((f) => f.atMs >= resourceArrivalMs && f.atMs < resourceArrivalMs + 2000)
+                .map((f) => f.frameId),
+      },
+      visual: route.visual,
+      nearResidency: measureNearResidency(histories, windows, measured.events),
       spawn: windows[0].start.position,
       rttMs: await page.evaluate(() => window.__SU_DEBUG__!.motion().rttMs),
       frames: measured.frames,

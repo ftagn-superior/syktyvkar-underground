@@ -1,0 +1,18 @@
+{
+  "id": "s68-ring-block-fp-turn",
+  "version": 1,
+  "world": "ring-block",
+  "url": { "initialZoom": 1, "time": 12, "weather": "clear" },
+  "camera": "first-person",
+  "quality": "standard",
+  "settleAfterPlayingMs": 4500,
+  "segments": [
+    { "name": "turn1", "look": { "yawDeg": -180 }, "holdMs": 500 },
+    { "name": "hold1", "holdMs": 3000, "visual": true },
+    { "name": "back", "look": { "yawDeg": 180 }, "holdMs": 500 },
+    { "name": "idle", "holdMs": 2500 },
+    { "name": "turn2", "look": { "yawDeg": -180 }, "holdMs": 500 },
+    { "name": "hold2", "holdMs": 3000, "visual": true },
+    { "name": "back2", "look": { "yawDeg": 180 }, "holdMs": 500 }
+  ]
+}

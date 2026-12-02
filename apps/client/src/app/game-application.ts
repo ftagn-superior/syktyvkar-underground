@@ -1212,6 +1212,11 @@ export function startGame(): void {
           ...gamepad!.diagnostics(),
         }),
         corrections: () => session.correctionHistory(),
+        perfCamera: () => view?.performanceCamera(),
+        perfMemory: () => ({
+          ...view?.performanceMemory(),
+          near: session.graphicsResidency()?.near ?? null,
+        }),
         report: () => ({
           ...diagnosticReport(session, view, graphicsLost),
           rendering: view?.renderingDiagnostics() ?? null,

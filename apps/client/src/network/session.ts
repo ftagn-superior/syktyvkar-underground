@@ -580,6 +580,9 @@ export class GameSession {
     this.graphics = graphics;
     this.ensureStreamer();
   }
+  graphicsResidency() {
+    return this.streamer?.groupResidency();
+  }
   private ensureStreamer(): void {
     this.resources ??= new VerifiedResources(this.manifest, new URL('.', this.manifestUrl!).href, {
       cache: this.verifiedBytes,

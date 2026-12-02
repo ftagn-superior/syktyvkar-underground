@@ -1,7 +1,7 @@
 import { FarGroups } from './far-groups';
 import type { CameraFrameCounts, SessionHistory } from '../diagnostics/session-history';
 import { GpuRenderTimer } from '../diagnostics/gpu-timer';
-import { RenderEffectDiagnostics } from '../diagnostics/render-effects';
+import { compiledEffectCount, RenderEffectDiagnostics } from '../diagnostics/render-effects';
 import { rayBoundsDistance, type GraphicsProjection } from '../streaming/graphics-plan';
 import type { GraphicsGroup, Bounds } from '@su/contracts';
 import { Ray } from '@babylonjs/core/Culling/ray';
@@ -955,6 +955,25 @@ export class WorldView {
     );
   }
   private geometryPeak = { geometryBytes: 0, triangles: 0, cpuArrayEstimate: 0 };
+  performanceCamera() {
+    return {
+      mode: this.firstPerson ? ('first-person' as const) : ('overview' as const),
+      yaw: this.yaw,
+      azimuth: this.cameraAngle,
+      pitch: this.pitch,
+      backdrop: this.scene.clearColor.toHexString().slice(0, 7),
+    };
+  }
+  performanceMemory() {
+    const { glbPooledBatches, treePooledBatches } = this.buildings.aggregateDiagnostics();
+    return {
+      geometryPeak: { ...this.geometryPeak },
+      compiledEffects: compiledEffectCount(this.engine),
+      shadowPins: 0,
+      glbPooledBatches,
+      treePooledBatches,
+    };
+  }
   private shadowSubmittedIndices = 0;
   recordGraphicsResidency(): void {
     const sample = this.geometryDiagnostics();

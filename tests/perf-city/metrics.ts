@@ -1,9 +1,15 @@
 import type { SessionHistory } from '../../apps/client/src/diagnostics/session-history.js';
+import type { WorldView } from '../../apps/client/src/rendering/world-view.js';
 
 export type History = ReturnType<SessionHistory['snapshot']>;
 export type Observation = History['events']['records'][number];
 export type Position = { x: number; y: number; z: number };
 export type Marker = { atMs: number; utcMs: number; position: Position | null };
+export type CameraSample = ReturnType<WorldView['performanceCamera']>;
+export type MemorySample = Partial<ReturnType<WorldView['performanceMemory']>> & {
+  jsHeapBytes: number | null;
+  near: number | null;
+};
 export type Window = {
   name: string;
   derivedFrom?: string;
@@ -12,7 +18,18 @@ export type Window = {
   keys: string[];
   requestedMs: number;
   keyHoldWallMs: number | null;
+  turn?: {
+    targetDeg: number;
+    observedDeg: number;
+    wallMs: number;
+    corrections?: number;
+    start: CameraSample;
+    end: CameraSample;
+  };
+  memory?: MemorySample | null;
 };
+export const isMovement = (keys: string[]) => keys.some((key) => /^Key[WASD]$/.test(key));
+export const isPass = (window: Window) => window.keys.length > 0 || !!window.turn;
 export type GpuStatus =
   | 'valid'
   | 'notIssued'
@@ -488,7 +505,7 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
             window.end.position.z - window.start.position.z,
           )
         : null;
-    const moving = window.keys.length
+    const moving = isMovement(window.keys)
       ? rows.filter((row) => !pauses.some((p) => inside(row.atMs, p)))
       : null;
     const gpu = probe && {
@@ -499,7 +516,7 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
     return {
       ...window,
       distanceM,
-      movingMs: window.keys.length
+      movingMs: isMovement(window.keys)
         ? Math.max(0, span.endMs - span.startMs - sum(clippedPauses.map((p) => p.ms)))
         : 0,
       frames: {
@@ -575,6 +592,22 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
         spans: clippedPauses,
       },
       shadow: shadowDelta(samples, span),
+      coverage: {
+        aboveReadyFrames: rows.filter(
+          (f) =>
+            f.shownRadius !== null &&
+            f.readyRadius !== null &&
+            f.shownRadius > f.readyRadius + 0.001,
+        ).length,
+        maxDropM: stats(
+          rows.flatMap((f) => {
+            const previous = framesById.get(f.frameId - 1)?.shownRadius;
+            return f.shownRadius == null || previous == null
+              ? []
+              : [Math.max(0, previous - f.shownRadius)];
+          }),
+        ).max,
+      },
       effectEvents: events.filter(
         (event) => event.name === 'render.effect' && inside(event.atMs, span),
       ),
@@ -608,3 +641,62 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
 
 export type Measurements = ReturnType<typeof measure>;
 export type Passage = Measurements['windows'][number];
+
+export function measureNearResidency(
+  histories: History[],
+  windows: Window[],
+  events: Observation[],
+) {
+  const groups = [
+    ...windows.map((w) => w.memory?.near),
+    ...histories.flatMap((h) =>
+      h.samples.records
+        .filter((record) => record.name === 'network.sample')
+        .map((record) =>
+          typeof record.fields.nearGroups === 'number' ? record.fields.nearGroups : null,
+        ),
+    ),
+  ];
+  // The handoff event counts retained near members (placements), not representations.
+  const members = events.map(({ fields }) =>
+    typeof fields.nearResident === 'number' ? fields.nearResident : null,
+  );
+  return { nearGroupPeak: stats(groups).max, nearMemberPeak: stats(members).max };
+}
+
+export function measureEntry(
+  histories: History[],
+  probe: Probe | null,
+  join: number,
+  playing: number,
+) {
+  const marker = (atMs: number) => ({ atMs, utcMs: 0, position: null });
+  const frames = matchFrames(
+    histories,
+    [
+      {
+        name: 'entry',
+        keys: [],
+        requestedMs: 2000,
+        keyHoldWallMs: null,
+        start: marker(playing),
+        end: marker(playing + 2000),
+      },
+    ],
+    probe,
+  );
+  const longTasks =
+    probe?.longTasks?.filter(
+      ({ startTime, duration }) => startTime < playing && startTime + duration > join,
+    ) ?? null;
+  return {
+    joinToPlayingMs: playing - join,
+    longTasks,
+    longTaskMaxMs: longTasks ? stats(longTasks.map((task) => task.duration)).max : null,
+    firstTwoSeconds: {
+      rafIntervalMs: stats(frames.map((frame) => frame.rafIntervalMs)),
+      intervalMs: stats(frames.map((frame) => frame.intervalMs)),
+      renderSubmitMs: stats(frames.map((frame) => frame.renderSubmitMs)),
+    },
+  };
+}

@@ -13,6 +13,7 @@ import { GraphicsCoverage, type GroupCoverage } from './coverage';
 import type {
   DiagnosticFields,
   DiagnosticSpan,
+  GroupLevelCause,
   PlanningCounts,
   PlanningReason,
   SessionHistory,
@@ -47,6 +48,7 @@ export interface FarGroupView {
 type GroupPreparationRequest = PreparationRequest & {
   gateWaitMs?: number;
   preemptionReported?: boolean;
+  levelCause?: GroupLevelCause;
 };
 type Prepared = {
   group: GraphicsGroup;
@@ -62,6 +64,7 @@ type State = {
   group: GraphicsGroup;
   selection: GroupSelection;
   wanted?: GraphicsLevel;
+  levelCause?: GroupLevelCause;
   current?: Prepared;
   pending?: Prepared;
   activation?: NearActivation;
@@ -78,6 +81,7 @@ type GroupSelection = {
   pinned: boolean;
   wanted: boolean;
   level: GraphicsLevel | undefined;
+  cause: GroupLevelCause;
 };
 
 function held(state: State | undefined): boolean {
@@ -90,31 +94,33 @@ function held(state: State | undefined): boolean {
 }
 
 function evaluateGroup(
-  group: GraphicsGroup,
   coverage: GroupCoverage,
   pinnedByPlayer: boolean,
   pinnedByEditor: boolean,
   previous?: State,
 ): GroupSelection {
-  const pinned = coverage.cameraPinned || pinnedByPlayer || pinnedByEditor;
+  const pin = pinnedByPlayer
+    ? 'player-pin'
+    : coverage.cameraPinned
+      ? 'camera-pin'
+      : pinnedByEditor
+        ? 'editor-pin'
+        : undefined;
+  const pinned = !!pin;
   const wanted = pinned || coverage.preload || (coverage.retain && held(previous));
-  const level = !wanted
-    ? undefined
-    : pinned
-      ? 'near'
-      : graphicsLevel(
-          group.bounds,
-          coverage.projection!,
-          [],
-          previous?.wanted ?? previous?.current?.level,
-        );
+  const choice: Pick<GroupSelection, 'level' | 'cause'> = !wanted
+    ? { level: undefined, cause: 'unwanted' }
+    : pin
+      ? { level: 'near', cause: pin }
+      : graphicsLevel(coverage.projection!, previous?.wanted ?? previous?.current?.level);
   return {
     visible: coverage.visible,
     preload: coverage.preload,
     retained: coverage.retain,
     pinned,
     wanted,
-    level,
+    level: choice.level,
+    cause: choice.cause,
   };
 }
 type NearEntry = {
@@ -212,9 +218,10 @@ export class GroupGraphics {
   // Owner-cell definitions are immutable after loading. Asset versions are compared separately.
   private readonly nearSignatures = new WeakMap<BuildingInstance, string>();
   private readonly activePreparations = new Set<PreparationRequest>();
+  private readonly levelChanges: NonNullable<PlanningCounts['levelChanges']> = {};
   private readonly preparationSlots = new Map<
     AbortController,
-    { state: State; startedAt: number }
+    { state: State; startedAt: number; request?: GroupPreparationRequest }
   >();
   peakSwapMs = 0;
   peakPreparationMs = 0;
@@ -395,13 +402,12 @@ export class GroupGraphics {
     const id = group.groupId;
     let s = this.states.get(id);
     const selection = evaluateGroup(
-      group,
       this.cameraCoverage.group(id),
       this.playerPins.has(id),
       editor?.has(id) ?? false,
       s,
     );
-    const { wanted, level } = selection;
+    const { wanted, level, cause } = selection;
     if (!s) {
       if (!wanted) return;
       s = { group, selection, gateSince: this.gateSinceWithoutState.get(id) };
@@ -413,8 +419,14 @@ export class GroupGraphics {
       const wasHeld = held(s);
       const reason = level ? 'level-changed' : 'unwanted';
       s.wanted = level;
+      s.levelCause = cause;
+      this.levelChanges[cause] = (this.levelChanges[cause] ?? 0) + 1;
       if (this.diagnosticHistory)
         s.requestedAt = level && s.current?.level !== level ? this.clock() : undefined;
+      if (s.controller && !s.controller.signal.aborted && reason === 'level-changed') {
+        const request = this.preparationSlots.get(s.controller)?.request;
+        if (request) request.levelCause = cause;
+      }
       abortPreparation(s.controller, reason, this.clock);
       this.cancelPrepared(s.pending, reason);
       s.pending = undefined;
@@ -532,7 +544,6 @@ export class GroupGraphics {
     const controller = new AbortController();
     s.controller = controller;
     const started = this.clock();
-    this.preparationSlots.set(controller, { state: s, startedAt: started });
     const generation = this.generation,
       context = this.context,
       level = s.wanted!;
@@ -546,6 +557,7 @@ export class GroupGraphics {
           gateWaitMs: s.gateSince === undefined ? undefined : started - s.gateSince,
         }
       : undefined;
+    this.preparationSlots.set(controller, { state: s, startedAt: started, request });
     void this.prepare(context, s.group, level, controller.signal, request)
       .then((p) => {
         if (controller.signal.aborted || !live() || s.wanted !== level)
@@ -619,6 +631,7 @@ export class GroupGraphics {
             gateWaitMs: request.gateWaitMs,
             ...trace?.finish(ended),
             ...cancelled,
+            levelCause: cancelled?.abortReason === 'level-changed' ? request.levelCause : undefined,
             ...(failureCode === 'SHARED_ABORT' && !cancelled
               ? { abortReason: 'shared-abort', wastedMs: ended - started }
               : undefined),
@@ -1135,6 +1148,7 @@ export class GroupGraphics {
         to: s.pending?.level ?? null,
         stage: s.pending ? 'commit' : 'release',
         tier: request?.tier,
+        levelCause: from === 'near' && s.pending?.level === 'far' ? s.levelCause : undefined,
         preparedToAttachMs: s.pending ? started - s.pending.preparedAt : undefined,
       };
       const stages: DiagnosticFields = {};
@@ -1223,7 +1237,6 @@ export class GroupGraphics {
     const work = groups.flatMap((group) => {
       const old = this.states.get(group.groupId);
       const selection = evaluateGroup(
-        group,
         coverage.group(group.groupId),
         playerPins.has(group.groupId),
         editor?.has(group.groupId) ?? false,
@@ -1240,6 +1253,7 @@ export class GroupGraphics {
         group,
         selection,
         wanted: level,
+        levelCause: selection.cause,
         releaseAt,
         pending: undefined,
         activation: undefined,
@@ -1483,7 +1497,11 @@ export class GroupGraphics {
     });
   }
   planningCounters(): Readonly<PlanningCounts> {
-    return { ...this.planning, reasons: { ...this.planning.reasons } };
+    return {
+      ...this.planning,
+      reasons: { ...this.planning.reasons },
+      levelChanges: { ...this.levelChanges },
+    };
   }
   /** Full reference evaluation using the published camera revision and the old margin tests. */
   debugSelectionMismatches(): string[] {
@@ -1521,13 +1539,7 @@ export class GroupGraphics {
       };
       const cached = this.cameraCoverage.group(id);
       const state = this.states.get(id);
-      const expected = evaluateGroup(
-        group,
-        reference,
-        players.has(id),
-        editor?.has(id) ?? false,
-        state,
-      );
+      const expected = evaluateGroup(reference, players.has(id), editor?.has(id) ?? false, state);
       if (
         reference.visible !== cached.visible ||
         reference.preload !== cached.preload ||

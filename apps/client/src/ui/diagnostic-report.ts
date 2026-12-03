@@ -214,6 +214,9 @@ export function diagnosticReport(
     preparations: data.preparations,
     metrics: {
       connection: data.connection,
+      streamingGate: data.streamingGate,
+      waitReason: data.waitReason ?? null,
+      waitMs: data.waitMs,
       playerCount: data.playerCount,
       occupancy: data.occupancy,
       rttMs: data.rttMs,

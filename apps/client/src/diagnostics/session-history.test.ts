@@ -76,6 +76,10 @@ describe('real-session diagnostic history contract', () => {
       'shownRadius',
       'readyRadius',
       'reconcileGateElapsedMs',
+      'waitReason',
+      'areaPlan',
+      'moving',
+      'nearCommits',
     ]);
     expect(frame.samples[0].slice(0, frame.columns.indexOf('planningEarlyElapsedMs'))).toEqual([
       1,
@@ -420,6 +424,7 @@ describe('real-session diagnostic history contract', () => {
       diagnosticEvaluations: 4,
       planningMismatches: 0,
       reasons: { camera: 1, playerPins: 1, privatePayload: 'PRIVATE' },
+      levelChanges: { 'player-pin': 1, invisible: 2, privatePayload: 'PRIVATE' },
       secret: 'PRIVATE',
     };
     r.history.sample('network.sample', { planning }, 0);
@@ -427,6 +432,7 @@ describe('real-session diagnostic history contract', () => {
     planning.groupEvaluations++;
     const exported = r.history.snapshot().samples.records[0].fields.planning;
     expect(exported?.reasons).toEqual({ camera: 1, playerPins: 1 });
+    expect(exported?.levelChanges).toEqual({ 'player-pin': 1, invisible: 2 });
     expect(exported?.groupEvaluations).toBe(4);
     expect(JSON.stringify(exported)).not.toContain('PRIVATE');
   });

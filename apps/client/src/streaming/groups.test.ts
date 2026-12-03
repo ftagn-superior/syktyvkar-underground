@@ -1611,16 +1611,26 @@ describe('group streaming lifecycle', () => {
     expect(f.far.size).toBe(2);
     f.stream.dispose();
   });
-  it('uses CSS-pixel hysteresis, offscreen far and independent player pins', () => {
-    const bounds = { min: { x: 0, y: 0, z: 0 }, max: { x: 125, y: 20, z: 125 } },
-      projection = { pixels: 280, visible: true, nearPlane: false };
-    expect(graphicsLevel(bounds, projection, [], 'near')).toBe('near');
-    expect(graphicsLevel(bounds, projection, [], 'far')).toBe('far');
-    expect(graphicsLevel(bounds, { ...projection, visible: false }, [], 'near')).toBe('far');
-    expect(
-      graphicsLevel(bounds, { ...projection, visible: false }, [{ x: -59, y: 0, z: 0 }], 'far'),
-    ).toBe('near');
-    expect(graphicsLevel(bounds, { ...projection, nearPlane: true }, [])).toBe('near');
+  it('records the projection decision including CSS-pixel hysteresis and offscreen far', () => {
+    const projection = { pixels: 280, visible: true, nearPlane: false };
+    expect(graphicsLevel(projection, 'near')).toEqual({ level: 'near', cause: 'pixels-hold' });
+    expect(graphicsLevel(projection, 'far')).toEqual({ level: 'far', cause: 'pixels-hold' });
+    expect(graphicsLevel({ ...projection, visible: false }, 'near')).toEqual({
+      level: 'far',
+      cause: 'invisible',
+    });
+    expect(graphicsLevel({ ...projection, nearPlane: true })).toEqual({
+      level: 'near',
+      cause: 'near-plane',
+    });
+    expect(graphicsLevel({ ...projection, pixels: 321 })).toEqual({
+      level: 'near',
+      cause: 'pixels-promote',
+    });
+    expect(graphicsLevel({ ...projection, pixels: 239 }, 'near')).toEqual({
+      level: 'far',
+      cause: 'pixels-demote',
+    });
   });
   it('prepares a newly occupied owner before adoption and transfers unchanged near instances', async () => {
     const f = fixture();

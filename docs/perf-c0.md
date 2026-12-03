@@ -167,8 +167,9 @@ disjoint считается невалидным. Значение малень�
   `timerSupported` и пустой список ошибок браузера.
 - Стенд ожидает ≥60 корректных результатов и покрытие ≥25% на окно при
   отсутствии context loss, query errors, conflicts, disjoint и просрочек.
-  Один таймер держит один незавершённый запрос. Busy-пропуски открыто показаны
-  в результате и объясняют отличие покрытия от профайлера perf-city. Если
+  Для `frame` доступны до 32 незавершённых запросов. В прямых окнах
+  `default-clear` и `cloud-group` используется по одному. Busy-пропуски
+  показаны в результате. Если
   покрытие или число сэмплов меньше, GPU Δ не публикуется для этого окна.
   Сохраняйте принятые и пропущенные интервалы вместе с частотой RAF.
 - Снимки команд должны совпасть вне выбранной абляции, а число draw calls
@@ -215,3 +216,90 @@ pnpm perf:c0 --suite c0 --world-dir "$worldDir" --serve --out output/perf-c0/t48
    тоже исключено. Прокси не оценивает число вызовов фрагментного шейдера
    или стоимость в мс. Capture выполняйте в отдельном проходе, чтобы
    инспектор и чтение WebGL-state не влияли на GPU-сэмплы.
+
+## Дозамер terrain в standard на T480
+
+Один сеанс Gemini до 45 минут с подготовкой. В него входят два повтора
+`standard` на одном авторском `ring-block` от №92. Последняя серия Gemini
+подтвердила эту публикацию в `t480-c0/run.json` и `t480-effects/run.json`.
+Стенд основан на head №93 `22dfdfc6be870be680f5ad841726bd8f4b4a3181`
+поверх рендера №92 `61660e4d562d0535b7d7b3a984396c397e93ecc1`.
+[Паспорта предыдущей серии T480](https://multica.ftagn.xyz/api/attachments/01a23ca1-9f53-7b3d-9a34-2cdeb5511c28/download)
+
+```powershell
+$renderBase = '61660e4d562d0535b7d7b3a984396c397e93ecc1'
+$benchBase = '22dfdfc6be870be680f5ad841726bd8f4b4a3181'
+$worldDir = (Resolve-Path ".\output\perf-city\builds\$renderBase\dist\worlds\ring-block").Path
+$manifest = Join-Path $worldDir 'manifest.json'
+if ((Get-FileHash $manifest -Algorithm SHA256).Hash -ne '1e1557af58025ab48760ece0a0159c17db43f96bf043be89b0b5cfbc499018b8') {
+  throw 'Use the authored publication from the previous T480 run'
+}
+
+git fetch origin refs/heads/perf/s66-standard-terrain:refs/remotes/origin/perf/s66-standard-terrain
+$head = (git rev-parse origin/perf/s66-standard-terrain).Trim()
+$head  # Сверьте полный SHA из handoff в S-66.
+if ((git rev-parse "${head}^").Trim() -ne $benchBase) { throw 'Unexpected benchmark base' }
+git worktree add --detach ..\su-c0-standard $head
+Set-Location ..\su-c0-standard
+pnpm install --frozen-lockfile
+git status --porcelain
+pnpm perf:c0 --suite standard --world-dir "$worldDir" --out output/perf-c0/t480-standard-terrain
+```
+
+Для всех окон используется `mapVersion`
+`83683b13d96f8a8a6f614dd67d2c314e3cba5d02424660d1dff9f250cd04cdc7`
+и хеш манифеста из команды. Условия предыдущего сеанса — питание от сети,
+60 Гц, поддерживаемый Chrome и аппаратный ANGLE Intel UHD Graphics 620
+Direct3D11. До замера дайте хосту 2 минуты без нагрузки. Сверьте в
+`run.json` SHA, чистоту checkout, хеш публикации, реальные параметры хоста
+и `frameQueryCapacity: 32`.
+
+В `standard/passport.json` ожидаются `overview`, z3, target (45, 0, 35),
+azimuth π/4, `time: 12` и нулевые интенсивности погоды. Буфер и viewport
+1920×1080, DPR 1, hardware scaling 1, canvas AA включён. `quality: standard`,
+`lights: true`, `shadows: true`, `pipeline.enabled: true`, `hdr: true`,
+`textureType: 2` (half-float), `samplesRequested: 4`, `samples: 4`.
+Графика должна достичь фоновой готовности и полного видимого радиуса
+в течение 1,2 с перед остановкой стриминга. После этого камера и набор
+резидентных групп зафиксированы.
+
+На локальной Linux-публикации `f6005433356dd6a50bec73aa962260f45b2ec9e0b0bf1f9d16e099858917e922`
+эта точка дала 10 near и 2 far draw calls. Оба дальних тайла
+(`group-13_8` и `group-14_7`) проходят отсечение по габаритной сфере,
+а их геометрия лежит за границей фрустума. Дельта `terrain-far` здесь
+показывает вклад этих отправленных за пределами кадра тайлов. При z3 и
+1080p у всех групп с рельефом на локальной публикации горизонтальная
+проекция полного габарита составляет от 900 px при любом азимуте.
+Порог повышения LOD — 320 px, поэтому видимые группы переходят в near.
+На T480 используйте фактические команды из захвата авторской
+Windows-публикации.
+
+Порядок первого повтора — baseline → `terrain` → `terrain-near` →
+`terrain-far` → baseline. Во втором порядок выключений обратный.
+Перед каждым окном стенд прогревает вариант 1,8 с и собирает кадры 5 с.
+Сначала проверяются draw calls всего рельефа, затем отдельно
+`ground-*:static` и части `ground` в HLOD. Если far не даёт ни одной
+команды baseline, строка получает `inactive` и окно для неё пропускается.
+Сравнивайте дельты трёх вариантов по отдельности.
+
+Таймер охватывает весь установившийся кадр. Пул отправляет один
+невложенный GPU-запрос на кадр и забирает готовые результаты в порядке
+очереди. Незавершённые запросы дочитываются вне измеряемого окна с
+таймаутом 5 с. В `standard` отдельный кадр перестройки статической карты
+снимается до прогрева при каждом переключении. Стенд сравнивает порядок
+и состав остальных команд в обычном кадре и в кадре перестройки карты.
+`Static shadow draws on → off (untimed refresh)` показывает только
+целевые команды статической карты из этого захвата. В таймере уже
+работает кэшированная карта, `timedStaticRefreshes` должен быть равен 0.
+Проходы тени и рельефа входят в дельту кадра в той мере, в которой они
+работают в установившемся кадре.
+
+Публикуйте `summary.md` с draw calls и треугольниками, GPU/RAF p50/p95,
+числом сэмплов, покрытием, дрейфом baseline и знаком дельты в обоих повторах.
+Нужны ≥60 результатов и ≥25% покрытия на окно, ноль disjoint, lost и
+ошибок, а также дрейф между baseline ≤10%. При недостаточной выборке
+повторите ту же серию с `--sample-ms 12000` в новый каталог в пределах
+лимита. Сохраните `run.json`, `standard/passport.json`, оба
+`capture-*.json`, сырые окна и `standard-browser-errors.json`.
+Три дельты считаются от среднего p50 соответствующей пары baseline.
+`--suite all` по-прежнему запускает прежние `c0` и `effects`.

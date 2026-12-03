@@ -4,16 +4,27 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { Constants } from '@babylonjs/core/Engines/constants';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { validateWorldManifest } from '../../packages/contracts/src/index';
 import { locateChrome } from '../perf-city/browser';
 import { inspectHost } from '../perf-city/host';
-import { bracketDelta, distribution, layerOrder, layers, type Scenario } from './metrics';
+import { FRAME_QUERY_CAPACITY } from './frame-queries';
+import {
+  bracketDelta,
+  distribution,
+  layerOrder,
+  matchesLayer,
+  scenarioLayers,
+  standardTarget,
+  type Scenario,
+  type Variant,
+} from './metrics';
 import type { PassBench } from './scene';
 
 const usage =
-  'pnpm perf:c0 [--suite c0|effects|all] [--world-dir dist/worlds/ring-block] [--chrome path]\n' +
+  'pnpm perf:c0 [--suite c0|effects|standard|all] [--world-dir dist/worlds/ring-block] [--chrome path]\n' +
   '  [--out path] [--sample-ms 5000] [--load-timeout-ms 180000] [--software --smoke] [--serve]';
 const { values } = parseArgs({
   args: process.argv.slice(2),
@@ -35,9 +46,10 @@ if (values.help) {
   process.exit(0);
 }
 const suite = values.suite;
-if (suite !== 'c0' && suite !== 'effects' && suite !== 'all') throw new Error(usage);
-const width = values.smoke ? 320 : 1440;
-const height = values.smoke ? 200 : 900;
+if (suite !== 'c0' && suite !== 'effects' && suite !== 'standard' && suite !== 'all')
+  throw new Error(usage);
+const fullViewport = suite === 'standard' ? [1920, 1080] : [1440, 900];
+const [width, height] = values.smoke ? [320, suite === 'standard' ? 180 : 200] : fullViewport;
 const timeout = Number(values['load-timeout-ms']);
 if (!Number.isInteger(timeout) || timeout < 1000) throw new Error('Invalid load timeout');
 const sampleMs = Number(values['sample-ms'] ?? (values.smoke ? 650 : 5000));
@@ -96,10 +108,11 @@ const address = server.address();
 if (!address || typeof address === 'string') throw new Error('Fixture did not bind to loopback');
 const origin = 'http://127.0.0.1:' + address.port;
 const scenarios: Scenario[] = suite === 'all' ? ['c0', 'effects'] : [suite];
+const zoom = { c0: '1', effects: '4', standard: '3' };
 const url = (scenario: Scenario, capture: boolean) => {
   const query = new URLSearchParams({
     scenario,
-    initialZoom: scenario === 'c0' ? '1' : '4',
+    initialZoom: zoom[scenario],
     timeout: String(timeout),
     capture: capture ? '1' : '0',
   });
@@ -111,31 +124,44 @@ type Result = ReturnType<typeof summarize>;
 type Block = {
   name: Scenario;
   baseline: PassBench['baseline'];
+  baselineShadowRefresh: PassBench['baselineShadowRefresh'];
   passport: PassBench['passport'];
+  browserErrors: string[];
   trials: (Result & { repeat: number })[];
 };
 
-const measuredLayers = (scenario: Scenario) =>
-  scenario === 'c0'
-    ? layers
-    : layers.filter((layer) => layer !== 'sky-clear' && layer !== 'terrain');
+function withoutLayer(inventory: Block['baseline'], variant: Variant) {
+  return inventory.commands
+    .filter((command) => !('api' in command) || !matchesLayer(command, variant))
+    .map((command) =>
+      variant === 'sky-clear' && 'color' in command && command.target === 0
+        ? { ...command, color: false }
+        : command,
+    );
+}
 
-function summarize(trial: Trial, hardware: boolean, baseline: Block['baseline']) {
+function staticShadowDraws(inventory: Block['baselineShadowRefresh'], variant: Variant) {
+  return inventory?.commands.filter(
+    (c) => 'api' in c && c.shadow === 'static' && matchesLayer(c, variant),
+  ).length;
+}
+
+function summarize(trial: Trial, hardware: boolean, block: Block) {
   const frames = trial.timestamps;
   const gpu = distribution(trial.gpu.map(({ ms }) => ms));
   const draws = distribution(frames.map((f) => f.drawCalls));
   const triangles = distribution(frames.map((f) => f.activeIndices / 3));
   const raf = distribution(frames.slice(1).map((f, index) => f.atMs - frames[index].atMs));
   const coverage = trial.requestedIntervals ? gpu.n / trial.requestedIntervals : 0;
-  const expectedCommands = baseline.commands
-    .filter((command) => !('api' in command) || command.layer !== trial.variant)
-    .map((command) =>
-      trial.variant === 'sky-clear' && 'color' in command && command.target === 0
-        ? { ...command, color: false }
-        : command,
-    );
+  const expectedCommands = withoutLayer(block.baseline, trial.variant);
   const commandInvariant =
     JSON.stringify(expectedCommands) === JSON.stringify(trial.inventory.commands);
+  const shadowInvariant =
+    trial.timedStaticRefreshes === 0 &&
+    !trial.inventory.commands.some((c) => 'api' in c && c.shadow === 'static') &&
+    JSON.stringify(
+      block.baselineShadowRefresh && withoutLayer(block.baselineShadowRefresh, trial.variant),
+    ) === JSON.stringify(trial.shadowRefresh?.commands ?? null);
   const drawInvariant =
     draws.min === draws.max && draws.min === expectedCommands.filter((c) => 'api' in c).length;
   const constraints = [
@@ -160,6 +186,7 @@ function summarize(trial: Trial, hardware: boolean, baseline: Block['baseline'])
       ? []
       : ['GPU query loss or disjoint']),
     ...(commandInvariant ? [] : ['command stream changed outside the selected layer']),
+    ...(shadowInvariant ? [] : ['unexpected static shadow refresh or draw stream']),
     ...(drawInvariant ? [] : ['draw counter disagrees with command capture']),
   ];
   return {
@@ -171,10 +198,11 @@ function summarize(trial: Trial, hardware: boolean, baseline: Block['baseline'])
     raf,
     coverage,
     busySkips: trial.queries.busySkips,
-    isolationValid: commandInvariant && drawInvariant,
+    isolationValid: commandInvariant && shadowInvariant && drawInvariant,
     valid: constraints.length === 0,
     constraints,
     inventory: trial.inventory.calls,
+    staticShadowDraws: staticShadowDraws(trial.shadowRefresh, trial.variant),
   };
 }
 
@@ -188,7 +216,8 @@ function report(blocks: Block[]) {
     'Each delta includes the interaction with the rest of the frame. Treat each layer independently.',
     '',
   ];
-  for (const { name, baseline, trials, passport } of blocks) {
+  for (const { name, baseline, baselineShadowRefresh, trials, passport, browserErrors } of blocks) {
+    const shadowColumn = name === 'standard';
     lines.push(
       '## ' + name,
       '',
@@ -205,14 +234,18 @@ function report(blocks: Block[]) {
       '| Repeat | Scope | Variant | GPU p50 / p95 (ms) | GPU n / coverage / busy | Draws / active indices ÷ 3 p50 | RAF p50 / p95 (ms) | Validity |',
       '|---|---|---|---|---|---|---|---|',
     );
-    for (const t of trials)
+    for (const t of trials) {
+      const flags = browserErrors.length ? [...t.constraints, 'browser errors'] : t.constraints;
       lines.push(
-        `| ${t.repeat} | ${t.scope} | ${t.variant} | ${f(t.gpu.p50)} / ${f(t.gpu.p95)} | ${t.gpu.n} / ${f(100 * t.coverage)}% / ${t.busySkips} | ${f(t.draws.p50)} / ${f(t.triangles.p50)} | ${f(t.raf.p50)} / ${f(t.raf.p95)} | ${t.constraints.join(', ') || 'valid'} |`,
+        `| ${t.repeat} | ${t.scope} | ${t.variant} | ${f(t.gpu.p50)} / ${f(t.gpu.p95)} | ${t.gpu.n} / ${f(100 * t.coverage)}% / ${t.busySkips} | ${f(t.draws.p50)} / ${f(t.triangles.p50)} | ${f(t.raf.p50)} / ${f(t.raf.p95)} | ${flags.join(', ') || 'valid'} |`,
       );
+    }
     lines.push(
       '',
-      '| Repeat | Layer | Baseline p50 first / last (ms) | Off p50 (ms) | Frame delta p50 (ms) | Layer commands on → off | Validity |',
-      '|---|---|---|---|---|---|---|',
+      '| Repeat | Layer | Baseline p50 first / last (ms) | Baseline drift | Off p50 (ms) | Frame delta p50 (ms) | Layer commands on → off |' +
+        (shadowColumn ? ' Static shadow draws on → off (untimed refresh) |' : '') +
+        ' Validity |',
+      '|---|---|---|---|---|---|---|' + (shadowColumn ? '---|' : '') + '---|',
     );
     for (let repeat = 1; repeat <= plan.repeats; repeat++) {
       const pair = trials.filter((t) => t.repeat === repeat && t.scope === 'frame');
@@ -220,19 +253,22 @@ function report(blocks: Block[]) {
       const last = pair.at(-1);
       const complete =
         first?.variant === 'baseline' && last?.variant === 'baseline' && pair.length > 1;
-      for (const layer of measuredLayers(name)) {
+      for (const layer of scenarioLayers[name]) {
         const off = pair.find((t) => t.variant === layer);
         if (!off) {
           if (baseline.calls[layer] === 0)
-            lines.push(`| ${repeat} | ${layer} | — | — | — | 0 | inactive in this baseline |`);
+            lines.push(
+              `| ${repeat} | ${layer} | — | — | — | — | 0 |${shadowColumn ? ' — |' : ''} inactive in this baseline |`,
+            );
           continue;
         }
         const drift =
-          first?.gpu.p50 && last?.gpu.p50
+          complete && first.gpu.p50 && last.gpu.p50
             ? Math.abs(last.gpu.p50 - first.gpu.p50) / first.gpu.p50
             : null;
         const valid =
           complete &&
+          browserErrors.length === 0 &&
           !!first.valid &&
           !!last.valid &&
           off.valid &&
@@ -241,8 +277,11 @@ function report(blocks: Block[]) {
           drift !== null &&
           drift <= 0.1;
         const delta = valid ? bracketDelta(first.gpu.p50, off.gpu.p50, last.gpu.p50) : null;
+        const shadowDraws = shadowColumn
+          ? ` ${staticShadowDraws(baselineShadowRefresh, layer) ?? '—'} → ${off.staticShadowDraws ?? '—'} |`
+          : '';
         lines.push(
-          `| ${repeat} | ${layer} | ${f(first?.gpu.p50 ?? null)} / ${f(complete ? last.gpu.p50 : null)} | ${f(off.gpu.p50)} | ${f(delta?.deltaMs ?? null)} | ${baseline.calls[layer]} → ${off.inventory[layer]} | ${valid ? 'valid' : 'see trial flags, baseline drift or isolation'} |`,
+          `| ${repeat} | ${layer} | ${f(first?.gpu.p50 ?? null)} / ${f(complete ? last.gpu.p50 : null)} | ${drift === null ? '—' : f(100 * drift) + '%'} | ${f(off.gpu.p50)} | ${f(delta?.deltaMs ?? null)} | ${baseline.calls[layer]} → ${off.inventory[layer]} |${shadowDraws} ${valid ? 'valid' : 'see trial flags, baseline drift or isolation'} |`,
         );
       }
     }
@@ -276,6 +315,7 @@ try {
         {
           revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
           dirty: !!execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim(),
+          benchmarkBase: '22dfdfc6be870be680f5ad841726bd8f4b4a3181',
           stageBase: '61660e4d562d0535b7d7b3a984396c397e93ecc1',
           mainBase: 'ac7cd7f664799e5f72d1b55e0e8a2afe589b4ace',
           browser: browser.version(),
@@ -288,6 +328,7 @@ try {
           worldDir,
           mapVersion: manifest.mapVersion,
           viewport: { width, height, dpr: 1 },
+          frameQueryCapacity: FRAME_QUERY_CAPACITY,
           plan,
           software: !!values.software,
           smoke: !!values.smoke,
@@ -315,8 +356,9 @@ try {
         });
         const info = await page.evaluate(() => {
           if (window.s66PassesError) throw new Error(window.s66PassesError);
-          const { passport, baseline, canTimeClear, canTimeCloud } = window.s66Passes!;
-          return { passport, baseline, canTimeClear, canTimeCloud };
+          const { passport, baseline, baselineShadowRefresh, canTimeClear, canTimeCloud } =
+            window.s66Passes!;
+          return { passport, baseline, baselineShadowRefresh, canTimeClear, canTimeCloud };
         });
         if (
           info.passport.framebuffer.width !== width ||
@@ -352,18 +394,55 @@ try {
             !info.baseline.calls.transparent)
         )
           throw new Error('The effects baseline must draw clouds, rain and transparency');
+        if (scenario === 'standard') {
+          const { pipeline, camera, quality, lights, shadows, time, weather } = info.passport;
+          const calls = info.baseline.calls;
+          if (
+            quality !== 'standard' ||
+            camera.mode !== 'overview' ||
+            camera.zoom !== 3 ||
+            camera.azimuth !== Math.PI / 4 ||
+            camera.target.x !== standardTarget.x ||
+            camera.target.y !== standardTarget.y ||
+            camera.target.z !== standardTarget.z ||
+            time !== 12 ||
+            Object.values(weather).some((amount) => amount !== 0) ||
+            !lights ||
+            !shadows ||
+            !pipeline.enabled ||
+            !pipeline.hdr ||
+            pipeline.samplesRequested !== 4 ||
+            pipeline.samples !== 4 ||
+            pipeline.textureType !== Constants.TEXTURETYPE_HALF_FLOAT ||
+            !info.baselineShadowRefresh?.commands.some(
+              (c) => 'api' in c && c.shadow === 'static',
+            ) ||
+            calls['terrain-near'] === 0 ||
+            calls.terrain !== calls['terrain-near'] + calls['terrain-far']
+          )
+            throw new Error(
+              'Standard did not reach its expected lit HDR, shadow and terrain state',
+            );
+        }
         const block: Block = {
           name: scenario,
           passport: info.passport,
           baseline: info.baseline,
+          baselineShadowRefresh: info.baselineShadowRefresh,
+          browserErrors: errors,
           trials: [],
         };
         blocks.push(block);
         const dir = join(out, scenario);
         await mkdir(dir);
         await writeFile(join(dir, 'capture-baseline.json'), JSON.stringify(info.baseline, null, 2));
+        if (info.baselineShadowRefresh)
+          await writeFile(
+            join(dir, 'capture-static-refresh.json'),
+            JSON.stringify(info.baselineShadowRefresh, null, 2),
+          );
         await writeFile(join(dir, 'passport.json'), JSON.stringify(info.passport, null, 2));
-        const active = measuredLayers(scenario).filter((layer) => info.baseline.calls[layer] > 0);
+        const active = scenarioLayers[scenario].filter((layer) => info.baseline.calls[layer] > 0);
         async function trial(variant: Trial['variant'], scope: Trial['scope'], repeat: number) {
           const raw = await page.evaluate(
             ({ variant, scope, warmMs, sampleMs }) =>
@@ -372,7 +451,7 @@ try {
           );
           if (variant !== 'baseline' && raw.inventory.calls[variant] !== 0)
             throw new Error('Ablated layer still submitted commands: ' + variant);
-          const result = summarize(raw, hardware, info.baseline);
+          const result = summarize(raw, hardware, block);
           const ordinal = String(block.trials.length + 1).padStart(2, '0');
           block.trials.push({ ...result, repeat });
           await writeFile(join(dir, `${ordinal}-${variant}-${scope}.json`), JSON.stringify(raw));
@@ -384,6 +463,8 @@ try {
             scope,
             `draws=${result.draws.p50} GPU n=${result.gpu.n} p50=${f(result.gpu.p50)}`,
           );
+          if (raw.queries.status === 'context-lost')
+            throw new Error('Context lost in timed window: ' + variant);
           if (!result.isolationValid) throw new Error('Draw isolation failed for ' + variant);
         }
         for (let repeat = 1; repeat <= plan.repeats; repeat++) {
@@ -399,6 +480,7 @@ try {
           join(out, scenario + '-browser-errors.json'),
           JSON.stringify(errors, null, 2),
         );
+        if (errors.length) await writeFile(join(out, 'summary.md'), report(blocks));
         await page.close();
       }
     }

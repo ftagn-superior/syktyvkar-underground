@@ -1,9 +1,10 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { coverage, type DrawingLayer, type Rect } from './metrics';
+import { coverage, type DrawingLayer, type Rect, type TerrainLod } from './metrics';
 
 type Clear = { target: number; color: boolean; depth: boolean; stencil: boolean };
+export type ShadowPass = 'static' | 'dynamic';
 type Draw = {
   api: (typeof drawApis)[number];
   target: number;
@@ -16,6 +17,8 @@ type Draw = {
   meshId: number | null;
   group: number | null;
   layer: DrawingLayer;
+  terrain?: TerrainLod;
+  shadow?: ShadowPass;
 };
 const drawApis = [
   'drawArrays',
@@ -24,13 +27,17 @@ const drawApis = [
   'drawElementsInstanced',
 ] as const;
 
-export function drawingLayer(mesh: Mesh | undefined, blend: boolean): DrawingLayer {
+function terrainLod(mesh: Mesh | undefined): TerrainLod | undefined {
+  if (mesh?.name.startsWith('ground-') && mesh.name.endsWith(':static')) return 'terrain-near';
+  if (mesh?.metadata?.gltf?.extras?.su?.partId === 'ground') return 'terrain-far';
+  return undefined;
+}
+
+function drawingLayer(mesh: Mesh | undefined, blend: boolean, lod?: TerrainLod): DrawingLayer {
   if (!mesh) return 'internal';
   if (mesh.name === 'cloud-layer') return 'cloud-deck';
   if (mesh.name.startsWith('precipitation-')) return 'precipitation';
-  // Near tiles use their placed entity name. Far tiles have the authored HLOD part ID.
-  if (mesh.name.startsWith('ground-') || mesh.metadata?.gltf?.extras?.su?.partId === 'ground')
-    return 'terrain';
+  if (lod || mesh.name.startsWith('ground-')) return 'terrain';
   return blend ? 'transparent' : 'opaque';
 }
 
@@ -53,7 +60,12 @@ export function boundsRect(mesh: Mesh, scene: Scene): Rect {
 }
 
 /** One untimed camera frame. Draw callbacks and GL queries are installed only for this capture. */
-export function captureFrame(scene: Scene, gl: WebGL2RenderingContext, render: () => void) {
+export function captureFrame(
+  scene: Scene,
+  gl: WebGL2RenderingContext,
+  render: () => void,
+  shadowPasses?: ReadonlyMap<number, ShadowPass>,
+) {
   const commands: (Clear | Draw)[] = [];
   const rectangles = new Map<number, { layer: DrawingLayer; rect: Rect }>();
   const targets = new Map<WebGLFramebuffer, number>();
@@ -74,6 +86,7 @@ export function captureFrame(scene: Scene, gl: WebGL2RenderingContext, render: (
       }),
     }));
   const restore: (() => void)[] = [];
+  const engine = scene.getEngine();
   try {
     for (const api of drawApis) {
       const original = gl[api] as (...args: number[]) => void;
@@ -83,11 +96,13 @@ export function captureFrame(scene: Scene, gl: WebGL2RenderingContext, render: (
         const mesh = drawing;
         drawing = undefined;
         const blend = gl.isEnabled(gl.BLEND);
-        const layer = drawingLayer(mesh, blend);
+        const terrain = terrainLod(mesh);
+        const shadow = shadowPasses?.get(engine.currentRenderPassId);
+        const layer = drawingLayer(mesh, blend, terrain);
         if (mesh) {
           drawnMeshes.set(mesh.uniqueId, mesh);
           // Rain/snow vertices are positioned in the shader. Their CPU bounds are not coverage.
-          if (layer !== 'precipitation' && !rectangles.has(mesh.uniqueId))
+          if (!shadow && layer !== 'precipitation' && !rectangles.has(mesh.uniqueId))
             rectangles.set(mesh.uniqueId, { layer, rect: boundsRect(mesh, scene) });
         }
         commands.push({
@@ -102,6 +117,8 @@ export function captureFrame(scene: Scene, gl: WebGL2RenderingContext, render: (
           meshId: mesh?.uniqueId ?? null,
           group: mesh?.renderingGroupId ?? null,
           layer,
+          terrain,
+          shadow,
         });
         original.apply(gl, args);
       };
@@ -133,13 +150,18 @@ export function captureFrame(scene: Scene, gl: WebGL2RenderingContext, render: (
   const calls = {
     'sky-clear': clearCalls.filter((c) => c.target === 0 && c.color).length,
     terrain: 0,
+    'terrain-near': 0,
+    'terrain-far': 0,
     'cloud-deck': 0,
     precipitation: 0,
     transparent: 0,
     opaque: 0,
     internal: 0,
   };
-  for (const draw of draws) calls[draw.layer]++;
+  for (const draw of draws) {
+    calls[draw.layer]++;
+    if (draw.terrain) calls[draw.terrain]++;
+  }
   const inventory = {
     commands,
     calls,

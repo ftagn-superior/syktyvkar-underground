@@ -1,14 +1,25 @@
+import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { Material } from '@babylonjs/core/Materials/material';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { loadWorldHeader, validateWorldManifest } from '../../packages/contracts/src/index';
 import { GpuRenderTimer } from '../../apps/client/src/diagnostics/gpu-timer';
+import { StaticShadowGenerator } from '../../apps/client/src/rendering/environment/lighting';
 import { WorldView } from '../../apps/client/src/rendering/world-view';
 import { CellStreamer } from '../../apps/client/src/streaming/cells';
 import { VerifiedResources } from '../../apps/client/src/streaming/resources';
-import { boundsRect, captureFrame } from './capture';
-import type { Scenario, Scope, Variant } from './metrics';
+import { boundsRect, captureFrame, type ShadowPass } from './capture';
+import { FrameQueryPool, type GpuSample } from './frame-queries';
+import {
+  matchesLayer,
+  scenarioLayers,
+  standardTarget,
+  type Scenario,
+  type Scope,
+  type Variant,
+} from './metrics';
 
 const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
 const fixedEpoch = Date.UTC(2026, 10, 16, 12);
@@ -46,7 +57,8 @@ function disableLightingAndPlugins(view: WorldView) {
 
 async function start() {
   const params = new URLSearchParams(location.search);
-  const scenario: Scenario = params.get('scenario') === 'effects' ? 'effects' : 'c0';
+  const requested = params.get('scenario');
+  const scenario: Scenario = requested === 'standard' || requested === 'effects' ? requested : 'c0';
   const world = await fetch('/world/manifest.json');
   if (!world.ok) throw new Error('Cannot read the benchmark world');
   const manifest = validateWorldManifest(await world.json());
@@ -61,7 +73,13 @@ async function start() {
   const gl = context;
   engine.setHardwareScalingLevel(1);
   engine.resize();
-  scene.shadowsEnabled = false;
+  if (scenario === 'standard') {
+    // Keep the game camera and streaming center fixed without adding a player or forcing LOD.
+    const target = (view as unknown as { target: Vector3 }).target;
+    target.set(standardTarget.x, standardTarget.y, standardTarget.z);
+    (scene.activeCamera as ArcRotateCamera).setTarget(target, false, false, true);
+  }
+  if (scenario !== 'standard') scene.shadowsEnabled = false;
   view.setTimeOfDay(12);
   view.setWorldTimeSource(() => fixedEpoch);
   view.setWeatherOverride({
@@ -115,8 +133,30 @@ async function start() {
       now = await frame();
     } while (now - started < ms);
   };
+  const shadowPasses = new Map<number, ShadowPass>();
+  const sun = scene.getLightByName('sun');
+  const staticShadow = scenario === 'standard' ? sun?.getShadowGenerator() : null;
+  if (scenario === 'standard') {
+    const staticMap = staticShadow?.getShadowMap();
+    const dynamicMap = sun?.getShadowGenerator(scene.activeCamera)?.getShadowMap();
+    if (!(staticShadow instanceof StaticShadowGenerator) || !staticMap || !dynamicMap)
+      throw new Error('The standard preview requires both game shadow maps');
+    shadowPasses.set(staticMap.renderPassId, 'static');
+    shadowPasses.set(dynamicMap.renderPassId, 'dynamic');
+  }
+  const takeCapture = () => captureFrame(scene, gl, render, shadowPasses);
+  const captureStaticRefresh = () => {
+    if (!(staticShadow instanceof StaticShadowGenerator)) return null;
+    const before = staticShadow.refreshes;
+    staticShadow.invalidate();
+    const capture = takeCapture();
+    if (staticShadow.refreshes !== before + 1 || staticShadow.incomplete)
+      throw new Error('Static shadow map did not complete its untimed refresh');
+    return capture;
+  };
   await warm(1800);
-  let sample = captureFrame(scene, gl, render);
+  const shadowSample = captureStaticRefresh();
+  let sample = takeCapture();
   let fadedMesh: string | null = null;
   if (scenario === 'effects' && sample.inventory.calls.transparent === 0) {
     // When the stationary preview has no natural occlusion fade, exercise one real
@@ -150,17 +190,21 @@ async function start() {
     mesh.material = material;
     fadedMesh = mesh.name;
     await warm(1800);
-    sample = captureFrame(scene, gl, render);
+    sample = takeCapture();
   }
   const enabled = new Map<Mesh, boolean>();
   const layers = new Map<Variant, Set<Mesh>>();
-  for (const draw of sample.draws) {
-    if (draw.layer === 'internal' || draw.layer === 'opaque' || draw.meshId === null) continue;
-    const mesh = sample.drawnMeshes.get(draw.meshId)!;
-    enabled.set(mesh, mesh.isVisible);
-    const meshes = layers.get(draw.layer) ?? new Set<Mesh>();
-    meshes.add(mesh);
-    layers.set(draw.layer, meshes);
+  for (const variant of scenarioLayers[scenario]) {
+    const meshes = new Set<Mesh>();
+    for (const capture of shadowSample ? [sample, shadowSample] : [sample]) {
+      for (const draw of capture.draws) {
+        if (draw.meshId === null || !matchesLayer(draw, variant)) continue;
+        const mesh = capture.drawnMeshes.get(draw.meshId)!;
+        enabled.set(mesh, mesh.isVisible);
+        meshes.add(mesh);
+      }
+    }
+    layers.set(variant, meshes);
   }
   const baselineAutoClear = scene.autoClear;
   const setVariant = (variant: Variant) => {
@@ -178,6 +222,7 @@ async function start() {
     .sort((a, b) => (a.id < b.id ? -1 : a.id === b.id ? 0 : 1));
   const passport = {
     scenario,
+    quality: diagnostics.quality,
     mapVersion: manifest.mapVersion,
     worldId: manifest.worldId,
     framebuffer: { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight },
@@ -200,6 +245,7 @@ async function start() {
     pipeline: diagnostics.pipeline,
     lights: scene.lightsEnabled,
     shadows: scene.shadowsEnabled,
+    shadowMaps: diagnostics.shadowMaps,
     disabledPlugins,
     fades: fadedMesh === null ? null : { mesh: fadedMesh, alpha: 0.5 },
     ready: {
@@ -218,9 +264,14 @@ async function start() {
 
   async function measure(variant: Variant, scope: Scope, warmMs: number, sampleMs: number) {
     setVariant(variant);
-    const capture = captureFrame(scene, gl, render);
+    // Rebuild the cached map after changing caster visibility. Only the steady frame is timed.
+    const shadowRefresh = captureStaticRefresh();
+    const capture = takeCapture();
     await warm(warmMs);
-    const timer = new GpuRenderTimer(gl, 1);
+    const beforeTimed = staticShadow instanceof StaticShadowGenerator ? staticShadow.refreshes : 0;
+    const timer = scope === 'frame' ? new FrameQueryPool(gl) : new GpuRenderTimer(gl, 1);
+    const onContextLost = () => timer.contextLost();
+    canvas.addEventListener('webglcontextlost', onContextLost);
     const originalClear = engine.clear;
     const beforeGroup =
       scope === 'cloud-group' && canTimeCloud
@@ -233,7 +284,14 @@ async function start() {
     let starts = 0;
     let hidden = false;
     const timestamps: { id: number; atMs: number; drawCalls: number; activeIndices: number }[] = [];
-    const gpu: { frameId: number; ms: number }[] = [];
+    const gpu: GpuSample[] = [];
+    function poll() {
+      if (timer instanceof FrameQueryPool) timer.poll(gpu);
+      else {
+        const sample = timer.poll();
+        if (sample) gpu.push(sample);
+      }
+    }
     function beginScope() {
       starts++;
       timer.begin(currentFrame);
@@ -250,18 +308,24 @@ async function start() {
         }
       };
     }
+    let status;
     try {
       let now = await frame();
       const started = now;
       do {
-        const sample = timer.poll();
-        if (sample) gpu.push(sample);
-        if (gl.isContextLost()) throw new Error('Context lost while timing');
+        poll();
+        if (gl.isContextLost() || timer.status === 'context-lost') {
+          onContextLost();
+          break;
+        }
         hidden ||= document.hidden;
         currentFrame++;
         if (scope === 'frame') beginScope();
-        render();
-        if (scope === 'frame') timer.end();
+        try {
+          render();
+        } finally {
+          if (scope === 'frame') timer.end();
+        }
         timestamps.push({
           id: currentFrame,
           atMs: now - started,
@@ -270,46 +334,58 @@ async function start() {
         });
         now = await frame();
       } while (now - started < sampleMs);
-      // Allow the last submitted query to resolve without drawing more timed frames.
-      for (let attempt = 0; attempt < 12; attempt++) {
-        const tail = timer.poll();
-        if (tail) {
-          gpu.push(tail);
-          break;
+      // Drain submitted queries without drawing extra frames. Pending pool entries expire.
+      if (timer instanceof FrameQueryPool) {
+        while (timer.pending) {
+          poll();
+          if (timer.pending) await new Promise((resolve) => setTimeout(resolve, 16));
         }
-        await frame();
+      } else {
+        const n = gpu.length;
+        for (let attempt = 0; attempt < 12 && timer.status === 'collecting'; attempt++) {
+          poll();
+          if (gpu.length > n) break;
+          await frame();
+        }
       }
-      return {
-        variant,
-        scope,
-        hidden,
-        requestedIntervals: starts,
-        gpu,
-        timestamps,
-        inventory: capture.inventory,
-        queries: {
-          status: timer.status,
-          busySkips: timer.busySkips,
-          disjoint: timer.disjoint,
-          expired: timer.expired,
-          lost: timer.lostQueries,
-          errors: timer.errors,
-          conflicts: timer.conflicts,
-          invalidResults: timer.invalidResults,
-        },
-        framebuffer: { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight },
-      };
+      if (gl.isContextLost()) onContextLost();
     } finally {
+      status = timer.status;
       timer.dispose();
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       engine.clear = originalClear;
       scene.onBeforeRenderingGroupObservable.remove(beforeGroup);
       scene.onAfterRenderingGroupObservable.remove(afterGroup);
     }
+    return {
+      variant,
+      scope,
+      hidden,
+      requestedIntervals: starts,
+      gpu,
+      timestamps,
+      inventory: capture.inventory,
+      shadowRefresh: shadowRefresh?.inventory ?? null,
+      timedStaticRefreshes:
+        staticShadow instanceof StaticShadowGenerator ? staticShadow.refreshes - beforeTimed : 0,
+      queries: {
+        status,
+        busySkips: timer.busySkips,
+        disjoint: timer.disjoint,
+        expired: timer.expired,
+        lost: timer.lostQueries,
+        errors: timer.errors,
+        conflicts: timer.conflicts,
+        invalidResults: timer.invalidResults,
+      },
+      framebuffer: { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight },
+    };
   }
 
   const bench = {
     passport,
     baseline: sample.inventory,
+    baselineShadowRefresh: shadowSample?.inventory ?? null,
     canTimeClear,
     canTimeCloud,
     measure,

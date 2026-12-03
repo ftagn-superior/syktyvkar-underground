@@ -114,8 +114,9 @@ export function startGame(): void {
     () => canvas.focus({ preventScroll: true }),
   );
   // ?time=14.5 fixes the visible world hour for screenshots and visual tests.
-  const fixedHour = Number.parseFloat(new URLSearchParams(location.search).get('time') ?? '');
-  const weatherOverride = parseWeatherOverride(new URLSearchParams(location.search).get('weather'));
+  const params = new URLSearchParams(location.search);
+  const fixedHour = Number.parseFloat(params.get('time') ?? '');
+  const weatherOverride = parseWeatherOverride(params.get('weather'));
   const lobbyPreview = new LobbyPreview(
     element<HTMLCanvasElement>('preview-canvas'),
     element<HTMLImageElement>('preview-fallback'),
@@ -404,7 +405,11 @@ export function startGame(): void {
     if (!session.room) worldHud.clearChat();
     syncPreview();
   }
-  const session = new GameSession(updateState, showNotice);
+  const session = new GameSession(
+    updateState,
+    showNotice,
+    params.get('streamingGate') === 'strict',
+  );
   session.onControlInterruption = pauseControls;
   session.onSpawn = () => audio.playUi('spawn');
   session.onActionFeedback = (cue) => audio.playUi(cue);
@@ -900,7 +905,6 @@ export function startGame(): void {
       await session.load();
       if (disposed) return;
       view = new WorldView(canvas, element('labels'), session.definition, quality);
-      const params = new URLSearchParams(location.search);
       view.setDiagnosticHistory(session.diagnosticHistory, {
         gpuTiming: params.get('gpuTiming') === '1',
         effects: params.get('diagnostics') === '1',
@@ -1188,7 +1192,7 @@ export function startGame(): void {
     },
     { once: true },
   );
-  if (import.meta.env.DEV || new URLSearchParams(location.search).get('diagnostics') === '1') {
+  if (import.meta.env.DEV || params.get('diagnostics') === '1') {
     Object.defineProperty(window, '__SU_DEBUG__', {
       value: Object.freeze({
         snapshot: () => structuredClone(session.diagnostics()),

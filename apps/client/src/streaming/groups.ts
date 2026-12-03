@@ -93,6 +93,10 @@ function held(state: State | undefined): boolean {
   );
 }
 
+function usable(current: Prepared | undefined): boolean {
+  return !!current && (current.level === 'near' || current.far?.active !== false);
+}
+
 function evaluateGroup(
   coverage: GroupCoverage,
   pinnedByPlayer: boolean,
@@ -201,6 +205,14 @@ export class GroupGraphics {
   private states = new Map<string, State>();
   private players: Vec3[] = [];
   private playerPins = new Set<string>();
+  private readonly nearCover = new Map<
+    string,
+    {
+      startedAt: number;
+      frameId: number | null;
+      requestedAgeMs?: number;
+    }
+  >();
   private readonly gateSinceWithoutState = new Map<string, number>();
   private readonly groupsByCell = new Map<string, string[]>();
   private readonly groupsById = new Map<string, GraphicsGroup>();
@@ -289,16 +301,83 @@ export class GroupGraphics {
     return this.preparationSlots.size;
   }
   get playerReady() {
-    return (
-      !this.enabled ||
-      [...this.playerPins].every((id) => {
-        const s = this.states.get(id);
-        return s?.current?.level === 'near' && !s.error;
-      })
-    );
+    if (!this.enabled) return true;
+    for (const id of this.playerPins) {
+      const state = this.states.get(id);
+      if (state?.current?.level !== 'near' || state.error) return false;
+    }
+    return true;
+  }
+  get playerUsable(): boolean {
+    if (!this.enabled) return true;
+    for (const id of this.playerPins) if (!usable(this.states.get(id)?.current)) return false;
+    return true;
   }
   get playerProblem() {
-    return [...this.playerPins].map((id) => this.states.get(id)?.error).find(Boolean);
+    return this.pinnedProblem(false);
+  }
+  get playerNearProblem() {
+    return this.pinnedProblem(true);
+  }
+  private pinnedProblem(hasCover: boolean): string | undefined {
+    for (const id of this.playerPins) {
+      const state = this.states.get(id);
+      if (state?.error && usable(state.current) === hasCover) return state.error;
+    }
+  }
+  *playerNearPending(): IterableIterator<string> {
+    if (!this.enabled) return;
+    for (const id of this.playerPins) {
+      const current = this.states.get(id)?.current;
+      if (current?.level === 'far' && usable(current)) yield id;
+    }
+  }
+  trackNearCover(playing: boolean): void {
+    const history = this.diagnosticHistory;
+    if (!history) return;
+    let now: number | undefined;
+    for (const [id, cover] of this.nearCover) {
+      const state = this.states.get(id);
+      const ended = !this.playerPins.has(id)
+        ? 'unpinned'
+        : state?.current?.level === 'near'
+          ? 'near'
+          : state?.error
+            ? 'error'
+            : !playing || !usable(state?.current)
+              ? 'stopped'
+              : undefined;
+      if (!ended) continue;
+      history.measure(
+        'area.near-cover',
+        cover.startedAt,
+        (now ??= this.clock()),
+        {
+          scopeId: this.diagnosticScope,
+          groupId: id,
+          ended,
+          requestedAgeMs: cover.requestedAgeMs,
+        },
+        'async-elapsed',
+        cover.frameId,
+        true,
+      );
+      this.nearCover.delete(id);
+    }
+    if (!playing) return;
+    for (const id of this.playerNearPending()) {
+      const state = this.states.get(id)!;
+      if (state.error || this.nearCover.has(id)) continue;
+      const startedAt = (now ??= this.clock());
+      this.nearCover.set(id, {
+        startedAt,
+        frameId: history.frameId,
+        requestedAgeMs:
+          state.requestedAt === undefined
+            ? undefined
+            : Math.max(0, (state.gateSince ?? startedAt) - state.requestedAt),
+      });
+    }
   }
   get lastPlayerPreparationAt(): number | undefined {
     let latest: number | undefined;
@@ -308,11 +387,12 @@ export class GroupGraphics {
     }
     return latest;
   }
-  *playerBlockers(): Iterable<PreparationBlocker> {
+  *playerBlockers(strict = true): Iterable<PreparationBlocker & { usable: boolean }> {
     if (!this.enabled) return;
     for (const id of this.playerPins) {
       const state = this.states.get(id);
-      if (state?.current?.level === 'near' && !state.error) continue;
+      const covered = usable(state?.current);
+      if (strict ? state?.current?.level === 'near' && !state.error : covered) continue;
       const stage = state?.error
         ? 'error'
         : state?.activation
@@ -326,7 +406,7 @@ export class GroupGraphics {
               : state?.controller
                 ? 'preparing'
                 : 'slot-wait';
-      yield { id, stage, requestedAt: state?.requestedAt };
+      yield { id, stage, requestedAt: state?.requestedAt, usable: covered };
     }
   }
   get canAdopt(): boolean {
@@ -1608,6 +1688,7 @@ export class GroupGraphics {
     return mismatches;
   }
   dispose() {
+    this.trackNearCover(false);
     this.generation++;
     const failures: unknown[] = [];
     const release = (action: () => void) => {

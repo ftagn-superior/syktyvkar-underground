@@ -14,6 +14,7 @@ import {
   type StaticEntityDefinition,
 } from '@su/contracts';
 import { buildWorld } from '../../../../tools/world-build/src/index.js';
+import { cityLodFixture } from '../../../../tests/fixtures/city-lod.js';
 import { CellStreamer, cellNeighborhood, circularCells, type CellGraphics } from './cells';
 import { VerifiedByteCache, VerifiedResources } from './resources';
 import { SessionHistory } from '../diagnostics/session-history';
@@ -42,6 +43,62 @@ async function until(stream: CellStreamer, predicate = () => stream.criticalRead
   }
   throw new Error(JSON.stringify(stream.diagnostics()));
 }
+
+it.each([false, true])(
+  'requires usable pins and ready physics with initial far cover=%s',
+  async (withFar) => {
+    const { publication, world } = cityLodFixture();
+    const resources = new VerifiedResources(publication.manifest, 'http://world/', {
+      fetch: async (url) =>
+        new Response(
+          publication.payloads.get(new URL(String(url)).pathname.slice(1))!.slice().buffer,
+        ),
+    });
+    let releaseNear!: () => void;
+    const near = new Promise<void>((resolve) => (releaseNear = resolve));
+    const graphics: CellGraphics = {
+      projectGraphicsGroup: () => ({ pixels: 0, visible: true, nearPlane: false }),
+      prepareFarGroup: async () => ({ activate() {}, dispose() {} }),
+      async prepareCellAssets(_manifest, ids) {
+        if (ids.includes('house')) await near;
+        return () => {};
+      },
+      retainStatic() {},
+      releaseStatic() {},
+    };
+    const stream = new CellStreamer(
+      publication.manifest,
+      resources,
+      { retainStatic() {}, releaseStatic() {} },
+      graphics,
+    );
+    const position = world.buildings[1].position;
+    try {
+      if (withFar) {
+        stream.setPreview(position);
+        await until(stream, () => stream.backgroundReady);
+      }
+      stream.setArea(position);
+      expect(stream.criticalBlockers(false).blockingCells).toBeGreaterThan(0);
+      expect(stream.movementReady).toBe(false);
+      expect(stream.criticalReady).toBe(false);
+      await until(stream, () => stream.criticalBlockers(false).blockingCells === 0);
+      expect(stream.movementReady).toBe(withFar);
+      expect(stream.criticalReady).toBe(false);
+      const blockers = stream.criticalBlockers(false);
+      expect(blockers.nearPendingGroups > 0).toBe(withFar);
+      expect(blockers.uncoveredGroups > 0).toBe(!withFar);
+      expect(blockers.blockingGroups).toBe(blockers.uncoveredGroups);
+      releaseNear();
+      await until(stream);
+      expect(stream.movementReady).toBe(true);
+    } finally {
+      releaseNear();
+      stream.dispose();
+    }
+  },
+);
+
 function fixture(clockStep = 0, packed = false, observe = false) {
   const selectedManifest = packed ? packedManifest : manifest;
   const selectedDirectory = packed ? join(directory, 'packed') : directory;
@@ -865,6 +922,7 @@ describe('live publication ownership', () => {
       );
       applied = v.stream.transition(updated.manifest, liveResources(updated, v.cache, []));
       expect(v.stream.criticalReady).toBe(false);
+      expect(v.stream.movementReady).toBe(false);
       await until(v.stream, () => !v.stream.transitioning && v.stream.backgroundReady);
       await applied;
       for (const events of [v.physicsEvents, v.graphicsEvents]) {

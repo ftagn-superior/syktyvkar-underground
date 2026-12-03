@@ -908,6 +908,46 @@ function nearFixture() {
 }
 
 describe('frame-budgeted near activation', () => {
+  it('distinguishes uncovered pins from covered near work and measures far cover until the commit', async () => {
+    const f = nearFixture();
+    const east = f.groupOf('east');
+    f.pixels.set(east.groupId, 0);
+    try {
+      f.groups.setPlayers([f.east.position]);
+      expect(f.groups.playerUsable).toBe(false);
+      expect([...f.groups.playerBlockers(false)]).toContainEqual(
+        expect.objectContaining({ id: east.groupId, usable: false }),
+      );
+      f.groups.setPlayers([]);
+      await f.prepare();
+      f.groups.pump(Infinity);
+      f.groups.setPlayers([f.east.position]);
+      await f.prepare();
+      expect(f.groups.playerReady).toBe(false);
+      expect(f.groups.playerUsable).toBe(true);
+      expect([...f.groups.playerBlockers(false)]).toEqual([]);
+      expect([...f.groups.playerNearPending()]).toEqual([east.groupId]);
+      f.groups.trackNearCover(true);
+      f.advance(18);
+      f.frame();
+      f.groups.trackNearCover(true);
+      expect(f.groups.playerReady).toBe(true);
+      expect(f.history.snapshot().transitions.records).toContainEqual(
+        expect.objectContaining({
+          name: 'area.near-cover',
+          durationMs: 18,
+          fields: expect.objectContaining({
+            groupId: east.groupId,
+            ended: 'near',
+            requestedAgeMs: 0,
+          }),
+        }),
+      );
+    } finally {
+      f.dispose();
+    }
+  });
+
   it('prioritizes the player gate and records the one operation that crosses the deadline', async () => {
     const f = nearFixture();
     const east = f.groupOf('east');
@@ -1303,6 +1343,10 @@ describe('near reconcile', () => {
         farActive: true,
         activating: { rollback: true, displayed: 0 },
       });
+      f.groups.setPlayers([f.east.position]);
+      expect(f.groups.playerUsable).toBe(true);
+      expect(f.groups.playerProblem).toBeUndefined();
+      expect(f.groups.playerNearProblem).toContain('second attach failed');
       f.frame();
       expect(f.live).toEqual(previous);
       expect(f.pins).toEqual(previousPins);

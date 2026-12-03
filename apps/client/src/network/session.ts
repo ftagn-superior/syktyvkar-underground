@@ -368,7 +368,7 @@ export class GameSession {
   constructor(
     private readonly onState: (state: ConnectionState, message?: string) => void,
     private readonly onNotice: (message: string) => void,
-    private readonly strictStreamingGate = true,
+    private readonly strictStreamingGate = false,
   ) {}
   private setState(state: ConnectionState, message?: string): void {
     this.diagnosticHistory.setPhase(state);
@@ -677,6 +677,17 @@ export class GameSession {
   }
   get areaPlanActive(): boolean {
     return !!this.plan;
+  }
+  private get usesStrictStreamingGate(): boolean {
+    return (
+      this.strictStreamingGate ||
+      this.areaPlanActive ||
+      this.state === 'preparing' ||
+      this.state === 'reconnecting'
+    );
+  }
+  areaBlockers() {
+    return this.streamer?.criticalBlockers(this.usesStrictStreamingGate);
   }
   /** Only a failure in the current critical area can block otherwise ready gameplay. */
   get criticalAreaProblem(): string | undefined {
@@ -1436,10 +1447,12 @@ export class GameSession {
     command: MoveInput,
   ): { entities: DisplayEntity[]; ownId?: string } {
     const display = this.advanceFrame(now, delta, command);
+    const playing = this.state === 'playing' && !!this.simulation;
+    this.streamer?.trackNearCover(playing);
     this.diagnosticHistory.movement(
       this.waitReason,
       this.areaPlanActive,
-      this.state === 'playing' && !!this.simulation && this.animationMoving,
+      playing && this.animationMoving,
     );
     this.sampleNetwork(now);
     return display;
@@ -1473,6 +1486,7 @@ export class GameSession {
           storagePaused: this.persistencePaused,
           inputEnabled: this.inputEnabled,
           criticalReady: this.streamer?.criticalReady ?? null,
+          movementReady: this.streamer?.movementReady ?? null,
           backgroundReady: this.streamer?.backgroundReady ?? null,
           nearGroups: residency?.near ?? null,
           farGroups: residency?.far ?? null,
@@ -1568,7 +1582,7 @@ export class GameSession {
       return { entities: this.preview() };
     }
     const selfNow = room.state.players?.get(room.sessionId);
-    if (this.plan && this.streamer.problem && this.planFailed !== this.plan.prepareId) {
+    if (this.plan && this.streamer.preparationProblem && this.planFailed !== this.plan.prepareId) {
       this.planFailed = this.plan.prepareId;
       room.send('areaFailed', {
         prepareId: this.plan.prepareId,
@@ -1583,7 +1597,9 @@ export class GameSession {
       selfNow && this.preparationConfirmed && !this.layoutPredictionBlocked && !this.plan;
     const pause =
       this.diagnosticPause?.reason === 'area-not-ready' ? this.diagnosticPause : undefined;
-    const criticalReady = (predictionAllowed || pause) && this.streamer.criticalReady;
+    const strictGate = this.usesStrictStreamingGate;
+    const streamingReady = strictGate ? this.streamer.criticalReady : this.streamer.movementReady;
+    const criticalReady = (predictionAllowed || pause) && streamingReady;
     const revisionReady =
       this.resumeRevision === undefined ||
       (selfNow !== undefined && selfNow.revision >= this.resumeRevision);
@@ -1595,7 +1611,7 @@ export class GameSession {
       !ready || this.state === 'reconnecting'
         ? this.waitCause(
             !!selfNow && this.preparationConfirmed,
-            !!criticalReady,
+            streamingReady,
             revisionReady && resyncReady,
           )
         : undefined;
@@ -1611,15 +1627,14 @@ export class GameSession {
         this.waitingTarget = { ...this.physics!.getState().position };
         this.pausePrediction('area-not-ready', {
           blockedBy: waitReason,
-          ...this.streamer.criticalBlockers(),
+          ...this.streamer.criticalBlockers(strictGate),
         });
         this.predictionPauses++;
         this.waitingResync = true;
         this.resyncTick = undefined;
         if (this.diagnosticPause?.reason === 'area-not-ready') {
           this.diagnosticPause.resyncSentAt = performance.now();
-          if (criticalReady || (!predictionAllowed && this.streamer.criticalReady))
-            this.diagnosticPause.criticalReadyAt = this.diagnosticPause.atMs;
+          if (streamingReady) this.diagnosticPause.criticalReadyAt = this.diagnosticPause.atMs;
         }
         room.send('resync');
       }
@@ -2151,6 +2166,7 @@ export class GameSession {
     this.room = undefined;
     this.preparationConfirmed = false;
     this.physics?.clear();
+    this.streamer?.trackNearCover(false);
     if (this.visualArea)
       this.streamer?.setPreview(this.visualArea.center, this.visualArea.drawRadius);
     this.plan = undefined;

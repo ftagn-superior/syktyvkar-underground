@@ -549,6 +549,47 @@ describe('shared preparation slots', () => {
       await f.dispose();
     }
   });
+
+  it('T10 measures from the latest gate pin and attributes the evicted job at cancellation', async () => {
+    const f = await slotFixture();
+    try {
+      f.holdFarCancellation('d');
+      f.plan({ a: 'visible', b: 'visible', c: 'visible', d: 'cover' });
+      f.pump();
+      f.advance(10);
+      f.plan({ a: 'visible', b: 'visible', c: 'visible', d: 'periphery', e: 'visible' });
+      f.advance(40);
+      f.move('e');
+      expect(f.job('d').signal.aborted).toBe(true);
+      f.advance(10);
+      f.move();
+      f.advance(5);
+      f.move('e');
+      f.advance(15);
+      f.job('d').finish();
+      await f.settle();
+      f.assertSlots(4);
+      f.job('e').finish();
+      await vi.waitFor(() => {
+        const preparations = f.history
+          .snapshot()
+          .events.records.filter((event) => event.name === 'group.prepare');
+        expect(
+          preparations.filter((event) => event.fields.abortReason === 'slot-preempted'),
+        ).toMatchObject([{ fields: { groupId: f.groupId('d'), tier: 'periphery', wastedMs: 50 } }]);
+        expect(
+          preparations.find((event) => event.fields.groupId === f.groupId('e'))?.fields,
+        ).toMatchObject({
+          tier: 'gate',
+          slotWaitMs: 70,
+          gateWaitMs: 15,
+        });
+      });
+      f.assertSlots();
+    } finally {
+      await f.dispose();
+    }
+  });
 });
 function fixture(radius = 1000, eastX?: number, backgroundBodies = 0, camera?: CameraArea) {
   const f = cityLodFixture();

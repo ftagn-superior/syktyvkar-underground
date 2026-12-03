@@ -1088,7 +1088,12 @@ export class CellStreamer {
     signals: AbortSignal[],
   ) {
     const ended = this.clock();
-    const cancelled = cancellationFields(request.startedAt, ended, signals);
+    const preempted = this.preempting !== undefined && this.preempting === signals[0];
+    const cancelled = cancellationFields(
+      request.startedAt,
+      ended,
+      preempted ? [signals[0]] : signals,
+    );
     this.diagnosticHistory?.measure(
       'cell.prepare',
       request.startedAt,
@@ -1096,7 +1101,7 @@ export class CellStreamer {
       {
         scopeId: this.diagnosticScope,
         cellId,
-        tier: request.tier,
+        tier: preempted ? 'periphery' : request.tier,
         critical: request.tier === 'gate',
         publication: request.publication,
         slotWaitMs: request.startedAt - request.requestedAt,

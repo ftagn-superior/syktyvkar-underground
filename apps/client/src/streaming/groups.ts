@@ -44,6 +44,10 @@ export interface FarGroupView {
   readonly active?: boolean;
   readonly geometryBytes?: number;
 }
+type GroupPreparationRequest = PreparationRequest & {
+  gateWaitMs?: number;
+  preemptionReported?: boolean;
+};
 type Prepared = {
   group: GraphicsGroup;
   level: GraphicsLevel;
@@ -52,7 +56,7 @@ type Prepared = {
   far?: FarGroupView;
   manifest: WorldManifest;
   preparedAt: number;
-  request?: PreparationRequest;
+  request?: GroupPreparationRequest;
 };
 type State = {
   group: GraphicsGroup;
@@ -65,6 +69,7 @@ type State = {
   error?: string;
   releaseAt?: number;
   requestedAt?: number;
+  gateSince?: number;
 };
 type GroupSelection = {
   visible: boolean;
@@ -190,6 +195,7 @@ export class GroupGraphics {
   private states = new Map<string, State>();
   private players: Vec3[] = [];
   private playerPins = new Set<string>();
+  private readonly gateSinceWithoutState = new Map<string, number>();
   private readonly groupsByCell = new Map<string, string[]>();
   private readonly groupsById = new Map<string, GraphicsGroup>();
   private dirty = new Set<string>();
@@ -242,6 +248,22 @@ export class GroupGraphics {
   setPlayers(players: Vec3[]) {
     this.players = players;
     const pins = this.playerPinsFor(this.context.manifest);
+    if (this.diagnosticHistory) {
+      for (const id of this.playerPins) {
+        if (pins.has(id)) continue;
+        const state = this.states.get(id);
+        if (state) state.gateSince = undefined;
+        this.gateSinceWithoutState.delete(id);
+      }
+      let enteredAt: number | undefined;
+      for (const id of pins) {
+        if (this.playerPins.has(id)) continue;
+        enteredAt ??= this.clock();
+        const state = this.states.get(id);
+        if (state) state.gateSince = enteredAt;
+        else this.gateSinceWithoutState.set(id, enteredAt);
+      }
+    }
     this.markPinDelta(this.playerPins, pins, 'playerPins');
     this.playerPins = pins;
   }
@@ -382,7 +404,8 @@ export class GroupGraphics {
     const { wanted, level } = selection;
     if (!s) {
       if (!wanted) return;
-      s = { group, selection };
+      s = { group, selection, gateSince: this.gateSinceWithoutState.get(id) };
+      this.gateSinceWithoutState.delete(id);
       this.states.set(id, s);
     }
     s.selection = selection;
@@ -515,8 +538,13 @@ export class GroupGraphics {
       level = s.wanted!;
     const id = s.group.groupId;
     const live = () => generation === this.generation && this.states.get(id) === s;
-    const request = this.diagnosticHistory
-      ? { requestedAt: s.requestedAt ?? started, startedAt: started, tier: this.need(s) }
+    const request: GroupPreparationRequest | undefined = this.diagnosticHistory
+      ? {
+          requestedAt: s.requestedAt ?? started,
+          startedAt: started,
+          tier: this.need(s),
+          gateWaitMs: s.gateSince === undefined ? undefined : started - s.gateSince,
+        }
       : undefined;
     void this.prepare(context, s.group, level, controller.signal, request)
       .then((p) => {
@@ -546,7 +574,7 @@ export class GroupGraphics {
     group: GraphicsGroup,
     level: GraphicsLevel,
     signal: AbortSignal,
-    request?: PreparationRequest,
+    request?: GroupPreparationRequest,
     abortSignals = [signal],
   ): Promise<Prepared> {
     const started = request?.startedAt ?? 0;
@@ -575,6 +603,8 @@ export class GroupGraphics {
         this.activePreparations.delete(request);
         const ended = this.clock();
         const cancelled = cancellationFields(started, ended, abortSignals);
+        const preempted = cancelled?.abortReason === 'slot-preempted';
+        if (preempted) request.preemptionReported = true;
         this.diagnosticHistory.measure(
           'group.prepare',
           started,
@@ -583,9 +613,10 @@ export class GroupGraphics {
             scopeId: this.diagnosticScope,
             groupId: group.groupId,
             to: level,
-            tier: request.tier,
+            tier: preempted ? 'periphery' : request.tier,
             publication: request.publication,
             slotWaitMs: started - request.requestedAt,
+            gateWaitMs: request.gateWaitMs,
             ...trace?.finish(ended),
             ...cancelled,
             ...(failureCode === 'SHARED_ABORT' && !cancelled
@@ -663,11 +694,13 @@ export class GroupGraphics {
   private recordCancelledHandoff(prepared: Prepared, reason: string, activation?: NearActivation) {
     const request = prepared.request;
     if (!request) return;
+    const preempted = reason === 'slot-preempted';
+    if (preempted && request.preemptionReported) return;
     this.diagnosticHistory?.event('group.handoff', {
       scopeId: this.diagnosticScope,
       groupId: prepared.group.groupId,
       to: prepared.level,
-      tier: request.tier,
+      tier: preempted ? 'periphery' : request.tier,
       publication: request.publication,
       handoffComplete: true,
       stage: activation ? 'rollback' : 'cancel',
@@ -1314,11 +1347,14 @@ export class GroupGraphics {
         details.rollbackReason = 'adopt-failed';
         throw rollbackOnError(error, () => this.cancelStage('publication-failed'));
       }
-      for (const s of states.values())
+      for (const [id, s] of states) {
+        s.gateSince = previous.get(id)?.gateSince ?? this.gateSinceWithoutState.get(id);
+        this.gateSinceWithoutState.delete(id);
         if (s.current) {
           s.current.manifest = context.manifest;
           s.current.group = s.group;
         }
+      }
       this.states = states;
       this.context = context;
       this.indexContext();
@@ -1539,6 +1575,7 @@ export class GroupGraphics {
     this.nearByGroup.clear();
     for (const s of this.states.values()) release(() => s.current?.release());
     this.states.clear();
+    this.gateSinceWithoutState.clear();
     if (failures.length) throw new AggregateError(failures, 'Unable to release group graphics');
   }
 }

@@ -20,6 +20,7 @@ import { BuildingViews } from './buildings';
 import { GraphicsResidency } from './gpu-bytes';
 import { auditGeometryBytes } from '../../../../tests/helpers/gpu-audit.js';
 import { StaticViews } from './statics';
+import { nearTerrainLast } from './terrain-order';
 
 let directory: string;
 let manifest: WorldManifest;
@@ -83,6 +84,36 @@ async function modelBatch(count = 10) {
 }
 
 describe('building rendering from the real world bundle', () => {
+  it('marks split and staged near ground clones before the first reveal', async () => {
+    const f = fixture();
+    try {
+      const release = await f.buildings.prepareAssets(manifest, ['house-a'], readBytes);
+      const version = manifest.assets['house-a'].version;
+      const source = definition.buildings.find((item) => item.assetId === 'house-a')!;
+      const building = f.buildings.add({ ...source, entityId: 'osm-way-1258973447' }, version)!;
+      const near = f.buildings.add({ ...source, entityId: 'ground-11_6' }, version)!;
+      const stagedId = 'ground-11_6-x0';
+      const staged = f.buildings.add({ ...source, entityId: stagedId }, version, true)!;
+      const buildingSubMeshes = building.getChildMeshes().flatMap((mesh) => mesh.subMeshes ?? []);
+      const groundSubMeshes = [near, staged].flatMap((root) =>
+        root.getChildMeshes().flatMap((mesh) => mesh.subMeshes ?? []),
+      );
+      expect(buildingSubMeshes.length).toBeGreaterThan(0);
+      expect(groundSubMeshes.length).toBe(2 * buildingSubMeshes.length);
+      expect(f.buildings.hasMembers([stagedId])).toBe(false);
+      const orderedAfterBuilding = (subMesh: (typeof groundSubMeshes)[number]) =>
+        buildingSubMeshes.every((other) => nearTerrainLast(subMesh, other) > 0);
+      expect(groundSubMeshes.every(orderedAfterBuilding)).toBe(true);
+
+      f.buildings.reveal([stagedId]);
+      expect(f.buildings.hasMembers([stagedId])).toBe(true);
+      expect(groundSubMeshes.every(orderedAfterBuilding)).toBe(true);
+      release();
+    } finally {
+      f.dispose();
+    }
+  });
+
   it('counts shared model geometry once until the last pin is released', async () => {
     const f = fixture();
     try {

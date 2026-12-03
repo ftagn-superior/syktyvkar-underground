@@ -45,6 +45,7 @@ import { renderQualitySettings, type RenderQuality } from './render-quality';
 import { WorldEnvironment } from './environment/world-environment';
 import type { DayClock, WorldWeather } from '@su/contracts';
 import { BuildingViews } from './buildings';
+import { applyNearTerrainOrder } from './terrain-order';
 import {
   GraphicsResidency,
   texturePayloadEstimate,
@@ -248,6 +249,7 @@ export class WorldView {
       powerPreference: 'high-performance',
     });
     this.scene = new Scene(this.engine);
+    applyNearTerrainOrder(this.scene);
     // Игра не использует события указателя Babylon над мешами: без этого каждое движение
     // мыши запускало бы поиск по всем мешам города.
     this.scene.skipPointerMovePicking = true;

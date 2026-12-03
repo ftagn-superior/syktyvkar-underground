@@ -129,6 +129,8 @@ try {
     page.on('pageerror', (error) => errors.push(error.message));
     const records = new Map<number, Observation>();
     const snapshot = (): Promise<Report> => page.evaluate(() => window.__SU_DEBUG__!.report());
+    const playing = () =>
+      page.waitForFunction(() => window.__SU_DEBUG__?.motion().connection === 'playing');
     const record = async (name: string) => {
       const report = await snapshot();
       for (const event of [...report.history.events.records, ...report.history.transitions.records])
@@ -147,7 +149,7 @@ try {
       if (mode === 'strict') params.set('streamingGate', 'strict');
       await page.goto(`${app.url}/?${params}`);
       await page.locator('#join:not([disabled])').click();
-      await page.waitForFunction(() => window.__SU_DEBUG__?.motion().connection === 'playing');
+      await playing();
       const spawn = await record('spawn');
       await recordServer('server-before');
       assert.equal(spawn.metrics.streamingGate, mode);
@@ -181,8 +183,9 @@ try {
         await record(name);
         console.log(`Passed ${mode} ${name} (3 crossings out and back)`);
       }
-      const report = await record('report');
-      assert.equal(report.metrics.connection, 'playing');
+      // The final key-up can still be followed by a strict gate or a network resync.
+      await playing();
+      await record('report');
       await recordServer('server');
 
       const events = [...records.values()];

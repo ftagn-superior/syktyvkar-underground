@@ -33,6 +33,7 @@ const counts = (values) =>
 const observations = transitions.records ?? events.records ?? [];
 const timeline = events.records ?? [];
 const hasS94 = !!report.metrics?.streamingGate;
+const hasPauseHistory = Array.isArray(transitions.records ?? events.records);
 const lookup = (name) => (frames.columns ?? []).indexOf(name);
 const rows = (frames.samples ?? []).map((row) => ({
   id: row[lookup('frameId')],
@@ -67,7 +68,8 @@ const byName = (records, name) => records.filter((e) => e.name === name);
 const transitionStart = observations[0]?.atMs;
 const transitionEnd = clock?.export?.monoMs ?? observations.at(-1)?.atMs;
 let transitionWindow = 0;
-let phase = observations[0]?.fields?.from ?? observations[0]?.phase;
+const first = observations[0];
+let phase = first?.name === 'connection.state' ? first.fields.from : first?.phase;
 let cursor = transitionStart;
 for (const event of observations) {
   if (event.name !== 'connection.state') continue;
@@ -94,7 +96,7 @@ const area = pauses.filter(
   (e) =>
     e.fields.reason === 'area-not-ready' &&
     !e.fields.areaPlan &&
-    !['area-plan', 'layout'].includes(e.fields.waitReason ?? e.fields.blockedBy),
+    [undefined, 'streaming'].includes(e.fields.waitReason ?? e.fields.blockedBy),
 );
 const nearPending = area.filter((e) => e.fields.nearPendingGroups > 0);
 const nearOnly = nearPending.filter(
@@ -160,7 +162,9 @@ function row(label, value) {
 }
 row(
   'Movement pauses from streaming, count / total',
-  `${area.length} / ${ms(sum(area.map((e) => e.durationMs)))} (${rate(area.length, transitionWindow)})`,
+  hasPauseHistory
+    ? `${area.length} / ${ms(sum(area.map((e) => e.durationMs)))} (${rate(area.length, transitionWindow)})`
+    : 'n/a',
 );
 row(
   'Pauses with pending near (including simultaneous blockers) / only near',
@@ -200,7 +204,7 @@ row(
   'Render submission in a near commit frame (p50 / p95 / max)',
   distribution(rows.filter(isCommit).map((e) => e.render)),
 );
-row('Intervals >250 ms / >500 ms', `${longLabel(250)} / ${longLabel(500)}`);
+row('Intervals >250 ms / >500 ms', frameWindow ? `${longLabel(250)} / ${longLabel(500)}` : 'n/a');
 row(
   'Intervals >250 ms after gate work / after near commit',
   `${lookup('reconcileGateElapsedMs') < 0 ? 'n/a' : long(250).filter(({ frame }) => frame.gate > 0).length} / ${canIdentifyCommits ? long(250).filter(({ frame }) => isCommit(frame)).length : 'n/a'}`,
@@ -225,7 +229,7 @@ row(
   present(`${outside.length} (${rate(outside.length, transitionWindow)})`),
 );
 row(
-  'Loading banners outside a plan without an actual blocker',
+  'Loading banners outside a plan without a movement-readiness blocker',
   present(
     outside.filter(
       ({ fields: f }) =>
@@ -236,7 +240,9 @@ row(
 );
 row(
   'Stalls, count / total / trigger',
-  `${stalls.length} / ${ms(sum(stalls.map((e) => e.durationMs)))} / ${stalls.some((e) => e.fields.trigger) ? counts(stalls.map((e) => e.fields.trigger)) : 'n/a'}`,
+  hasPauseHistory
+    ? `${stalls.length} / ${ms(sum(stalls.map((e) => e.durationMs)))} / ${stalls.some((e) => e.fields.trigger) ? counts(stalls.map((e) => e.fields.trigger)) : 'n/a'}`
+    : 'n/a',
 );
 row(
   'Stall RTT / patch age',
@@ -247,7 +253,7 @@ row(
 );
 row(
   'Stalls within 2 s of an area resume / history or ACK stalls with patch age <200 ms',
-  `${cascades.length} / ${present(
+  `${hasPauseHistory ? cascades.length : 'n/a'} / ${present(
     stalls.filter(
       ({ fields: f }) => ['history-age', 'ack-age'].includes(f.trigger) && f.patchAgeMs < 200,
     ).length,

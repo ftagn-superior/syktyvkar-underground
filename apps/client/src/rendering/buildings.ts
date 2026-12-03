@@ -29,6 +29,7 @@ import { SpatialIndex } from './spatial-index';
 import { OcclusionFade, orthographicSightRay } from './occlusion';
 import { TreeViews } from './trees';
 import { GlbInstances } from './glb-instances';
+import { markNearTerrain } from './terrain-order';
 import { GraphicsResidency } from './gpu-bytes';
 import { shadowCasterRadius } from './shadow-range';
 import { applyRadialFog, type RadialState } from './radial-fog';
@@ -624,6 +625,8 @@ export class BuildingViews {
       const meshes = root
         .getChildMeshes()
         .filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.getTotalVertices() > 0);
+      if (definition.entityId.startsWith('ground-'))
+        for (const mesh of meshes) markNearTerrain(mesh);
       const partMap = new Map(asset.parts.parts.map((part) => [part.partId, part]));
       const seenParts = new Set<string>();
       const groups = new Map<string, Group>();

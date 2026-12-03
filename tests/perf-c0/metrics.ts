@@ -1,15 +1,22 @@
-export const layers = [
-  'sky-clear',
-  'terrain',
-  'cloud-deck',
-  'precipitation',
-  'transparent',
-] as const;
-export type Layer = (typeof layers)[number];
+export const scenarioLayers = {
+  c0: ['sky-clear', 'terrain', 'cloud-deck', 'precipitation', 'transparent'],
+  effects: ['cloud-deck', 'precipitation', 'transparent'],
+  standard: ['terrain', 'terrain-near', 'terrain-far'],
+} as const;
+export const standardTarget = { x: 45, y: 0, z: 35 };
+export type Scenario = keyof typeof scenarioLayers;
+export type Layer = (typeof scenarioLayers)[Scenario][number];
 export type Variant = 'baseline' | Layer;
-export type DrawingLayer = Exclude<Layer, 'sky-clear'> | 'opaque' | 'internal';
+export type TerrainLod = 'terrain-near' | 'terrain-far';
+export type DrawingLayer = Exclude<Layer, 'sky-clear' | TerrainLod> | 'opaque' | 'internal';
 export type Scope = 'frame' | 'default-clear' | 'cloud-group';
-export type Scenario = 'c0' | 'effects';
+
+export function matchesLayer(
+  draw: { layer: DrawingLayer; terrain?: TerrainLod },
+  variant: Variant,
+): boolean {
+  return draw.layer === variant || draw.terrain === variant;
+}
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
 

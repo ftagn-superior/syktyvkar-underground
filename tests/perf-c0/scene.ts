@@ -7,11 +7,13 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { loadWorldHeader, validateWorldManifest } from '../../packages/contracts/src/index';
 import { GpuRenderTimer } from '../../apps/client/src/diagnostics/gpu-timer';
 import { StaticShadowGenerator } from '../../apps/client/src/rendering/environment/lighting';
+import { applyNearTerrainOrder } from '../../apps/client/src/rendering/terrain-order';
 import { WorldView } from '../../apps/client/src/rendering/world-view';
 import { CellStreamer } from '../../apps/client/src/streaming/cells';
 import { VerifiedResources } from '../../apps/client/src/streaming/resources';
 import { boundsRect, captureFrame, type ShadowPass } from './capture';
 import { FrameQueryPool, type GpuSample } from './frame-queries';
+import { comparePixels } from './terrain-order-check';
 import {
   matchesLayer,
   scenarioLayers,
@@ -59,6 +61,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const requested = params.get('scenario');
   const scenario: Scenario = requested === 'standard' || requested === 'effects' ? requested : 'c0';
+  const orderMode = scenario === 'standard' && params.get('terrainOrder') === '1';
   const world = await fetch('/world/manifest.json');
   if (!world.ok) throw new Error('Cannot read the benchmark world');
   const manifest = validateWorldManifest(await world.json());
@@ -80,7 +83,7 @@ async function start() {
     (scene.activeCamera as ArcRotateCamera).setTarget(target, false, false, true);
   }
   if (scenario !== 'standard') scene.shadowsEnabled = false;
-  view.setTimeOfDay(12);
+  view.setTimeOfDay(params.get('time') === '0' ? 0 : 12);
   view.setWorldTimeSource(() => fixedEpoch);
   view.setWeatherOverride({
     clouds: scenario === 'effects',
@@ -144,7 +147,7 @@ async function start() {
     shadowPasses.set(staticMap.renderPassId, 'static');
     shadowPasses.set(dynamicMap.renderPassId, 'dynamic');
   }
-  const takeCapture = () => captureFrame(scene, gl, render, shadowPasses);
+  const takeCapture = () => captureFrame(scene, gl, render, shadowPasses, orderMode);
   const captureStaticRefresh = () => {
     if (!(staticShadow instanceof StaticShadowGenerator)) return null;
     const before = staticShadow.refreshes;
@@ -208,6 +211,11 @@ async function start() {
   }
   const baselineAutoClear = scene.autoClear;
   const setVariant = (variant: Variant) => {
+    if (orderMode) {
+      if (variant === 'terrain-order-default') scene.setRenderingOrder(0, null);
+      else applyNearTerrainOrder(scene);
+      return;
+    }
     scene.autoClear = variant === 'sky-clear' ? false : baselineAutoClear;
     for (const [mesh, wasVisible] of enabled)
       mesh.isVisible = wasVisible && !layers.get(variant)?.has(mesh);
@@ -215,11 +223,12 @@ async function start() {
 
   const diagnostics = view.renderingDiagnostics();
   const rendererInfo = gl.getExtension('WEBGL_debug_renderer_info');
-  const groups = streamer
-    .diagnostics()
-    .groups.filter((g) => g.current)
-    .map(({ id, current, version }) => ({ id, current, version }))
-    .sort((a, b) => (a.id < b.id ? -1 : a.id === b.id ? 0 : 1));
+  const selectedGroups = () =>
+    streamer
+      .diagnostics()
+      .groups.filter((g) => g.current)
+      .map(({ id, current, version }) => ({ id, current, version }))
+      .sort((a, b) => (a.id < b.id ? -1 : a.id === b.id ? 0 : 1));
   const passport = {
     scenario,
     quality: diagnostics.quality,
@@ -255,20 +264,60 @@ async function start() {
       seconds: readySeconds,
       ...streamer.groupResidency(),
       activeCells: streamer.diagnostics().graphicsActive.sort(),
-      groups,
+      groups: selectedGroups(),
     },
   };
   const cloudDraws = sample.draws.filter((draw) => draw.group === 1);
   const canTimeCloud = cloudDraws.length === 1 && cloudDraws[0].layer === 'cloud-deck';
   const canTimeClear = scenario === 'c0' && sample.inventory.calls['sky-clear'] === 1;
+  const staticRefreshes = () =>
+    staticShadow instanceof StaticShadowGenerator ? staticShadow.refreshes : 0;
+
+  function captureOrderVisual() {
+    const width = gl.drawingBufferWidth;
+    const height = gl.drawingBufferHeight;
+    const active = scene.activeCamera!;
+    const state = () =>
+      JSON.stringify({
+        groups: selectedGroups(),
+        view: active.getViewMatrix().asArray(),
+        projection: active.getProjectionMatrix().asArray(),
+      });
+    const readFrame = () => {
+      const { inventory } = takeCapture();
+      if (gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) !== null)
+        throw new Error('Expected the composed frame on the default framebuffer');
+      const pixels = new Uint8Array(width * height * 4);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      return { inventory, pixels, png: canvas.toDataURL('image/png') };
+    };
+    const before = staticRefreshes();
+    const fixedState = state();
+    const on = readFrame();
+    try {
+      setVariant('terrain-order-default');
+      const off = readFrame();
+      return {
+        on: on.inventory,
+        off: off.inventory,
+        onPng: on.png,
+        offPng: off.png,
+        ...comparePixels(on.pixels, off.pixels, width, height),
+        staticRefreshes: staticRefreshes() - before,
+        sameLodAndCamera: fixedState === state(),
+      };
+    } finally {
+      setVariant('baseline');
+    }
+  }
 
   async function measure(variant: Variant, scope: Scope, warmMs: number, sampleMs: number) {
     setVariant(variant);
     // Rebuild the cached map after changing caster visibility. Only the steady frame is timed.
-    const shadowRefresh = captureStaticRefresh();
+    const shadowRefresh = orderMode ? null : captureStaticRefresh();
     const capture = takeCapture();
     await warm(warmMs);
-    const beforeTimed = staticShadow instanceof StaticShadowGenerator ? staticShadow.refreshes : 0;
+    const beforeTimed = staticRefreshes();
     const timer = scope === 'frame' ? new FrameQueryPool(gl) : new GpuRenderTimer(gl, 1);
     const onContextLost = () => timer.contextLost();
     canvas.addEventListener('webglcontextlost', onContextLost);
@@ -366,8 +415,8 @@ async function start() {
       timestamps,
       inventory: capture.inventory,
       shadowRefresh: shadowRefresh?.inventory ?? null,
-      timedStaticRefreshes:
-        staticShadow instanceof StaticShadowGenerator ? staticShadow.refreshes - beforeTimed : 0,
+      staticRefreshes: staticRefreshes(),
+      timedStaticRefreshes: staticRefreshes() - beforeTimed,
       queries: {
         status,
         busySkips: timer.busySkips,
@@ -388,6 +437,7 @@ async function start() {
     baselineShadowRefresh: shadowSample?.inventory ?? null,
     canTimeClear,
     canTimeCloud,
+    captureOrderVisual,
     measure,
     dispose() {
       streamer.dispose();

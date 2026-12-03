@@ -11,6 +11,7 @@ import { validateWorldManifest } from '../../packages/contracts/src/index';
 import { locateChrome } from '../perf-city/browser';
 import { inspectHost } from '../perf-city/host';
 import { FRAME_QUERY_CAPACITY } from './frame-queries';
+import { expectedTerrainLast } from './terrain-order-check';
 import {
   bracketDelta,
   distribution,
@@ -25,7 +26,8 @@ import type { PassBench } from './scene';
 
 const usage =
   'pnpm perf:c0 [--suite c0|effects|standard|all] [--world-dir dist/worlds/ring-block] [--chrome path]\n' +
-  '  [--out path] [--sample-ms 5000] [--load-timeout-ms 180000] [--software --smoke] [--serve]';
+  '  [--out path] [--sample-ms 5000] [--load-timeout-ms 180000] [--software --smoke] [--serve]\n' +
+  '  Standard: [--terrain-order [--visual-only]] [--zoom 1|3] [--time 12|0]';
 const { values } = parseArgs({
   args: process.argv.slice(2),
   options: {
@@ -36,6 +38,10 @@ const { values } = parseArgs({
     software: { type: 'boolean' },
     smoke: { type: 'boolean' },
     serve: { type: 'boolean' },
+    'terrain-order': { type: 'boolean' },
+    'visual-only': { type: 'boolean' },
+    zoom: { type: 'string' },
+    time: { type: 'string' },
     'sample-ms': { type: 'string' },
     'load-timeout-ms': { type: 'string', default: '180000' },
     help: { type: 'boolean', short: 'h' },
@@ -47,6 +53,14 @@ if (values.help) {
 }
 const suite = values.suite;
 if (suite !== 'c0' && suite !== 'effects' && suite !== 'standard' && suite !== 'all')
+  throw new Error(usage);
+const orderMode = !!values['terrain-order'];
+const visualOnly = !!values['visual-only'];
+const standardZoom = values.zoom ?? '3';
+const standardTime = values.time ?? '12';
+if (suite !== 'standard' && (orderMode || values.zoom || values.time)) throw new Error(usage);
+if (visualOnly && (!orderMode || values.serve)) throw new Error(usage);
+if (!['1', '3'].includes(standardZoom) || !['12', '0'].includes(standardTime))
   throw new Error(usage);
 const fullViewport = suite === 'standard' ? [1920, 1080] : [1440, 900];
 const [width, height] = values.smoke ? [320, suite === 'standard' ? 180 : 200] : fullViewport;
@@ -108,11 +122,13 @@ const address = server.address();
 if (!address || typeof address === 'string') throw new Error('Fixture did not bind to loopback');
 const origin = 'http://127.0.0.1:' + address.port;
 const scenarios: Scenario[] = suite === 'all' ? ['c0', 'effects'] : [suite];
-const zoom = { c0: '1', effects: '4', standard: '3' };
+const zoom = { c0: '1', effects: '4', standard: standardZoom };
 const url = (scenario: Scenario, capture: boolean) => {
   const query = new URLSearchParams({
     scenario,
     initialZoom: zoom[scenario],
+    time: scenario === 'standard' ? standardTime : '12',
+    terrainOrder: orderMode ? '1' : '0',
     timeout: String(timeout),
     capture: capture ? '1' : '0',
   });
@@ -125,6 +141,7 @@ type Block = {
   name: Scenario;
   baseline: PassBench['baseline'];
   baselineShadowRefresh: PassBench['baselineShadowRefresh'];
+  defaultOrder?: PassBench['baseline'];
   passport: PassBench['passport'];
   browserErrors: string[];
   trials: (Result & { repeat: number })[];
@@ -153,15 +170,20 @@ function summarize(trial: Trial, hardware: boolean, block: Block) {
   const triangles = distribution(frames.map((f) => f.activeIndices / 3));
   const raf = distribution(frames.slice(1).map((f, index) => f.atMs - frames[index].atMs));
   const coverage = trial.requestedIntervals ? gpu.n / trial.requestedIntervals : 0;
-  const expectedCommands = withoutLayer(block.baseline, trial.variant);
+  const expectedCommands =
+    trial.variant === 'terrain-order-default'
+      ? block.defaultOrder!.commands
+      : withoutLayer(block.baseline, trial.variant);
   const commandInvariant =
     JSON.stringify(expectedCommands) === JSON.stringify(trial.inventory.commands);
   const shadowInvariant =
     trial.timedStaticRefreshes === 0 &&
     !trial.inventory.commands.some((c) => 'api' in c && c.shadow === 'static') &&
-    JSON.stringify(
-      block.baselineShadowRefresh && withoutLayer(block.baselineShadowRefresh, trial.variant),
-    ) === JSON.stringify(trial.shadowRefresh?.commands ?? null);
+    (orderMode
+      ? trial.staticRefreshes === block.passport.shadowMaps.staticRefreshes
+      : JSON.stringify(
+          block.baselineShadowRefresh && withoutLayer(block.baselineShadowRefresh, trial.variant),
+        ) === JSON.stringify(trial.shadowRefresh?.commands ?? null));
   const drawInvariant =
     draws.min === draws.max && draws.min === expectedCommands.filter((c) => 'api' in c).length;
   const constraints = [
@@ -185,7 +207,7 @@ function summarize(trial: Trial, hardware: boolean, block: Block) {
     0
       ? []
       : ['GPU query loss or disjoint']),
-    ...(commandInvariant ? [] : ['command stream changed outside the selected layer']),
+    ...(commandInvariant ? [] : ['command stream differs from the expected variant']),
     ...(shadowInvariant ? [] : ['unexpected static shadow refresh or draw stream']),
     ...(drawInvariant ? [] : ['draw counter disagrees with command capture']),
   ];
@@ -207,16 +229,61 @@ function summarize(trial: Trial, hardware: boolean, block: Block) {
 }
 
 const f = (value: number | null) => (value === null ? '—' : value.toFixed(2));
+function reportOrder(block: Block) {
+  const lines = [
+    '',
+    '| Repeat | Off − mean on GPU p50 (ms) | On p50 spread (ms) | On drift | Worst on − off GPU p95 (ms) | Worst on − off RAF p50 / p95 (ms) | Decision |',
+    '|---|---|---|---|---|---|---|',
+  ];
+  for (let repeat = 1; repeat <= plan.repeats; repeat++) {
+    const [first, off, last] = block.trials.filter((trial) => trial.repeat === repeat);
+    if (!first || !off || !last) continue;
+    const delta = bracketDelta(first.gpu.p50, off.gpu.p50, last.gpu.p50);
+    const spread = delta && Math.abs(delta.baselineDriftMs);
+    const drift = spread !== null && first.gpu.p50 ? spread / first.gpu.p50 : null;
+    const compareWorstOn = (a: number | null, b: number | null, off: number | null) =>
+      a === null || b === null || off === null ? null : Math.max(a, b) - off;
+    const gpuP95 = compareWorstOn(first.gpu.p95, last.gpu.p95, off.gpu.p95);
+    const rafP50 = compareWorstOn(first.raf.p50, last.raf.p50, off.raf.p50);
+    const rafP95 = compareWorstOn(first.raf.p95, last.raf.p95, off.raf.p95);
+    const valid =
+      first.valid &&
+      off.valid &&
+      last.valid &&
+      block.browserErrors.length === 0 &&
+      drift !== null &&
+      drift <= 0.1;
+    const gain = valid && delta ? -delta.deltaMs : null;
+    const passes =
+      gain !== null &&
+      spread !== null &&
+      gain >= 1 &&
+      gain >= 2 * spread &&
+      gpuP95 !== null &&
+      gpuP95 <= 0.5 &&
+      rafP50 !== null &&
+      rafP50 <= 0 &&
+      rafP95 !== null &&
+      rafP95 <= 0;
+    lines.push(
+      `| ${repeat} | ${f(gain)} | ${f(spread)} | ${drift === null ? '—' : f(100 * drift) + '%'} | ${f(valid ? gpuP95 : null)} | ${f(valid ? rafP50 : null)} / ${f(valid ? rafP95 : null)} | ${valid ? (passes ? 'passes thresholds' : 'below thresholds') : 'invalid'} |`,
+    );
+  }
+  return lines;
+}
+
 function report(blocks: Block[]) {
   const lines = [
-    '# S-66 | GPU pass ablations',
+    orderMode ? '# S-66 | Near terrain draw order' : '# S-66 | GPU pass ablations',
     '',
     'GPU is the elapsed time of the scoped WebGL commands. The default-clear and cloud-group rows are direct intervals.',
-    'Whole-frame deltas use bracketing baseline medians.',
-    'Each delta includes the interaction with the rest of the frame. Treat each layer independently.',
+    orderMode
+      ? 'On draws terrain last. Off uses native Babylon ordering. Both use the same scene and cached shadows.'
+      : 'Whole-frame deltas use bracketing baseline medians. Treat each layer independently.',
     '',
   ];
-  for (const { name, baseline, baselineShadowRefresh, trials, passport, browserErrors } of blocks) {
+  for (const block of blocks) {
+    const { name, baseline, baselineShadowRefresh, trials, passport, browserErrors } = block;
     const shadowColumn = name === 'standard';
     lines.push(
       '## ' + name,
@@ -239,6 +306,10 @@ function report(blocks: Block[]) {
       lines.push(
         `| ${t.repeat} | ${t.scope} | ${t.variant} | ${f(t.gpu.p50)} / ${f(t.gpu.p95)} | ${t.gpu.n} / ${f(100 * t.coverage)}% / ${t.busySkips} | ${f(t.draws.p50)} / ${f(t.triangles.p50)} | ${f(t.raf.p50)} / ${f(t.raf.p95)} | ${flags.join(', ') || 'valid'} |`,
       );
+    }
+    if (orderMode) {
+      lines.push(...reportOrder(block), '');
+      continue;
     }
     lines.push(
       '',
@@ -316,6 +387,7 @@ try {
           revision: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
           dirty: !!execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim(),
           benchmarkBase: '22dfdfc6be870be680f5ad841726bd8f4b4a3181',
+          orderBenchmarkBase: orderMode ? 'afa83d4aa986faee429f8419c8b42d53c3b70094' : null,
           stageBase: '61660e4d562d0535b7d7b3a984396c397e93ecc1',
           mainBase: 'ac7cd7f664799e5f72d1b55e0e8a2afe589b4ace',
           browser: browser.version(),
@@ -328,6 +400,8 @@ try {
           worldDir,
           mapVersion: manifest.mapVersion,
           viewport: { width, height, dpr: 1 },
+          terrainOrder: orderMode,
+          visualOnly,
           frameQueryCapacity: FRAME_QUERY_CAPACITY,
           plan,
           software: !!values.software,
@@ -400,12 +474,12 @@ try {
           if (
             quality !== 'standard' ||
             camera.mode !== 'overview' ||
-            camera.zoom !== 3 ||
+            camera.zoom !== Number(standardZoom) ||
             camera.azimuth !== Math.PI / 4 ||
             camera.target.x !== standardTarget.x ||
             camera.target.y !== standardTarget.y ||
             camera.target.z !== standardTarget.z ||
-            time !== 12 ||
+            time !== Number(standardTime) ||
             Object.values(weather).some((amount) => amount !== 0) ||
             !lights ||
             !shadows ||
@@ -442,6 +516,41 @@ try {
             JSON.stringify(info.baselineShadowRefresh, null, 2),
           );
         await writeFile(join(dir, 'passport.json'), JSON.stringify(info.passport, null, 2));
+        if (orderMode) {
+          const { on, off, onPng, offPng, diffPng, ...visual } = await page.evaluate(() =>
+            window.s66Passes!.captureOrderVisual(),
+          );
+          block.defaultOrder = off;
+          const json = (file: string, value: unknown) =>
+            writeFile(join(dir, file), JSON.stringify(value, null, 2));
+          const png = (file: string, value: string) =>
+            writeFile(join(dir, file), Buffer.from(value.split(',')[1], 'base64'));
+          const sameOn = JSON.stringify(on.commands) === JSON.stringify(info.baseline.commands);
+          const partition =
+            JSON.stringify(expectedTerrainLast(off.commands)) === JSON.stringify(on.commands);
+          const nearOpaque = on.commands.filter(
+            (c) => 'api' in c && c.mainOpaque0 && c.terrain === 'terrain-near',
+          ).length;
+          const reordered = JSON.stringify(on.commands) !== JSON.stringify(off.commands);
+          await Promise.all([
+            json('capture-default-order.json', off),
+            json('order-visual.json', { ...visual, sameOn, partition, nearOpaque, reordered }),
+            png('order-on.png', onPng),
+            png('order-off.png', offPng),
+            ...(diffPng ? [png('order-diff.png', diffPng)] : []),
+          ]);
+          if (
+            !sameOn ||
+            !partition ||
+            !nearOpaque ||
+            !visual.sameLodAndCamera ||
+            visual.staticRefreshes
+          )
+            throw new Error(
+              'The main opaque order or the cached shadow state differs from the expected A/B',
+            );
+          console.log('Terrain order', { nearOpaque, reordered, changedPixels: visual.changed });
+        }
         const active = scenarioLayers[scenario].filter((layer) => info.baseline.calls[layer] > 0);
         async function trial(variant: Trial['variant'], scope: Trial['scope'], repeat: number) {
           const raw = await page.evaluate(
@@ -449,7 +558,11 @@ try {
               window.s66Passes!.measure(variant, scope, warmMs, sampleMs),
             { variant, scope, warmMs: plan.warmMs, sampleMs: plan.sampleMs },
           );
-          if (variant !== 'baseline' && raw.inventory.calls[variant] !== 0)
+          if (
+            variant !== 'baseline' &&
+            variant !== 'terrain-order-default' &&
+            raw.inventory.calls[variant] !== 0
+          )
             throw new Error('Ablated layer still submitted commands: ' + variant);
           const result = summarize(raw, hardware, block);
           const ordinal = String(block.trials.length + 1).padStart(2, '0');
@@ -467,9 +580,11 @@ try {
             throw new Error('Context lost in timed window: ' + variant);
           if (!result.isolationValid) throw new Error('Draw isolation failed for ' + variant);
         }
-        for (let repeat = 1; repeat <= plan.repeats; repeat++) {
-          for (const variant of layerOrder(active, repeat - 1))
-            await trial(variant, 'frame', repeat);
+        for (let repeat = 1; !visualOnly && repeat <= plan.repeats; repeat++) {
+          const variants = orderMode
+            ? (['baseline', 'terrain-order-default', 'baseline'] as const)
+            : layerOrder(active, repeat - 1);
+          for (const variant of variants) await trial(variant, 'frame', repeat);
           if (info.canTimeClear) await trial('baseline', 'default-clear', repeat);
           if (info.canTimeCloud) await trial('baseline', 'cloud-group', repeat);
         }

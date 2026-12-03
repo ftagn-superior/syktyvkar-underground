@@ -1,5 +1,6 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { coverage, type DrawingLayer, type Rect, type TerrainLod } from './metrics';
 
@@ -19,6 +20,7 @@ type Draw = {
   layer: DrawingLayer;
   terrain?: TerrainLod;
   shadow?: ShadowPass;
+  mainOpaque0?: boolean;
 };
 const drawApis = [
   'drawArrays',
@@ -65,6 +67,7 @@ export function captureFrame(
   gl: WebGL2RenderingContext,
   render: () => void,
   shadowPasses?: ReadonlyMap<number, ShadowPass>,
+  trackOrder = false,
 ) {
   const commands: (Clear | Draw)[] = [];
   const rectangles = new Map<number, { layer: DrawingLayer; rect: Rect }>();
@@ -87,7 +90,30 @@ export function captureFrame(
     }));
   const restore: (() => void)[] = [];
   const engine = scene.getEngine();
+  let opaque0 = false;
   try {
+    if (trackOrder) {
+      const originalRender = SubMesh.prototype.render;
+      SubMesh.prototype.render = function (enableAlphaMode) {
+        const mesh = this.getMesh();
+        const material = this.getMaterial();
+        opaque0 =
+          mesh.renderingGroupId === 0 &&
+          engine.currentRenderPassId === scene.activeCamera?.renderPassId &&
+          !!material &&
+          !material.needAlphaBlendingForMesh(mesh) &&
+          !material.needAlphaTestingForMesh(mesh) &&
+          gl.getParameter(gl.COLOR_WRITEMASK).some(Boolean);
+        try {
+          return originalRender.call(this, enableAlphaMode);
+        } finally {
+          opaque0 = false;
+        }
+      };
+      restore.push(() => {
+        SubMesh.prototype.render = originalRender;
+      });
+    }
     for (const api of drawApis) {
       const original = gl[api] as (...args: number[]) => void;
       const indexed = api.startsWith('drawElements');
@@ -119,6 +145,7 @@ export function captureFrame(
           layer,
           terrain,
           shadow,
+          mainOpaque0: opaque0 || undefined,
         });
         original.apply(gl, args);
       };
@@ -175,3 +202,5 @@ export function captureFrame(
   };
   return { inventory, drawnMeshes, draws };
 }
+
+export type CaptureInventory = ReturnType<typeof captureFrame>['inventory'];

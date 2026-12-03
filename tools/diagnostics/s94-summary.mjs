@@ -1,13 +1,16 @@
 import { readFile } from 'node:fs/promises';
 
-const [, , exportPath, serverPath] = process.argv;
+const [, , exportPath, serverPath, serverBeforePath] = process.argv;
 if (!exportPath) {
-  console.error('Usage: node tools/diagnostics/s94-summary.mjs <export.json> [server.json]');
+  console.error(
+    'Usage: node tools/diagnostics/s94-summary.mjs <export.json> [server.json [server-before.json]]',
+  );
   process.exit(1);
 }
 const read = async (path) => JSON.parse(await readFile(path, 'utf8'));
 const report = await read(exportPath);
 const server = serverPath ? await read(serverPath) : {};
+const serverBefore = serverBeforePath ? await read(serverBeforePath) : {};
 const { frames = {}, transitions = {}, events = {}, samples = {}, clock } = report.history ?? {};
 const number = (value) => typeof value === 'number' && Number.isFinite(value);
 const ms = (value) => (number(value) ? `${value.toFixed(1)} ms` : 'n/a');
@@ -107,11 +110,12 @@ const commits = byName(timeline, 'group.reconcile').filter(
   (e) => e.fields.stage === 'commit' && e.fields.to === 'near' && e.fields.ok,
 );
 const observedCommitFrames = new Set(commits.map((e) => e.frameId).filter(number));
+const canIdentifyCommits = lookup('nearCommits') >= 0 || observedCommitFrames.size > 0;
 const gateSlices = byName(timeline, 'group.handoff').filter((e) => e.fields.gating);
 const cover = byName(observations, 'area.near-cover');
 const coverAges = cover.map((e) => e.fields.requestedAgeMs);
 const banners = byName(observations, 'area.banner');
-const shown = banners.filter((e) => e.fields.visibleMs > 0);
+const shown = banners.filter((e) => e.fields.suppressed === false);
 const outside = shown.filter(
   (e) => !e.fields.areaPlan && ['loading', 'network'].includes(e.fields.kind),
 );
@@ -123,7 +127,7 @@ const aborted = nearPrepares.filter(
 const eventWindow = (timeline.at(-1)?.atMs ?? 0) - (timeline[0]?.atMs ?? 0);
 const lastPrepare = new Map();
 let repeatDownloads = 0;
-for (const event of prepares) {
+for (const event of prepares.toSorted((a, b) => a.startMs - b.startMs)) {
   const key = `${event.fields.scopeId}:${event.fields.groupId}`;
   if (event.startMs - lastPrepare.get(key) <= 60_000 && event.fields.httpMs > 0) repeatDownloads++;
   lastPrepare.set(key, event.startMs);
@@ -137,6 +141,12 @@ const nearCorrections = corrections.filter(
 );
 const current = (value, fallback = 'n/a') => value ?? fallback;
 const present = (value) => (hasS94 ? value : 'n/a');
+const resyncs = server.resyncs ?? server.room?.resyncs;
+const resyncDelta =
+  number(resyncs) && number(serverBefore.resyncs) && resyncs >= serverBefore.resyncs
+    ? resyncs - serverBefore.resyncs
+    : undefined;
+const loop = server.eventLoop ?? server.loopDelay;
 
 console.log(
   `S-94 | gate ${current(report.metrics?.streamingGate)} | frames ${ms(frameWindow || undefined)} of gameplay | transitions ${ms(transitionWindow || undefined)} of gameplay | events ${ms(eventWindow || undefined)}`,
@@ -170,7 +180,7 @@ row(
     .join(', ') ?? 'n/a',
 );
 row(
-  'Gate reconcile peak (6 ms / 12 ms window)',
+  'Gate reconcile peak (ordinary / paused)',
   [false, true]
     .map((paused) => ms(max(rows.filter((e) => e.pausedBudget === paused).map((e) => e.gate))))
     .join(' / '),
@@ -193,7 +203,7 @@ row(
 row('Intervals >250 ms / >500 ms', `${longLabel(250)} / ${longLabel(500)}`);
 row(
   'Intervals >250 ms after gate work / after near commit',
-  `${long(250).filter(({ frame }) => frame.gate > 0).length} / ${long(250).filter(({ frame }) => isCommit(frame)).length}`,
+  `${lookup('reconcileGateElapsedMs') < 0 ? 'n/a' : long(250).filter(({ frame }) => frame.gate > 0).length} / ${canIdentifyCommits ? long(250).filter(({ frame }) => isCommit(frame)).length : 'n/a'}`,
 );
 row(
   'Intervals >100 ms moving, without near commit',
@@ -213,6 +223,16 @@ row('Banner visible time (p50 / p95 / max)', distribution(shown.map((e) => e.fie
 row(
   'Loading + network banners outside a plan',
   present(`${outside.length} (${rate(outside.length, transitionWindow)})`),
+);
+row(
+  'Loading banners outside a plan without an actual blocker',
+  present(
+    outside.filter(
+      ({ fields: f }) =>
+        f.kind === 'loading' &&
+        (f.waitReason !== 'streaming' || !(f.blockingCells > 0 || f.uncoveredGroups > 0)),
+    ).length,
+  ),
 );
 row(
   'Stalls, count / total / trigger',
@@ -277,8 +297,9 @@ row(
   `${percent(cache.filter((bytes) => bytes >= cacheLimit * 0.9).length, cache.length)} / ${percent(repeatDownloads, prepares.length)}`,
 );
 row('Corrections >1 m with another player <2 m away', present(nearCorrections.length));
+row('Server resyncs (cumulative / delta)', `${current(resyncs)} / ${current(resyncDelta)}`);
 row(
-  'Server resyncs / event loop',
-  `${current(server.resyncs ?? server.room?.resyncs)} / ${JSON.stringify(server.loopDelay ?? server.room?.loopDelay ?? 'n/a')}`,
+  'Server event loop p95 / p99 / max',
+  [loop?.p95Ms, loop?.p99Ms, loop?.maxMs].map(ms).join(' / '),
 );
 row('Editor selection after entering far cover', 'manual');

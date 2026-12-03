@@ -74,6 +74,7 @@
     "test:streaming:verify": "pnpm build && node --import tsx tests/streaming-verify.ts",
     "test:streaming:evidence": "node --import tsx tests/streaming-evidence.ts",
     "test:streaming:visibility": "node --import tsx tests/browser-streaming-visibility.ts",
+    "test:streaming:movement": "node --import tsx tests/browser-streaming-movement.ts",
     "db:migrate": "node --import tsx apps/server/src/migrate.ts",
     "db:migrate:built": "node dist/server/migrate.mjs",
     "world:layout:validate": "node --import tsx apps/server/src/layout-command.ts validate",

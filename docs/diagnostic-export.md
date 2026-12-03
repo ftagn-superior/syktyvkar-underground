@@ -179,6 +179,52 @@ subtracting counters or interpreting peaks. Legacy zero defaults before
 connection/physics are retained for compatibility; new sampled missing sources
 use null.
 
+## S-94 world streaming
+
+`metrics.streamingGate` identifies the gameplay readiness threshold as `movement`
+or `strict`. Add `?streamingGate=strict` to compare thresholds on the same
+build. Both modes use the budgeted handoff, cause-based banner, error handling
+and diagnostics. Spawn and server area plans use strict readiness in both modes.
+
+- `metrics` and `network.sample` report `waitReason` and `waitMs` since the
+  start of the current wait, including time spent with earlier causes. The frame
+  ring records `waitReason` as an index into `frames.waitReasons`, `areaPlan`
+  and `moving` as 0 or 1, and `nearCommits` as a count. `moving` requires live
+  local prediction with a movement command. Attribute an RAF interval to the
+  previous recorded callback when comparing it with gate work or near commits.
+- `prediction.pause` records the first `waitReason` and the last `blockedBy`
+  on resume. For `area-not-ready`, the initial `blockingCells` and
+  `blockingGroups` count obstacles to the selected gate. `uncoveredGroups`
+  counts pins without a usable representation. `nearPendingGroups` counts
+  far-covered pins awaiting near and can coexist with an actual blocker. For
+  `ack-or-patch-stall`, `trigger` is `pending-limit`, `history-age`, `ack-age`
+  or `patch-age`, accompanied by input counts/limit, input/ACK/patch ages,
+  frame delta and RTT. Corrections over 1 m include the horizontal distance to
+  the nearest other player when present.
+- `area.near-cover` measures gameplay with a pinned far group until near
+  commits, the pin exits, preparation fails, or play stops. `requestedAgeMs`
+  describes the near request's age when the player pin was entered.
+  `area.banner` measures a banner episode by kind and reason with
+  `shownAfterMs`, `visibleMs` and `suppressed`. A loading episode also carries
+  its blocker counts sampled at presentation or at entry when suppressed.
+- `network.sample.planning.levelChanges` gives cumulative counts by selection
+  cause. `group.prepare` with `code=ABORTED` and `abortReason=level-changed`
+  captures the cause at cancellation. `group.release` carries the cause on
+  near-to-far handoffs. `reconcileGateElapsedMs` sums gate reconciliation for
+  the callback. `reconcilePauseSync=1` in a frame and `pauseSync: true` in a
+  handoff identify the 12 ms window. `group.handoff`
+  includes how far the last started operation crossed the deadline
+  (`budgetOverrunMs`) and the longest indivisible operation (`operationMaxMs`).
+  A successful `group.reconcile` near `stage=commit` includes releasing the
+  old representation.
+
+Format version stays at 3. Run
+`node tools/diagnostics/s94-summary.mjs export.json server.json server-before.json`
+to summarize the retained client observations and optional `/api/diagnostics`
+snapshots. The script prints window coverage and `n/a` for unavailable fields.
+Use the same route and export cadence for comparisons. Commit/event and frame
+rings have independent windows.
+
 ## Measurement limits and cost
 
 `measurements` explicitly marks system/process CPU/GPU utilization, process RAM

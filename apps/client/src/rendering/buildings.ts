@@ -1,4 +1,5 @@
 import { abortablePreparation } from '../streaming/preparation';
+import type { PreparationTrace } from '../diagnostics/preparation-trace';
 import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -28,6 +29,7 @@ import { SpatialIndex } from './spatial-index';
 import { OcclusionFade, orthographicSightRay } from './occlusion';
 import { TreeViews } from './trees';
 import { GlbInstances } from './glb-instances';
+import { GraphicsResidency } from './gpu-bytes';
 import { shadowCasterRadius } from './shadow-range';
 import { applyRadialFog, type RadialState } from './radial-fog';
 import {
@@ -119,9 +121,10 @@ export class BuildingViews {
     private readonly definition: WorldDefinition | WorldHeader,
     private readonly radial?: RadialState,
     private readonly nightLights?: WorldNightLights,
+    private readonly residency = new GraphicsResidency(),
   ) {
-    this.trees = new TreeViews(scene, shadow, radial);
-    this.glbs = new GlbInstances(scene, shadow, radial);
+    this.trees = new TreeViews(scene, shadow, radial, residency);
+    this.glbs = new GlbInstances(scene, shadow, radial, residency);
   }
 
   async prepare(
@@ -180,6 +183,7 @@ export class BuildingViews {
     ids: string[],
     read: (path: string, requestSignal?: AbortSignal) => Promise<Uint8Array>,
     signal?: AbortSignal,
+    trace?: PreparationTrace,
   ): Promise<() => void> {
     if (this.disposed || signal?.aborted)
       throw new DOMException('Preparation cancelled', 'AbortError');
@@ -203,6 +207,7 @@ export class BuildingViews {
           const descriptor = manifest.assets[id];
           if (!descriptor) throw new Error(`Unknown building model: ${id}`);
           let record = this.cache.get(descriptor.version);
+          const shared = record && !record.value;
           if (!record) {
             const controller = new AbortController();
             record = {
@@ -211,14 +216,14 @@ export class BuildingViews {
               promise: Promise.resolve().then(() => {
                 if (controller.signal.aborted || this.disposed)
                   throw new DOMException('Preparation cancelled', 'AbortError');
-                return this.loadAsset(descriptor, (path) => read(path, controller.signal));
+                return this.loadAsset(descriptor, (path) => read(path, controller.signal), trace);
               }),
             };
             this.cache.set(descriptor.version, record);
             const entry = record;
             const prepared = record.promise.then(async (asset) => {
               if (this.cache.get(descriptor.version) !== entry || this.disposed) {
-                asset.container?.dispose();
+                this.releaseContainer(asset.container);
                 if (this.assets.get(descriptor.version) === asset)
                   this.assets.delete(descriptor.version);
                 throw new DOMException('Preparation cancelled', 'AbortError');
@@ -228,10 +233,15 @@ export class BuildingViews {
                 if (asset.parts.renderMode === 'thin-instance')
                   this.glbs.prepare(descriptor, asset.parts, asset.container!);
                 if (asset.parts.renderMode === 'thin-instance')
-                  await this.glbs.prepareShaders(descriptor.version, entry.controller.signal);
+                  await this.glbs.prepareShaders(
+                    descriptor.version,
+                    entry.controller.signal,
+                    false,
+                    trace,
+                  );
                 else if (asset.parts.tree)
                   await abortablePreparation(
-                    this.trees.prepareRecipe(asset.parts.tree, asset),
+                    this.trees.prepareRecipe(asset.parts.tree, asset, trace),
                     entry.controller.signal,
                     () => {},
                   );
@@ -240,19 +250,25 @@ export class BuildingViews {
                     if (mesh instanceof Mesh && mesh.geometry) {
                       mesh.receiveShadows = true;
                       if (this.radial) applyRadialFog(mesh, this.radial, 0);
-                      if (mesh.material)
-                        await abortablePreparation(
-                          mesh.material.forceCompilationAsync(mesh),
-                          entry.controller.signal,
-                          () => {},
-                        );
+                      if (mesh.material) {
+                        const finish = trace?.begin('compileMs');
+                        try {
+                          await abortablePreparation(
+                            mesh.material.forceCompilationAsync(mesh),
+                            entry.controller.signal,
+                            () => {},
+                          );
+                        } finally {
+                          finish?.();
+                        }
+                      }
                     }
                 if (this.cache.get(descriptor.version) !== entry || this.disposed)
                   throw new DOMException('Preparation cancelled', 'AbortError');
               } catch (error) {
                 this.glbs.release(descriptor.version, asset.container);
                 if (asset.parts.tree) this.trees.releaseRecipe(asset.parts.tree, asset);
-                asset.container?.dispose();
+                this.releaseContainer(asset.container);
                 throw error;
               } finally {
                 this.staging.delete(asset);
@@ -277,12 +293,17 @@ export class BuildingViews {
               this.glbs.release(descriptor.version, entry.value.container);
               if (entry.value.parts.tree)
                 this.trees.releaseRecipe(entry.value.parts.tree, entry.value);
-              entry.value.container?.dispose();
+              this.releaseContainer(entry.value.container);
               if (this.assets.get(descriptor.version) === entry.value)
                 this.assets.delete(descriptor.version);
             }
           });
-          await entry.promise;
+          const finishShared = shared ? trace?.begin('sharedWaitMs') : undefined;
+          try {
+            await entry.promise;
+          } finally {
+            finishShared?.();
+          }
         }
       } catch (error) {
         // Stop the other workers before any can reserve the next model. Shared
@@ -531,6 +552,7 @@ export class BuildingViews {
   private async loadAsset(
     descriptor: BuildingAssetManifest,
     readBytes: (path: string) => Promise<Uint8Array>,
+    trace?: PreparationTrace,
   ): Promise<Asset> {
     const partsBytes = await readBytes(descriptor.partsFile);
     const parts = validateBuildingParts(JSON.parse(new TextDecoder().decode(partsBytes)));
@@ -546,17 +568,33 @@ export class BuildingViews {
     if (!descriptor.modelFile) throw new Error('GLB asset is missing its model');
     const model = await readBytes(descriptor.modelFile);
     this.lifecycle.modelImports++;
-    const container = await loadBuildingContainer(model, this.scene, `${descriptor.assetId}.glb`);
-    // Ночное свечение едет в TEXCOORD_0; переносим его в свой атрибут до клонирования.
-    if (parts.glow)
-      for (const mesh of container.meshes) if (mesh instanceof Mesh) adoptGlowAttribute(mesh);
-    // Материал стен едет в TEXCOORD_1; так же переносим его до клонирования.
-    for (const mesh of container.meshes) if (mesh instanceof Mesh) adoptSurfaceAttribute(mesh);
-    if (this.disposed) {
-      container.dispose();
-      throw new Error('Building preparation was cancelled');
+    const finish = trace?.begin('decodeMs');
+    let container: AssetContainer;
+    try {
+      container = await loadBuildingContainer(model, this.scene, `${descriptor.assetId}.glb`);
+    } finally {
+      finish?.();
     }
-    return { descriptor, container, parts };
+    try {
+      // Ночное свечение едет в TEXCOORD_0; переносим его в свой атрибут до клонирования.
+      if (parts.glow)
+        for (const mesh of container.meshes) if (mesh instanceof Mesh) adoptGlowAttribute(mesh);
+      // Материал стен едет в TEXCOORD_1; так же переносим его до клонирования.
+      for (const mesh of container.meshes) if (mesh instanceof Mesh) adoptSurfaceAttribute(mesh);
+      if (this.disposed) throw new Error('Building preparation was cancelled');
+      // Placements share the template geometry. The cache's last pin owns its disposal.
+      this.residency.track(container, container.meshes, container.textures);
+      return { descriptor, container, parts };
+    } catch (error) {
+      this.releaseContainer(container);
+      throw error;
+    }
+  }
+
+  private releaseContainer(container?: AssetContainer) {
+    if (!container) return;
+    this.residency.release(container);
+    container.dispose();
   }
 
   private instantiate(definition: BuildingInstance, asset: Asset): BuildingView {
@@ -845,8 +883,8 @@ export class BuildingViews {
     }
     this.hidden.clear();
     for (const entry of this.cache.values()) entry.controller.abort();
-    for (const { container } of this.assets.values()) container?.dispose();
-    for (const asset of this.staging) asset.container?.dispose();
+    for (const { container } of this.assets.values()) this.releaseContainer(container);
+    for (const asset of this.staging) this.releaseContainer(asset.container);
     this.staging.clear();
     this.assets.clear();
     this.cache.clear();

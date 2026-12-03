@@ -1,4 +1,8 @@
 import type { SessionHistory } from '../../apps/client/src/diagnostics/session-history.js';
+import {
+  PREPARATION_TIERS,
+  type TierCounts,
+} from '../../apps/client/src/diagnostics/preparation-trace.js';
 import type { WorldView } from '../../apps/client/src/rendering/world-view.js';
 
 export type History = ReturnType<SessionHistory['snapshot']>;
@@ -65,6 +69,7 @@ export type Frame = {
   workElapsedMs: number | null;
   renderSubmitMs: number | null;
   reconcileMs: number | null;
+  reconcileGateMs: number | null;
   reconcileSlices: number | null;
   reconcilePauseSync: boolean;
   planningMs: number | null;
@@ -98,12 +103,23 @@ export const renderWorkColumns = [
 ] as const satisfies readonly History['frames']['columns'][number][];
 type RenderWork = Record<(typeof renderWorkColumns)[number], number | null>;
 export type Span = { startMs: number; endMs: number };
+const pauseNumberFields = [
+  'blockingCells',
+  'blockingGroups',
+  'oldestBlockerAgeMs',
+  'resyncRoundTripMs',
+  'resyncTickWaitMs',
+  'resyncAfterReadyMs',
+  'criticalReadyToResumeMs',
+] as const;
+const pauseTextFields = ['blockedBy', 'oldestBlockerId', 'oldestBlockerStage'] as const;
 export type Pause = Span & {
   reason: string | null;
   openEnded: boolean;
   prepareToResumeMs?: number;
   preparedDuringPause?: boolean;
-};
+} & Partial<Record<(typeof pauseNumberFields)[number], number>> &
+  Partial<Record<(typeof pauseTextFields)[number], string>>;
 const spanOf = (window: Window) => ({ startMs: window.start.atMs, endMs: window.end.atMs });
 const inside = (at: number, span: Span) => at >= span.startMs && at < span.endMs;
 export const overlap = (a: Span, b: Span) =>
@@ -147,6 +163,23 @@ function clockCoverage(ranges: Span[], target: Span) {
   }
   return through >= target.endMs;
 }
+const numberField = (fields: Observation['fields'], key: keyof Observation['fields']) => {
+  const value = fields[key];
+  return typeof value === 'number' ? value : undefined;
+};
+
+function pauseFields(fields: Observation['fields']) {
+  const details: Partial<Pause> = {};
+  for (const key of pauseNumberFields) {
+    const value = numberField(fields, key);
+    if (value !== undefined) details[key] = value;
+  }
+  for (const key of pauseTextFields) {
+    const value = fields[key];
+    if (typeof value === 'string') details[key] = value;
+  }
+  return details;
+}
 
 function readPauses(records: Observation[], endMs: number) {
   const pauses: Pause[] = [];
@@ -159,6 +192,8 @@ function readPauses(records: Observation[], endMs: number) {
       const prepareToResumeMs = record.fields.prepareToResumeMs;
       const preparedDuringPause = record.fields.preparedDuringPause;
       pauses.push({
+        ...(open && open.fields.reason === record.fields.reason ? pauseFields(open.fields) : {}),
+        ...pauseFields(record.fields),
         startMs: record.startMs,
         endMs: record.atMs,
         reason,
@@ -171,6 +206,7 @@ function readPauses(records: Observation[], endMs: number) {
   }
   if (open && endMs > open.atMs)
     pauses.push({
+      ...pauseFields(open.fields),
       startMs: open.atMs,
       endMs,
       openEnded: true,
@@ -192,6 +228,7 @@ function matchFrames(histories: History[], windows: Window[], probe: Probe | nul
     const work = index('workElapsedMs'),
       submit = index('renderSubmitElapsedMs');
     const reconcile = index('reconcileElapsedMs'),
+      gate = index('reconcileGateElapsedMs'),
       slices = index('reconcileSlices'),
       pauseSync = index('reconcilePauseSync');
     const planning = index('planningElapsedMs'),
@@ -216,6 +253,7 @@ function matchFrames(histories: History[], windows: Window[], probe: Probe | nul
         workElapsedMs: row[work],
         renderSubmitMs: row[submit],
         reconcileMs: row[reconcile] ?? null,
+        reconcileGateMs: row[gate] ?? null,
         reconcileSlices: row[slices] ?? null,
         reconcilePauseSync: row[pauseSync] === 1,
         planningMs: row[planning],
@@ -267,6 +305,125 @@ function matchFrames(histories: History[], windows: Window[], probe: Probe | nul
     });
   }
   return frames;
+}
+
+const preparationFields = [
+  'slotWaitMs',
+  'httpWaitMs',
+  'httpMs',
+  'verifyMs',
+  'decodeMs',
+  'compileMs',
+  'warmMs',
+  'sharedWaitMs',
+] as const;
+const activationFields = ['jobAgeMs', 'preparedToAttachMs', 'attachMs', 'slices'] as const;
+
+function summarizeFields<K extends keyof Observation['fields']>(
+  records: Observation[],
+  keys: readonly K[],
+) {
+  return Object.fromEntries(
+    keys.map((key) => [key, stats(records.map(({ fields }) => numberField(fields, key)))]),
+  ) as Record<K, ReturnType<typeof stats>>;
+}
+
+function summarizeReasons(records: Observation[], key: 'abortReason' | 'rollbackReason') {
+  const reasons = new Map<string, { count: number; wastedMs: number; rollbackMs: number }>();
+  for (const { fields } of records) {
+    const reason = fields[key];
+    if (typeof reason !== 'string') continue;
+    const count = reasons.get(reason) ?? { count: 0, wastedMs: 0, rollbackMs: 0 };
+    count.count++;
+    count.wastedMs += numberField(fields, 'wastedMs') ?? 0;
+    count.rollbackMs += numberField(fields, 'rollbackMs') ?? 0;
+    reasons.set(reason, count);
+  }
+  return Object.fromEntries(reasons);
+}
+
+function streamingSummary(events: Observation[], samples: Observation[], span: Span) {
+  // Attribute each job once, to the window in which it settles or commits.
+  const preparations: Observation[] = [],
+    handoffs: Observation[] = [];
+  for (const event of events) {
+    if (!inside(event.atMs, span)) continue;
+    if (event.name === 'group.prepare' || event.name === 'cell.prepare') preparations.push(event);
+    else if (
+      event.name === 'group.adopt' ||
+      (event.name === 'group.handoff' && event.fields.handoffComplete === true)
+    )
+      handoffs.push(event);
+  }
+  const queue = samples.filter((s) => inside(s.atMs, span));
+  const queuePeak = (
+    key: 'slotActiveByTier' | 'slotPendingByTier' | 'publicationActiveByTier' | 'httpPendingByTier',
+  ) => {
+    const values = queue.flatMap(({ fields }) => fields[key] ?? []);
+    return {
+      total: stats(values.map((counts) => sum(Object.values(counts)))).max,
+      byTier: Object.fromEntries(
+        PREPARATION_TIERS.map((tier) => [tier, stats(values.map((counts) => counts[tier])).max]),
+      ) as Record<keyof TierCounts, number | null>,
+    };
+  };
+  const byTier = PREPARATION_TIERS.flatMap((tier) => {
+    const jobs = preparations.filter(({ fields }) => fields.tier === tier);
+    const commits = handoffs.filter(
+      ({ fields }) => fields.tier === tier && fields.stage === 'commit' && fields.ok === true,
+    );
+    if (!jobs.length && !commits.length) return [];
+    const kinds = ['cell', 'near', 'far', 'publication'] as const;
+    return [
+      [
+        tier,
+        {
+          preparations: Object.fromEntries(
+            kinds.flatMap((kind) => {
+              const batch = jobs.filter(({ name, fields }) =>
+                fields.publication === true
+                  ? kind === 'publication'
+                  : kind === (name === 'cell.prepare' ? 'cell' : fields.to),
+              );
+              if (!batch.length) return [];
+              return [
+                [
+                  kind,
+                  {
+                    count: batch.length,
+                    succeeded: batch.filter(({ fields }) => fields.ok === true).length,
+                    elapsedMs: stats(batch.map((event) => event.durationMs)),
+                    ...summarizeFields(batch, preparationFields),
+                  },
+                ],
+              ] as const;
+            }),
+          ),
+          activation: { count: commits.length, ...summarizeFields(commits, activationFields) },
+        },
+      ],
+    ] as const;
+  });
+  return {
+    byTier: Object.fromEntries(byTier),
+    cancellations: summarizeReasons([...preparations, ...handoffs], 'abortReason'),
+    rollbacks: summarizeReasons(handoffs, 'rollbackReason'),
+    sampledPeaks: {
+      httpQueue: stats(queue.map(({ fields }) => numberField(fields, 'httpQueued'))).max,
+      oldestHttpQueuedMs: stats(
+        queue.map(({ fields }) => numberField(fields, 'oldestHttpQueuedMs')),
+      ).max,
+      httpPendingByTier: queuePeak('httpPendingByTier').byTier,
+      httpActive: stats(queue.map(({ fields }) => numberField(fields, 'httpActive'))).max,
+      slots: queuePeak('slotActiveByTier'),
+      slotsPending: queuePeak('slotPendingByTier'),
+      publicationSlots: queuePeak('publicationActiveByTier'),
+      residentBytes: stats(queue.map(({ fields }) => numberField(fields, 'streamingResidentBytes')))
+        .max,
+      runningPeakBytes: stats(queue.map(({ fields }) => numberField(fields, 'streamingPeakBytes')))
+        .max,
+    },
+  };
 }
 
 export function gpuCoverage(frames: Pick<Frame, 'outcome' | 'gpuStatus' | 'gpuMs'>[]) {
@@ -329,10 +486,12 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
     histories.flatMap((h) => [...h.events.records, ...h.transitions.records]),
     (r) => r.sequence,
   );
-  const samples = unique(
+  const allSamples = unique(
     histories.flatMap((h) => h.samples.records),
     (r) => r.sequence,
-  ).filter((r) => r.name === 'render.sample');
+  );
+  const samples = allSamples.filter((r) => r.name === 'render.sample');
+  const networkSamples = allSamples.filter((r) => r.name === 'network.sample');
   const frames = matchFrames(histories, windows, probe);
   const pauses = readPauses(events, windows.at(-1)!.end.atMs);
   const peaks = events.filter((e) => e.name === 'group.reconcile' && e.durationMs !== undefined);
@@ -438,6 +597,15 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
     const clippedPauses = pauses
       .map((p) => ({ ...p, ms: overlap(p, span) }))
       .filter((p) => p.ms > 0);
+    const endedPauses = clippedPauses.filter((p) => !p.openEnded && inside(p.endMs, span));
+    const attribution = new Map<string, { count: number; totalMs: number }>();
+    for (const pause of clippedPauses) {
+      if (!pause.blockedBy) continue;
+      const current = attribution.get(pause.blockedBy) ?? { count: 0, totalMs: 0 };
+      current.count++;
+      current.totalMs += pause.ms;
+      attribution.set(pause.blockedBy, current);
+    }
     const shifts = reconciles.filter((e) =>
       e.frameId === null ? inside(e.endMs, span) : frameIds.has(e.frameId),
     );
@@ -555,6 +723,10 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
         maxMs: stats(shifts.map((x) => x.ms)).max,
         reconcileFrameMaxMs: stats(rows.map((f) => f.reconcileMs)).max,
         reconcileFrameOutsidePauseMaxMs: stats(normalFrames.map((f) => f.reconcileMs)).max,
+        reconcileCommitFrameOutsidePauseMaxMs: stats(
+          normalFrames.filter((f) => commitsByFrame.has(f.frameId)).map((f) => f.reconcileMs),
+        ).max,
+        reconcileGateFrameMs: stats(rows.map((f) => f.reconcileGateMs)),
         reconcileFrameSyncPauseMaxMs: stats(synchronousFrames.map((f) => f.reconcileMs)).max,
         syncPauseFrames: synchronousFrames.map(({ frameId, reconcileMs }) => ({
           frameId,
@@ -586,11 +758,15 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
         count: clippedPauses.length,
         totalMs: sum(clippedPauses.map((p) => p.ms)),
         maxMs: stats(clippedPauses.map((p) => p.ms)).max,
-        prepareToResumeMaxMs: stats(
-          clippedPauses.filter((p) => inside(p.endMs, span)).map((p) => p.prepareToResumeMs),
-        ).max,
+        prepareToResumeMaxMs: stats(endedPauses.map((p) => p.prepareToResumeMs)).max,
+        attribution: Object.fromEntries(attribution),
+        criticalReadyToResumeMs: stats(endedPauses.map((p) => p.criticalReadyToResumeMs)),
+        resyncRoundTripMs: stats(endedPauses.map((p) => p.resyncRoundTripMs)),
+        resyncTickWaitMs: stats(endedPauses.map((p) => p.resyncTickWaitMs)),
+        resyncAfterReadyMs: stats(endedPauses.map((p) => p.resyncAfterReadyMs)),
         spans: clippedPauses,
       },
+      streaming: streamingSummary(events, networkSamples, span),
       shadow: shadowDelta(samples, span),
       coverage: {
         aboveReadyFrames: rows.filter(

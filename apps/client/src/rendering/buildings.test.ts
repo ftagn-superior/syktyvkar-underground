@@ -17,6 +17,8 @@ import { loadWorldBundle, type WorldDefinition, type WorldManifest } from '@su/c
 import { buildWorld } from '../../../../tools/world-build/src/index.js';
 import { VerifiedResources } from '../streaming/resources';
 import { BuildingViews } from './buildings';
+import { GraphicsResidency } from './gpu-bytes';
+import { auditGeometryBytes } from '../../../../tests/helpers/gpu-audit.js';
 import { StaticViews } from './statics';
 
 let directory: string;
@@ -38,11 +40,13 @@ function fixture(world = definition) {
   scene.useRightHandedSystem = true;
   const light = new DirectionalLight('sun', new Vector3(0, -1, 0), scene);
   const shadow = new ShadowGenerator(128, light);
-  const buildings = new BuildingViews(scene, shadow, world);
+  const residency = new GraphicsResidency();
+  const buildings = new BuildingViews(scene, shadow, world, undefined, undefined, residency);
   return {
     scene,
     shadow,
     buildings,
+    residency,
     dispose: () => {
       buildings.dispose();
       scene.dispose();
@@ -79,6 +83,31 @@ async function modelBatch(count = 10) {
 }
 
 describe('building rendering from the real world bundle', () => {
+  it('counts shared model geometry once until the last pin is released', async () => {
+    const f = fixture();
+    try {
+      const [old, staged] = await Promise.all([
+        f.buildings.prepareAssets(manifest, ['house-a'], readBytes),
+        f.buildings.prepareAssets(manifest, ['house-a'], readBytes),
+      ]);
+      const template = f.residency.bytes();
+      expect(template.geometryBytes).toBeGreaterThan(0);
+      const source = definition.buildings.find((item) => item.assetId === 'house-a')!;
+      expect(source).toBeDefined();
+      f.buildings.add(source, manifest.assets['house-a'].version);
+      expect(f.residency.bytes()).toEqual(template);
+      expect(template.geometryBytes).toBe(
+        auditGeometryBytes([...f.buildings.residentMeshes(), ...f.scene.meshes]),
+      );
+      old();
+      expect(f.residency.bytes()).toEqual(template);
+      f.buildings.remove(source.entityId);
+      staged();
+      expect(f.residency.bytes()).toMatchObject({ totalBytes: 0, peakBytes: template.totalBytes });
+    } finally {
+      f.dispose();
+    }
+  });
   it('keeps cloned detail disabled through scale changes until the group reveals it', async () => {
     const f = fixture();
     try {

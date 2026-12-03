@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -16,6 +16,7 @@ import {
 import { buildWorld } from '../../../../tools/world-build/src/index.js';
 import { CellStreamer, cellNeighborhood, circularCells, type CellGraphics } from './cells';
 import { VerifiedByteCache, VerifiedResources } from './resources';
+import { SessionHistory } from '../diagnostics/session-history';
 let directory: string;
 let manifest: WorldManifest;
 let packedManifest: WorldManifest;
@@ -41,10 +42,11 @@ async function until(stream: CellStreamer, predicate = () => stream.criticalRead
   }
   throw new Error(JSON.stringify(stream.diagnostics()));
 }
-function fixture(clockStep = 0, packed = false) {
+function fixture(clockStep = 0, packed = false, observe = false) {
   const selectedManifest = packed ? packedManifest : manifest;
   const selectedDirectory = packed ? join(directory, 'packed') : directory;
   let now = 0;
+  const history = new SessionHistory({ clock: () => now });
   const reads: string[] = [];
   const cache = new VerifiedByteCache();
   const resources = new VerifiedResources(selectedManifest, '/', {
@@ -102,6 +104,7 @@ function fixture(clockStep = 0, packed = false) {
       now += clockStep;
       return now;
     },
+    observe ? history : undefined,
   );
   return {
     stream,
@@ -113,6 +116,8 @@ function fixture(clockStep = 0, packed = false) {
     physics,
     graphical,
     graphics,
+    history,
+    elapse: (ms: number) => (now += ms),
     pins: () => pins,
     advance: (budgetMs = 1000) => {
       now += 5001;
@@ -120,6 +125,49 @@ function fixture(clockStep = 0, packed = false) {
     },
   };
 }
+it('attributes a preview cancellation to physics promotion and reports the oldest movement blocker', async () => {
+  const v = fixture(0, false, true);
+  const position = { x: 0, y: 0, z: 0 };
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => (release = resolve));
+  const prepare = v.graphics.prepareCellAssets;
+  v.graphics.prepareCellAssets = vi.fn(async (manifest, ids, read, signal, trace) => {
+    await hold;
+    return prepare(manifest, ids, read, signal, trace);
+  });
+  try {
+    v.stream.setPreview(position);
+    await vi.waitFor(() => expect(v.graphics.prepareCellAssets).toHaveBeenCalled());
+    v.elapse(5);
+    v.stream.setArea(position);
+    v.elapse(7);
+    expect(v.stream.criticalBlockers()).toMatchObject({
+      blockingCells: expect.any(Number),
+      blockingGroups: 0,
+      oldestBlockerStage: 'preparing',
+      oldestBlockerAgeMs: 7,
+    });
+    await vi.waitFor(() =>
+      expect(v.history.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'cell.prepare',
+          fields: expect.objectContaining({
+            critical: false,
+            code: 'ABORTED',
+            abortReason: 'physics-promotion',
+            wastedMs: 5,
+          }),
+        }),
+      ),
+    );
+    release();
+    await until(v.stream);
+    expect(v.stream.criticalBlockers()).toMatchObject({ blockingCells: 0, blockingGroups: 0 });
+  } finally {
+    release();
+    v.stream.dispose();
+  }
+});
 const contentHash = (value: Uint8Array | string) =>
   createHash('sha256').update(value).digest('hex');
 async function livePublication(

@@ -293,9 +293,18 @@ describe('saved spawn resource preparation', () => {
       cancelTransition: vi.fn(),
       pumpFrame: vi.fn(),
       dispose: vi.fn(),
+      residencyBytes: () => undefined,
+      preparationQueueSample: () => undefined,
       problem: undefined as string | undefined,
       backgroundProblem: undefined as string | undefined,
       criticalReady: false,
+      criticalBlockers: vi.fn(() => ({
+        blockingCells: 1,
+        blockingGroups: 0,
+        oldestBlockerStage: 'preparing',
+        oldestBlockerAgeMs: 9,
+      })),
+      lastCriticalPreparationAt: undefined as number | undefined,
     };
     (instance as unknown as { streamer: unknown }).streamer = streamer;
     const plan = (prepareId: string, spawnSource: 'saved' | 'default'): PrepareArea => {
@@ -418,6 +427,92 @@ describe('saved spawn resource preparation', () => {
     expect(() => v.frame()).not.toThrow();
     expect(v.streamer.pumpFrame).toHaveBeenCalled();
     expect(v.instance.diagnosticHistory.snapshot().samples.failures['network.sample']).toBe(1);
+  });
+
+  it('attributes the area pause and separates the resync response from the server tick gate', async () => {
+    const v = await joined();
+    const position = { x: 0, y: 1, z: 0 };
+    Object.assign(v.room, {
+      clock: {
+        smoothedRtt: () => 0,
+        lastServerTime: () => 0,
+        serverNow: () => 0,
+        renderNow: () => 0,
+      },
+    });
+    Object.assign(v.room.state, { paused: false, dayOffsetMs: 0, dayFrozenHour: -1 });
+    v.room.state.players.set('self', {
+      ...position,
+      entityId: 'player',
+      kind: 'player',
+      revision: 1,
+    });
+    Object.assign(v.instance, {
+      preparationConfirmed: true,
+      simulation: { dispose: vi.fn() },
+      physics: { ...physics(), getState: () => ({ position }), reconcile: vi.fn() },
+      input: {
+        tickRate: v.instance.definition.simulation.tickRate,
+        pendingCount: 0,
+        lastProcessed: 0,
+        data: {},
+        send: vi.fn(),
+      },
+      predictor: {
+        sim: vi.fn(() => ({ reset: vi.fn(), dispose: vi.fn(), pose: () => position })),
+        attach: vi.fn(),
+        detach: vi.fn(),
+        dispose: vi.fn(),
+        tick: () => 0,
+      },
+    });
+    let now = performance.now() + 10;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      v.frame();
+      expect(v.room.send).toHaveBeenCalledWith('resync');
+      expect(v.instance.diagnosticHistory.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'prediction.pause',
+          fields: expect.objectContaining({
+            reason: 'area-not-ready',
+            blockedBy: 'streaming',
+            oldestBlockerStage: 'preparing',
+          }),
+        }),
+      );
+      now += 10;
+      v.streamer.criticalReady = true;
+      v.streamer.lastCriticalPreparationAt = now - 2;
+      v.frame();
+      now += 15;
+      await v.messages.get('resync')!({ serverTick: 2 });
+      v.room.state.serverTick = 1;
+      v.frame();
+      expect(
+        v.instance.diagnosticHistory
+          .snapshot()
+          .events.records.some(({ fields }) => fields.to === 'resumed'),
+      ).toBe(false);
+      now += 5;
+      v.room.state.serverTick = 2;
+      v.frame();
+      expect(v.instance.diagnosticHistory.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'prediction.pause',
+          fields: expect.objectContaining({
+            to: 'resumed',
+            prepareToResumeMs: 22,
+            criticalReadyToResumeMs: 20,
+            resyncRoundTripMs: 25,
+            resyncTickWaitMs: 5,
+            resyncAfterReadyMs: 20,
+          }),
+        }),
+      );
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('does not announce a fallback for an initially missing position', async () => {

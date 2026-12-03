@@ -1,4 +1,5 @@
 import { abortablePreparation } from '../streaming/preparation';
+import type { PreparationTrace } from '../diagnostics/preparation-trace';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
@@ -22,6 +23,7 @@ import { OcclusionFade } from './occlusion';
 import { SpatialIndex } from './spatial-index';
 import { treeIntersectsRay, treeRayDistance, treeTemplate } from './tree-geometry';
 import { TreeMaterial, TREE_ATTRIBUTES } from './tree-material';
+import { GraphicsResidency } from './gpu-bytes';
 import { shadowCasterRadius } from './shadow-range';
 import { withoutShadowInvalidation } from './shadow-casters';
 import {
@@ -82,6 +84,7 @@ export class TreeViews {
     private readonly scene: Scene,
     private readonly shadows: ShadowGenerator,
     private readonly radial?: RadialState,
+    private readonly residency = new GraphicsResidency(),
   ) {
     const caps = scene.getEngine().getCaps();
     // Position/normal/color/part, four matrix columns and four recipe/state attributes.
@@ -206,31 +209,45 @@ export class TreeViews {
   }
   private warming = new Map<
     string,
-    { recipe: TreeRenderRecipe; promise: Promise<void>; controller: AbortController }
+    {
+      recipe: TreeRenderRecipe;
+      promise: Promise<void>;
+      controller: AbortController;
+      ready: boolean;
+    }
   >();
   private recipeOwners = new Map<string, Set<object>>();
-  prepareRecipe(recipe: TreeRenderRecipe, owner: object): Promise<void> {
+  prepareRecipe(recipe: TreeRenderRecipe, owner: object, trace?: PreparationTrace): Promise<void> {
     const palette = `${recipe.crownColor}:${recipe.trunkColor}:${recipe.foliage}`;
     let owners = this.recipeOwners.get(palette);
     if (!owners) this.recipeOwners.set(palette, (owners = new Set()));
     owners.add(owner);
-    let record = this.warming.get(palette),
-      pending = record?.promise;
-    if (!pending) {
+    let record = this.warming.get(palette);
+    if (!record) {
       const controller = new AbortController();
-      pending = this.prepareRecipeShaders(recipe, controller.signal);
-      record = { recipe, promise: pending, controller };
+      const promise = this.prepareRecipeShaders(recipe, controller.signal, false, trace);
+      record = { recipe, promise, controller, ready: false };
+      const entry = record;
       this.warming.set(palette, record);
-      void pending.catch(() => {
-        if (this.warming.get(palette)?.promise === pending) this.warming.delete(palette);
-      });
+      void promise.then(
+        () => {
+          entry.ready = true;
+        },
+        () => {
+          if (this.warming.get(palette) === entry) this.warming.delete(palette);
+        },
+      );
+    } else if (!record.ready) {
+      const finish = trace?.begin('sharedWaitMs');
+      if (finish) void record.promise.then(finish, finish);
     }
-    return pending;
+    return record.promise;
   }
   private async prepareRecipeShaders(
     recipe: TreeRenderRecipe,
     signal: AbortSignal,
     shadowOnly = false,
+    trace?: PreparationTrace,
   ) {
     signal.throwIfAborted();
     const batch = this.batch(
@@ -263,14 +280,21 @@ export class TreeViews {
       for (let i = 0; i < TREE_ATTRIBUTES.length; i++)
         mesh.thinInstanceSetBuffer(TREE_ATTRIBUTES[i], Float32Array.from(attributes[i]), 4, false);
       mesh.thinInstanceCount = 1;
-      if (mesh.material && !shadowOnly)
-        await abortablePreparation(
-          mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
-          signal,
-          () => {},
-        );
+      this.residency.track(mesh, [mesh]);
+      if (mesh.material && !shadowOnly) {
+        const finish = trace?.begin('compileMs');
+        try {
+          await abortablePreparation(
+            mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
+            signal,
+            () => {},
+          );
+        } finally {
+          finish?.();
+        }
+      }
       if (this.shadows instanceof StaticShadowGenerator)
-        await this.shadows.warmCaster(mesh, true, signal);
+        await this.shadows.warmCaster(mesh, true, signal, trace);
     } finally {
       this.disposeBatch(batch);
     }
@@ -312,7 +336,11 @@ export class TreeViews {
     }
     this.warming.get(palette)?.controller.abort();
     this.warming.delete(palette);
-    this.templates.get(palette)?.dispose(false, false);
+    const template = this.templates.get(palette);
+    if (template) {
+      this.residency.release(template);
+      template.dispose(false, false);
+    }
     this.templates.delete(palette);
     for (const [key, material] of this.materials)
       if (key.startsWith(palette + ':')) {
@@ -356,6 +384,7 @@ export class TreeViews {
       vertices.applyToMesh(template);
       template.setVerticesData('suTreePart', data.parts, false, 1);
       template.setEnabled(false);
+      this.residency.track(template, [template]);
       this.templates.set(palette, template);
     }
     const materialKey = `${palette}:${transparent}`;
@@ -395,6 +424,7 @@ export class TreeViews {
       attributes: [],
       geometryBytes: template.getTotalVertices() * 11 * 4 + template.getTotalIndices() * 4,
     };
+    this.residency.track(mesh, [mesh]);
     this.batches.set(key, batch);
     return batch;
   }
@@ -460,6 +490,7 @@ export class TreeViews {
     this.flush();
   }
   private disposeBatch(batch: Batch): void {
+    this.residency.release(batch.mesh);
     withoutShadowInvalidation(this.shadows, () => this.shadows.removeShadowCaster(batch.mesh));
     batch.mesh.dispose(false, false);
     this.idle.delete(batch);
@@ -525,9 +556,13 @@ export class TreeViews {
         slot++;
       }
       if (grew) {
-        mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
-        for (let i = 0; i < TREE_ATTRIBUTES.length; i++)
-          mesh.thinInstanceSetBuffer(TREE_ATTRIBUTES[i], attributes[i], 4, false);
+        try {
+          mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+          for (let i = 0; i < TREE_ATTRIBUTES.length; i++)
+            mesh.thinInstanceSetBuffer(TREE_ATTRIBUTES[i], attributes[i], 4, false);
+        } finally {
+          this.residency.track(mesh, [mesh]);
+        }
       }
       // Babylon uploads only this many matrices: set the new count before updating the buffer.
       mesh.thinInstanceCount = trees.size;
@@ -584,7 +619,10 @@ export class TreeViews {
     for (const id of this.trees.keys()) this.remove(id, true);
     this.flush();
     for (const batch of this.idle) this.disposeBatch(batch);
-    for (const mesh of this.templates.values()) mesh.dispose(false, false);
+    for (const mesh of this.templates.values()) {
+      this.residency.release(mesh);
+      mesh.dispose(false, false);
+    }
     for (const material of this.materials.values()) {
       material.shadowDepthWrapper?.dispose();
       material.dispose(false, false);

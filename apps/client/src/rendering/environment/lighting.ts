@@ -23,6 +23,7 @@ import { weatherSky } from './weather-sky';
 import { GLOW_MASK_SUPPORTED, glowMaskPatches } from './glow-mask';
 import { shadowUpdatesMuted } from '../shadow-casters';
 import type { RenderEffectDiagnostics } from '../../diagnostics/render-effects';
+import type { PreparationTrace } from '../../diagnostics/preparation-trace';
 import { SharedShadowDepthWrapper } from '../shared-shadow-depth';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 
@@ -213,7 +214,12 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
   }
 
   /** Prepare only the static pass variant, without binding or rendering the shadow target. */
-  async warmCaster(mesh: Mesh, useInstances: boolean, owner: AbortSignal): Promise<boolean> {
+  async warmCaster(
+    mesh: Mesh,
+    useInstances: boolean,
+    owner: AbortSignal,
+    trace?: PreparationTrace,
+  ): Promise<boolean> {
     if (owner.aborted || mesh.isDisposed() || !this.warmProfile || !this._scene.shadowsEnabled)
       return false;
     const engine = this._scene.getEngine();
@@ -241,6 +247,7 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
     const lost = engine.onContextLostObservable.addOnce(() => context.abort());
     const signal = AbortSignal.any([owner, profile, context.signal]);
     const endTrace = history?.beginPreparation('shadow-warm');
+    const finishWarm = trace?.begin('warmMs');
     let code: 'READY' | 'CANCELLED' | 'TIMEOUT' | 'FAILED' = 'CANCELLED';
     const passId = map.renderPassId;
     for (const { subMesh, wrapper } of targets) wrapper.beginWarm(subMesh);
@@ -282,6 +289,7 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
     } finally {
       for (const { subMesh, wrapper } of targets) wrapper.endWarm(subMesh, this, code === 'READY');
       engine.onContextLostObservable.remove(lost);
+      finishWarm?.();
       endTrace?.();
       history?.measure(
         'shadow.warm',

@@ -1,4 +1,5 @@
 import { abortablePreparation } from '../streaming/preparation';
+import type { PreparationTrace } from '../diagnostics/preparation-trace';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -24,6 +25,7 @@ import type {
 import { SpatialIndex } from './spatial-index';
 import { applyRadialFog, type RadialState } from './radial-fog';
 import { INSTANCE_STATE_ATTRIBUTE, InstanceStateMaterial } from './instance-state';
+import { GraphicsResidency } from './gpu-bytes';
 import {
   staticHitVisible,
   staticObjectSelection,
@@ -98,6 +100,7 @@ export class GlbInstances {
     private readonly scene: Scene,
     private readonly shadows: ShadowGenerator,
     private readonly radial?: RadialState,
+    private readonly residency = new GraphicsResidency(),
   ) {}
 
   prepare(descriptor: BuildingAssetManifest, parts: BuildingParts, container: AssetContainer) {
@@ -182,7 +185,12 @@ export class GlbInstances {
     });
   }
 
-  async prepareShaders(version: string, signal: AbortSignal, shadowOnly = false): Promise<void> {
+  async prepareShaders(
+    version: string,
+    signal: AbortSignal,
+    shadowOnly = false,
+    trace?: PreparationTrace,
+  ): Promise<void> {
     const asset = this.assets.get(version);
     if (!asset) return;
     for (const template of asset.templates) {
@@ -192,7 +200,10 @@ export class GlbInstances {
       mesh.parent = null;
       mesh.setEnabled(false);
       mesh.receiveShadows = true;
-      const abort = () => mesh.dispose(false, false);
+      const abort = () => {
+        this.residency.release(mesh);
+        mesh.dispose(false, false);
+      };
       signal.addEventListener('abort', abort, { once: true });
       try {
         signal.throwIfAborted();
@@ -209,18 +220,25 @@ export class GlbInstances {
           false,
         );
         mesh.thinInstanceCount = 1;
+        this.residency.track(mesh, [mesh]);
         if (this.radial) applyRadialFog(mesh, this.radial, 0);
-        if (mesh.material && !shadowOnly)
-          await abortablePreparation(
-            mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
-            signal,
-            () => {},
-          );
+        if (mesh.material && !shadowOnly) {
+          const finish = trace?.begin('compileMs');
+          try {
+            await abortablePreparation(
+              mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
+              signal,
+              () => {},
+            );
+          } finally {
+            finish?.();
+          }
+        }
         if (this.shadows instanceof StaticShadowGenerator)
-          await this.shadows.warmCaster(mesh, true, signal);
+          await this.shadows.warmCaster(mesh, true, signal, trace);
       } finally {
         signal.removeEventListener('abort', abort);
-        mesh.dispose(false, false);
+        abort();
       }
     }
   }
@@ -442,8 +460,10 @@ export class GlbInstances {
                 ) +
               template.mesh.getTotalIndices() * 4,
           };
+          this.residency.track(mesh, [mesh]);
           this.batches.set(key, batch);
         } catch (error) {
+          this.residency.release(mesh);
           this.shadows.removeShadowCaster(mesh);
           mesh.dispose(false, false);
           throw error;
@@ -492,6 +512,7 @@ export class GlbInstances {
     this.flush();
   }
   private disposeBatch(batch: Batch): void {
+    this.residency.release(batch.mesh);
     this.shadows.removeShadowCaster(batch.mesh);
     batch.mesh.dispose(false, false);
     this.idle.delete(batch);
@@ -552,8 +573,12 @@ export class GlbInstances {
         slot++;
       }
       if (grew) {
-        batch.mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
-        batch.mesh.thinInstanceSetBuffer(INSTANCE_STATE_ATTRIBUTE, states, 4, false);
+        try {
+          batch.mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+          batch.mesh.thinInstanceSetBuffer(INSTANCE_STATE_ATTRIBUTE, states, 4, false);
+        } finally {
+          this.residency.track(batch.mesh, [batch.mesh]);
+        }
       }
       // The matrix uploader reads thinInstanceCount; publishing it afterwards misses added slots.
       batch.mesh.thinInstanceCount = batch.instances.size;

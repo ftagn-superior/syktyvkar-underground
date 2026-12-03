@@ -7,6 +7,8 @@ export const GRAPHICS_LOD_POLICY = Object.freeze({
 });
 export const GRAPHICS_STREAMING_POLICY = Object.freeze({
   nearFrameMs: 3,
+  nearGateFrameMs: 6,
+  nearPauseFrameMs: 12,
   preloadMargin: 125,
   retainMargin: 250,
   releaseMs: 5000,

@@ -1554,7 +1554,12 @@ export class GameSession {
     const planningStarted = performance.now();
     this.planArea();
     this.diagnosticHistory.addPlanning(performance.now() - planningStarted, true);
-    this.streamer?.pumpFrame(delta, this.diagnosticPause?.reason === 'area-not-ready');
+    this.streamer?.pumpFrame(
+      delta,
+      this.state === 'preparing' ||
+        this.state === 'reconnecting' ||
+        this.waitReason === 'streaming',
+    );
     if (!room?.state?.worldEpoch || !this.streamer) {
       this.trackWait(
         room || this.state === 'reconnecting' ? this.waitCause(false, false, false) : undefined,

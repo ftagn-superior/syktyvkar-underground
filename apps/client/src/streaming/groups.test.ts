@@ -949,7 +949,8 @@ describe('frame-budgeted near activation', () => {
           reconcileMs: 10,
           retainOpMaxMs: 10,
           retainAsset1: 'house',
-          budgetOverrunMs: 7,
+          budgetOverrunMs: 4,
+          operationMaxMs: 10,
           remaining: 1,
         },
       });
@@ -979,7 +980,7 @@ describe('frame-budgeted near activation', () => {
     }
   });
 
-  it('drains a prepared player gate in an existing pause and keeps the ordinary budget', async () => {
+  it('uses the pause window for a player gate and keeps the ordinary budget for other groups', async () => {
     const f = nearFixture();
     const retain = f.graphics.retainStatic;
     f.graphics.retainStatic = (item, version, options) => {
@@ -1000,6 +1001,7 @@ describe('frame-budgeted near activation', () => {
         gating: true,
         pauseSync: true,
         retainOpMaxMs: 5,
+        budgetOverrunMs: 0,
         remaining: 0,
       });
       f.frame(3, true);
@@ -1016,6 +1018,49 @@ describe('frame-budgeted near activation', () => {
     expect(f.live.size).toBe(0);
     expect(f.pins.size).toBe(0);
   });
+
+  it.each([
+    { paused: false, attached: 2, totalMs: 10, overrunMs: 4 },
+    { paused: true, attached: 3, totalMs: 15, overrunMs: 3 },
+  ])(
+    'shares one gate deadline across groups with paused=$paused',
+    async ({ paused, attached, totalMs, overrunMs }) => {
+      const f = nearFixture();
+      const retain = f.graphics.retainStatic;
+      f.graphics.retainStatic = (item, version, options) => {
+        retain(item, version, options);
+        f.advance(5);
+      };
+      try {
+        f.groups.setPlayers(f.world.buildings.map((item) => item.position));
+        await f.prepare();
+        f.frame(3, paused);
+        expect(f.operations).toHaveLength(attached);
+        expect(f.groups.playerReady).toBe(false);
+        const { frames, events } = f.history.snapshot();
+        expect(frames.samples[0][frames.columns.indexOf('reconcileGateElapsedMs')]).toBe(totalMs);
+        const gateSlices = events.records.filter(
+          (event) => event.name === 'group.handoff' && event.fields.gating,
+        );
+        expect(new Set(gateSlices.map((event) => event.fields.groupId)).size).toBeGreaterThan(1);
+        expect(gateSlices.filter((event) => Number(event.fields.budgetOverrunMs) > 0)).toEqual([
+          expect.objectContaining({
+            fields: expect.objectContaining({
+              pauseSync: paused,
+              operationMaxMs: 5,
+              budgetOverrunMs: overrunMs,
+            }),
+          }),
+        ]);
+        f.frame(3, paused);
+        expect(f.operations).toHaveLength(4);
+        f.frame(3, paused);
+        expect(f.groups.playerReady).toBe(true);
+      } finally {
+        f.dispose();
+      }
+    },
+  );
 
   it('cancels a partially attached near group without exposing it or dropping far', async () => {
     const f = nearFixture();
@@ -1252,8 +1297,13 @@ describe('near reconcile', () => {
       };
       f.frame();
       expect(f.hidden.size).toBe(1);
-      expect(() => f.frame()).toThrow('second attach failed');
+      f.frame();
       expect(f.groups.problem).toContain('second attach failed');
+      expect(f.groups.diagnostics().find((g) => g.id === east.groupId)).toMatchObject({
+        farActive: true,
+        activating: { rollback: true, displayed: 0 },
+      });
+      f.frame();
       expect(f.live).toEqual(previous);
       expect(f.pins).toEqual(previousPins);
       expect(f.hidden.size).toBe(0);
@@ -1405,9 +1455,10 @@ describe('group streaming lifecycle', () => {
       await vi.waitFor(() => expect(f.groups.preparing).toBe(1));
 
       f.finishModel();
-      await vi.waitFor(() => expect(f.groups.preparing).toBe(0));
-      f.groups.pump(Infinity);
-      expect(f.groups.playerReady).toBe(true);
+      await vi.waitFor(() => {
+        f.groups.pump(Infinity);
+        expect(f.groups.playerReady).toBe(true);
+      });
       expect(f.groups.playerProblem).toBeUndefined();
       expect(f.groups.problem).toBeUndefined();
       expect(f.buildings.hasMembers([east.entityId])).toBe(true);
@@ -1419,6 +1470,7 @@ describe('group streaming lifecycle', () => {
             groupId: westGroup.groupId,
             code: 'ABORTED',
             abortReason: 'level-changed',
+            levelCause: 'pixels-demote',
           }),
         }),
       );

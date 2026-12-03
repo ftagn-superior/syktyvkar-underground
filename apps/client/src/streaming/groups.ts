@@ -882,6 +882,8 @@ export class GroupGraphics {
     work?: ReconcileWork,
   ): T {
     if (!this.diagnosticHistory) return action();
+    const nearCommit =
+      name === 'group.reconcile' && fields.stage === 'commit' && fields.to === 'near';
     const started = this.clock(),
       frameId = this.diagnosticHistory.frameId;
     let ok = false;
@@ -924,6 +926,7 @@ export class GroupGraphics {
           { ...fields, ok },
           'sync-elapsed',
           frameId,
+          nearCommit,
         );
     }
   }
@@ -970,6 +973,15 @@ export class GroupGraphics {
     let phase = rollback ? 'rollback' : 'attach';
     let rollbackReason: string | undefined = rollback;
     let ok = false;
+    let commitAt: number | undefined;
+    let operationMaxMs = 0;
+    let budgetOverrunMs = 0;
+    const recordOperation = (start: number) => {
+      if (!this.diagnosticHistory) return;
+      const end = this.clock();
+      operationMaxMs = Math.max(operationMaxMs, end - start);
+      budgetOverrunMs = Math.max(budgetOverrunMs, end - deadline);
+    };
     try {
       if (rollback && retained.length) {
         this.observe(
@@ -978,10 +990,15 @@ export class GroupGraphics {
           stages,
           () => {
             this.measureNearWork(work, 'nearReleaseMs', () => {
-              while (retained.length && this.clock() < deadline) {
-                this.graphics.releaseStatic(retained.at(-1)!.instance.entityId);
-                retained.pop();
-                if (work) work.released++;
+              let operationAt: number;
+              while (retained.length && (operationAt = this.clock()) < deadline) {
+                try {
+                  this.graphics.releaseStatic(retained.at(-1)!.instance.entityId);
+                  retained.pop();
+                  if (work) work.released++;
+                } finally {
+                  recordOperation(operationAt);
+                }
               }
             });
           },
@@ -994,17 +1011,25 @@ export class GroupGraphics {
             { ...details, stage: phase },
             stages,
             () => {
-              while (retained.length < prepared.members.length && this.clock() < deadline) {
-                const instance = prepared.members[retained.length];
-                const entry = this.measureNearWork(work, 'signatureMs', () => {
-                  if (this.near.has(instance.entityId))
-                    throw new Error(`Conflicting near group owner: ${instance.entityId}`);
-                  if (work) work.nearMembers++;
-                  return this.nearEntry(prepared, instance);
-                });
-                this.retainNear(entry, work, hidden);
-                retained.push(entry);
-                if (work) work.retained++;
+              let operationAt: number;
+              while (
+                retained.length < prepared.members.length &&
+                (operationAt = this.clock()) < deadline
+              ) {
+                try {
+                  const instance = prepared.members[retained.length];
+                  const entry = this.measureNearWork(work, 'signatureMs', () => {
+                    if (this.near.has(instance.entityId))
+                      throw new Error(`Conflicting near group owner: ${instance.entityId}`);
+                    if (work) work.nearMembers++;
+                    return this.nearEntry(prepared, instance);
+                  });
+                  this.retainNear(entry, work, hidden);
+                  retained.push(entry);
+                  if (work) work.retained++;
+                } finally {
+                  recordOperation(operationAt);
+                }
               }
             },
             work,
@@ -1015,39 +1040,53 @@ export class GroupGraphics {
         }
       }
 
-      if (rollback && !retained.length && this.clock() < deadline) {
+      const operationAt = this.clock();
+      if (rollback && !retained.length && operationAt < deadline) {
         s.activation = undefined;
         this.markDirty(s.group.groupId, 'rollback');
-        this.observe('group.release', details, stages, () => prepared.release());
+        try {
+          this.observe('group.release', details, stages, () => prepared.release());
+        } finally {
+          recordOperation(operationAt);
+        }
       } else if (
         !rollback &&
         retained.length === prepared.members.length &&
-        this.clock() < deadline
+        operationAt < deadline
       ) {
         phase = 'commit';
+        commitAt = operationAt;
         this.observe('group.reconcile', { ...details, stage: phase }, stages, () => {
           if (hidden)
             this.graphics.revealStatics!(retained.map(({ instance }) => instance.entityId));
           for (const entry of retained) this.insertNear(entry);
           s.current = prepared;
           s.activation = undefined;
+          this.diagnosticHistory?.countNearCommit();
+          this.observe('group.release', details, stages, () => old?.release());
         });
-        this.observe('group.release', details, stages, () => old?.release());
       }
       ok = true;
     } catch (error) {
-      if (!s.activation) throw error;
-      rollbackReason ??= 'attach-failed';
-      const rollbackStarted = this.clock();
-      const failure = rollbackOnError(error, () =>
-        this.observe('group.reconcile', { ...details, stage: 'rollback' }, stages, () =>
-          this.discardActivation(s),
-        ),
-      );
-      if (!rollback) activation.rollbackMs += this.clock() - rollbackStarted;
-      s.error = String(failure);
-      throw failure;
+      if (phase === 'attach') {
+        activation.rollback = rollbackReason = 'attach-failed';
+      } else if (phase === 'commit' && s.activation) {
+        // A failed reveal must be undone atomically while the former far view still covers it.
+        rollbackReason = 'attach-failed';
+        const rollbackStarted = this.clock();
+        try {
+          this.discardActivation(s);
+        } catch (failure) {
+          throw new AggregateError([error, failure], 'Unable to roll back near reveal', {
+            cause: error,
+          });
+        } finally {
+          activation.rollbackMs += this.clock() - rollbackStarted;
+        }
+      } else throw error;
+      s.error = String(error);
     } finally {
+      if (commitAt !== undefined) recordOperation(commitAt);
       const ended = this.clock();
       if (rollback) activation.rollbackMs += ended - started;
       this.peakSwapMs = Math.max(this.peakSwapMs, ended - started);
@@ -1060,6 +1099,7 @@ export class GroupGraphics {
         !s.activation ||
         !ok ||
         pauseSync ||
+        budgetOverrunMs >= 1 ||
         Number(stages.reconcileMs ?? 0) >= RECONCILE_EVENT_MIN_MS ||
         Number(stages.retainOpMaxMs ?? 0) > GRAPHICS_STREAMING_POLICY.nearFrameMs
       )
@@ -1085,7 +1125,8 @@ export class GroupGraphics {
                 : undefined,
             attached: retained.length,
             remaining: rollback ? retained.length : prepared.members.length - retained.length,
-            budgetOverrunMs: pauseSync ? undefined : Math.max(0, ended - deadline),
+            budgetOverrunMs,
+            operationMaxMs,
             ok,
           },
           'sync-elapsed',
@@ -1117,6 +1158,11 @@ export class GroupGraphics {
   pump(deadline: number, areaNotReadyPause = false) {
     if (!this.enabled) return;
     const now = this.clock();
+    const gateDeadline =
+      now +
+      (areaNotReadyPause
+        ? GRAPHICS_STREAMING_POLICY.nearPauseFrameMs
+        : GRAPHICS_STREAMING_POLICY.nearGateFrameMs);
     const work = [];
     for (const [id, s] of this.states) {
       if (
@@ -1132,10 +1178,13 @@ export class GroupGraphics {
     }
     work.sort((a, b) => a.priority - b.priority);
     for (const { id, s, near, gating } of work) {
-      const pauseSync = gating && areaNotReadyPause;
-      if (!pauseSync && this.clock() >= deadline) break;
+      const workDeadline = gating ? gateDeadline : deadline;
+      if (this.clock() >= workDeadline) {
+        if (gating) continue;
+        break;
+      }
       if (near) {
-        this.advanceNear(s, pauseSync ? Infinity : deadline, gating, pauseSync);
+        this.advanceNear(s, workDeadline, gating, gating && areaNotReadyPause);
         continue;
       }
       const started = this.clock();

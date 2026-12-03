@@ -16,6 +16,7 @@ import { CameraPointerInput } from '../input/camera-pointer';
 import { GameInputMode } from '../input/mode';
 import { TouchInput } from '../input/touch';
 import { GameSession, readableError, type ConnectionState } from '../network/session';
+import { areaBanner, type AreaBanner } from './area-banner';
 import { WorldView } from '../rendering/world-view';
 import { parseWeatherOverride } from '../rendering/environment/weather-mix';
 import type { RenderQuality } from '../rendering/render-quality';
@@ -55,6 +56,9 @@ export function startGame(): void {
   const qualitySelect = element<HTMLSelectElement>('quality');
   const graphicsRecovery = element('graphics-recovery');
   const graphicsReload = element<HTMLButtonElement>('graphics-reload');
+  const areaStatus = element('area-status');
+  const areaMessage = element('area-message');
+  const areaRetry = element<HTMLButtonElement>('area-retry');
   const audio = new GameAudio();
   const audioSettings = new AudioSettings(audio);
   const chatSettings = new ChatSettings();
@@ -71,7 +75,7 @@ export function startGame(): void {
     leave,
     graphicsReload,
     diagnosticsToggle,
-    element<HTMLButtonElement>('area-retry'),
+    areaRetry,
     element<HTMLButtonElement>('download-report'),
   ]);
   const qualityStorageKey = 'su:render-quality:v1';
@@ -352,6 +356,84 @@ export function startGame(): void {
           : 'Нажмите клавишу движения, чтобы продолжить.';
   }
 
+  let bannerObservation:
+    | {
+        kind: AreaBanner['kind'];
+        reason: GameSession['waitReason'];
+        areaPlan: boolean;
+        startedAt: number;
+        frameId: number | null;
+        shownAt?: number;
+        shownAfterMs?: number;
+        blockers?: ReturnType<GameSession['areaBlockers']>;
+      }
+    | undefined;
+  function finishAreaBanner(now: number): void {
+    const observed = bannerObservation;
+    if (!observed) return;
+    session.diagnosticHistory.measure(
+      'area.banner',
+      observed.startedAt,
+      now,
+      {
+        kind: observed.kind,
+        waitReason: observed.reason ?? null,
+        areaPlan: observed.areaPlan,
+        shownAfterMs: observed.shownAfterMs,
+        visibleMs: observed.shownAt === undefined ? 0 : now - observed.shownAt,
+        suppressed: observed.shownAt === undefined,
+        ...observed.blockers,
+      },
+      'async-elapsed',
+      observed.frameId,
+      true,
+    );
+    bannerObservation = undefined;
+  }
+  function renderAreaStatus(): void {
+    const now = performance.now();
+    const waitReason = session.waitReason;
+    const waitMs = Math.max(0, now - (session.waitStartedAt ?? now));
+    const areaPlan = session.areaPlanActive || session.state === 'preparing';
+    const input = {
+      state: session.state,
+      waitReason,
+      waitMs,
+      problem: session.areaProblem,
+      reloadRequired: session.reloadRequired,
+      graphicsLost,
+      continuationHint: session.state === 'preparing' ? continuationHint() : undefined,
+    };
+    const banner = areaBanner(input);
+    const kind = (banner ?? areaBanner({ ...input, waitMs: Infinity }))?.kind;
+    if (
+      bannerObservation?.kind !== kind ||
+      bannerObservation?.reason !== waitReason ||
+      bannerObservation?.areaPlan !== areaPlan
+    )
+      finishAreaBanner(now);
+    if (kind) {
+      bannerObservation ??= {
+        kind,
+        reason: waitReason,
+        areaPlan,
+        startedAt: now,
+        frameId: session.diagnosticHistory.frameId,
+        blockers: kind === 'loading' ? session.areaBlockers() : undefined,
+      };
+      if (banner && bannerObservation.shownAt === undefined) {
+        bannerObservation.shownAt = now;
+        bannerObservation.shownAfterMs = waitMs;
+        if (banner.kind === 'loading') bannerObservation.blockers = session.areaBlockers();
+      }
+    }
+    areaStatus.hidden = !banner;
+    if (banner && areaMessage.textContent !== banner.text) areaMessage.textContent = banner.text;
+    areaRetry.hidden = !banner?.retry;
+    if (banner?.retry && areaRetry.textContent !== banner.retry)
+      areaRetry.textContent = banner.retry;
+  }
+
   function updateState(state: ConnectionState, message?: string): void {
     if (disposed) return;
     syncControlAvailability();
@@ -381,6 +463,7 @@ export function startGame(): void {
     )
       resetGameInput();
     previousConnection = state;
+    renderAreaStatus();
     stick.hidden = inputMode.value !== 'touch' || !playing || graphicsLost;
     syncTouchInput();
     if (
@@ -957,7 +1040,9 @@ export function startGame(): void {
           syncTouchInput();
           const command = readMovement();
           if (command.moveX || command.moveZ) help?.noteMovement();
+          const previousWaitReason = session.waitReason;
           const frame = session.frame(now, delta, command);
+          if (previousWaitReason !== session.waitReason) renderAreaStatus();
           gamepad!.syncReadiness();
           view!.setRenderDeferred(session.state === 'preparing');
           syncControlAvailability();
@@ -1010,11 +1095,14 @@ export function startGame(): void {
       starting = false;
     }
   }
-  element('area-retry').addEventListener(
+  areaRetry.addEventListener(
     'click',
     () => {
       if (session.reloadRequired) location.reload();
-      else session.retryArea();
+      else {
+        session.retryArea();
+        renderAreaStatus();
+      }
     },
     eventOptions,
   );
@@ -1134,20 +1222,7 @@ export function startGame(): void {
     renderRespawn();
     renderMetrics();
     renderWorldHud();
-    const loading = session.state === 'preparing' || session.state === 'waiting';
-    const problem = session.areaProblem;
-    element('area-status').hidden = (!loading && !problem) || graphicsLost;
-    element('area-message').textContent = problem
-      ? session.reloadRequired
-        ? 'Ресурсы мира изменились. Обновите страницу.'
-        : 'Не удалось загрузить окружение. Повторите попытку.'
-      : session.layoutUpdating
-        ? 'Обновляем окружение…'
-        : `Загружаем окружение… После подготовки: ${continuationHint()}`;
-    element('area-retry').hidden = !problem;
-    element('area-retry').textContent = session.reloadRequired
-      ? 'Обновить страницу'
-      : 'Повторить загрузку';
+    renderAreaStatus();
     renderGamePanels();
   }, 250);
   window.addEventListener('pageshow', (event) => {
@@ -1160,6 +1235,7 @@ export function startGame(): void {
       interruptControls();
       pageEvents.abort();
       clearInterval(uiTimer);
+      finishAreaBanner(performance.now());
       clearInterval(previewRefreshTimer);
       hud.dispose();
       unbindTouchButtons();

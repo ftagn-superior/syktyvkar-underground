@@ -385,6 +385,7 @@ export class GameSession {
       this.chatRequest.cancel();
     }
     this.state = state;
+    if (state === 'reconnecting') this.trackWait('connection', performance.now());
     if (state !== 'playing') this.onControlInterruption?.();
     this.onState(state, message);
   }
@@ -984,6 +985,7 @@ export class GameSession {
     this.preparationConfirmed = false;
     this.plan = plan;
     this.prepareStartedAt = performance.now();
+    this.trackWait(this.waitCause(false, false, false), this.prepareStartedAt);
     this.planAcknowledged = undefined;
     this.streamer?.setPreparationArea(plan.position);
     const self = room.state.players?.get(room.sessionId);
@@ -1792,11 +1794,6 @@ export class GameSession {
   get gameplayInputEnabled(): boolean {
     return (
       this.state === 'playing' && this.inputEnabled && !this.stalled && !this.persistencePaused
-    );
-  }
-  get layoutUpdating() {
-    return (
-      this.publications.switching || this.layoutPredictionBlocked || this.plan?.reason === 'layout'
     );
   }
   /** Eyes follow the collision controller, never the SDK's decorative correction offset. */

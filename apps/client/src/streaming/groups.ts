@@ -138,7 +138,7 @@ type NearActivation = {
   prepared: Prepared;
   retained: NearEntry[];
   hidden: boolean;
-  rollback?: PreparationAbortReason;
+  rollback?: PreparationAbortReason | 'attach-failed';
   attachStartedAt?: number;
   attachMs: number;
   slices: number;

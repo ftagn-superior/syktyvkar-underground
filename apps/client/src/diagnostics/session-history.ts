@@ -96,6 +96,7 @@ const FIELD_NAMES = [
   'critical',
   'publication',
   'slotWaitMs',
+  'gateWaitMs',
   'httpWaitMs',
   'httpMs',
   'verifyMs',

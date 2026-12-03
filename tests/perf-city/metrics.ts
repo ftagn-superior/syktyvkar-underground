@@ -309,6 +309,7 @@ function matchFrames(histories: History[], windows: Window[], probe: Probe | nul
 
 const preparationFields = [
   'slotWaitMs',
+  'gateWaitMs',
   'httpWaitMs',
   'httpMs',
   'verifyMs',
@@ -404,9 +405,25 @@ function streamingSummary(events: Observation[], samples: Observation[], span: S
       ],
     ] as const;
   });
+  const cancellations = [...preparations, ...handoffs];
+  const preemptionsByTier = Object.fromEntries(
+    PREPARATION_TIERS.map((tier) => {
+      const preemptions = cancellations.filter(
+        ({ fields }) => fields.tier === tier && fields.abortReason === 'slot-preempted',
+      );
+      return [
+        tier,
+        {
+          count: preemptions.length,
+          wastedMs: sum(preemptions.map(({ fields }) => numberField(fields, 'wastedMs') ?? 0)),
+        },
+      ];
+    }),
+  );
   return {
     byTier: Object.fromEntries(byTier),
-    cancellations: summarizeReasons([...preparations, ...handoffs], 'abortReason'),
+    cancellations: summarizeReasons(cancellations, 'abortReason'),
+    preemptionsByTier,
     rollbacks: summarizeReasons(handoffs, 'rollbackReason'),
     sampledPeaks: {
       httpQueue: stats(queue.map(({ fields }) => numberField(fields, 'httpQueued'))).max,
@@ -756,6 +773,9 @@ export function measure(histories: History[], windows: Window[], probe: Probe | 
       },
       predictionPause: {
         count: clippedPauses.length,
+        slotWaitCount: clippedPauses.filter(
+          (pause) => pause.reason === 'area-not-ready' && pause.oldestBlockerStage === 'slot-wait',
+        ).length,
         totalMs: sum(clippedPauses.map((p) => p.ms)),
         maxMs: stats(clippedPauses.map((p) => p.ms)).max,
         prepareToResumeMaxMs: stats(endedPauses.map((p) => p.prepareToResumeMs)).max,

@@ -18,9 +18,16 @@ describe('perf-city measurements', () => {
     let now = 0;
     const history = new SessionHistory({ clock: () => now });
     const fields = { tier: 'gate', to: 'near' };
-    history.measure('group.prepare', 10, 20, { ...fields, slotWaitMs: 8, httpWaitMs: 2, ok: true });
-    history.measure('group.prepare', 20, 33, {
+    history.measure('group.prepare', 10, 20, {
       ...fields,
+      slotWaitMs: 8,
+      gateWaitMs: 3,
+      httpWaitMs: 2,
+      ok: true,
+    });
+    history.measure('group.prepare', 20, 33, {
+      tier: 'periphery',
+      to: 'far',
       abortReason: 'slot-preempted',
       wastedMs: 12,
       ok: false,
@@ -31,7 +38,7 @@ describe('perf-city measurements', () => {
         reason: 'area-not-ready',
         blockedBy: 'streaming',
         blockingGroups: 1,
-        oldestBlockerStage: 'attaching',
+        oldestBlockerStage: 'slot-wait',
         oldestBlockerAgeMs: 14,
       },
       34,
@@ -96,19 +103,29 @@ describe('perf-city measurements', () => {
     expect(result.streaming).toMatchObject({
       byTier: {
         gate: {
-          preparations: { near: { count: 2, succeeded: 1, slotWaitMs: { max: 8 } } },
+          preparations: {
+            near: { count: 1, succeeded: 1, slotWaitMs: { max: 8 }, gateWaitMs: { max: 3 } },
+          },
           activation: { count: 1, jobAgeMs: { max: 50 }, preparedToAttachMs: { max: 25 } },
         },
       },
       cancellations: { 'slot-preempted': { count: 1, wastedMs: 12 } },
+      preemptionsByTier: {
+        periphery: { count: 1, wastedMs: 12 },
+        gate: { count: 0, wastedMs: 0 },
+        required: { count: 0 },
+        visible: { count: 0 },
+        cover: { count: 0 },
+      },
       rollbacks: { 'level-changed': { count: 1, wastedMs: 10, rollbackMs: 9 } },
       sampledPeaks: { httpQueue: 3, httpActive: 4, slots: { total: 4, byTier: { gate: 1 } } },
     });
     expect(result.reconcile.reconcileGateFrameMs.max).toBe(5);
     expect(result.predictionPause).toMatchObject({
+      slotWaitCount: 1,
       attribution: { streaming: { count: 1, totalMs: 26 } },
       resyncAfterReadyMs: { max: 8 },
-      spans: [{ oldestBlockerStage: 'attaching', oldestBlockerAgeMs: 14 }],
+      spans: [{ oldestBlockerStage: 'slot-wait', oldestBlockerAgeMs: 14 }],
     });
   });
 

@@ -164,7 +164,8 @@ export class CellStreamer {
   private disposed = false;
   private terminalError?: string;
   private cleanupErrors = 0;
-  private preparing = 0;
+  private readonly preparationSlots = new Map<Cell, number>();
+  private preempting?: AbortSignal;
   private scheduling = false;
   private readonly publicationPreparations = new Set<PreparationRequest>();
   private generation = 0;
@@ -194,7 +195,10 @@ export class CellStreamer {
       diagnosticHistory,
       this.diagnosticScope,
       this.coverage,
-      () => this.schedule(true),
+      (signal) => {
+        this.finishPreemption(signal);
+        this.schedule(true);
+      },
     );
     graphics.setGraphicsManifest?.(manifest, () => this.graphicsDefinitions());
   }
@@ -241,7 +245,7 @@ export class CellStreamer {
       return Promise.reject(new Error('Incompatible live publication'));
     const changed = new Set(changedWorldPublicationCells(this.manifest, manifest));
     this.generation++;
-    this.preparing = 0;
+    this.preparationSlots.clear();
     // Every async continuation captures its immutable context and generation. Old partial
     // preparations and suspended release generators can never mutate the transferred cells.
     for (const cell of this.cells.values()) {
@@ -510,7 +514,7 @@ export class CellStreamer {
     // An unchanged critical area may finish loading while distant replacement graphics
     // are pending. Transfer its latest ownership, rather than the preparation snapshot.
     this.generation++;
-    this.preparing = 0;
+    this.preparationSlots.clear();
     for (const [id] of next)
       if (!transition.changed.has(id) && !this.cells.has(id)) next.delete(id);
     for (const cell of this.cells.values()) {
@@ -738,8 +742,6 @@ export class CellStreamer {
       )
         next.add(id);
     this.physicsWanted = next;
-    if ([...this.critical].some((id) => !this.cells.get(id)?.physicsLoaded))
-      this.groups.reservePreparationSlot();
     this.setVisualArea(
       this.visualExplicit ? this.visual!.center : predicted,
       this.visualExplicit ? this.visual!.radius : 500,
@@ -853,6 +855,9 @@ export class CellStreamer {
     this.groups.countPreparations(slotActiveByTier, slotPendingByTier, publicationActiveByTier);
     return { slotActiveByTier, slotPendingByTier, publicationActiveByTier };
   }
+  private get preparing() {
+    return this.preparationSlots.size;
+  }
   private get availableSlots() {
     return Math.max(0, STREAMING_LIMITS.preparations - this.preparing - this.groups.preparing);
   }
@@ -867,8 +872,45 @@ export class CellStreamer {
   }
   private startPreparation(cell: Cell) {
     cell.loading = true;
-    this.preparing++;
-    void this.prepare(cell);
+    const startedAt = this.clock();
+    this.preparationSlots.set(cell, startedAt);
+    void this.prepare(cell, startedAt);
+  }
+  private preemptPreparation() {
+    if (this.availableSlots || this.preempting) return;
+    let youngestAt = -Infinity;
+    let cell: Cell | undefined;
+    for (const [candidate, startedAt] of this.preparationSlots) {
+      if (
+        startedAt <= youngestAt ||
+        candidate.controller.signal.aborted ||
+        this.need(candidate) !== 'periphery' ||
+        candidate.physics.size ||
+        candidate.graphics.size ||
+        candidate.releaseModels ||
+        candidate.releaseDecoration ||
+        candidate.operations
+      )
+        continue;
+      cell = candidate;
+      youngestAt = startedAt;
+    }
+    let group: string | undefined;
+    for (const candidate of this.groups.preemptionCandidates()) {
+      if (candidate.startedAt <= youngestAt) continue;
+      group = candidate.id;
+      youngestAt = candidate.startedAt;
+    }
+    if (group !== undefined) this.preempting = this.groups.preempt(group);
+    else if (cell) {
+      this.preempting = cell.controller.signal;
+      abortPreparation(cell.controller, 'slot-preempted', this.clock);
+    }
+  }
+  private finishPreemption(signal: AbortSignal): boolean {
+    if (this.preempting !== signal) return false;
+    this.preempting = undefined;
+    return true;
   }
   private schedule(gateOnly = false) {
     if (
@@ -890,10 +932,14 @@ export class CellStreamer {
       // Publication keeps its existing critical-cell and frame-end paths.
       if (this.pendingTransition) return;
       this.groups.startGate(this.availableSlots);
-      if (gateOnly || !this.availableSlots || this.hasQueuedGate()) return;
+      if (this.hasQueuedGate()) {
+        this.preemptPreparation();
+        return;
+      }
+      if (gateOnly || !this.availableSlots) return;
 
-      let background = [...this.cells.values()].filter(
-        (cell) => cell.loading && !this.critical.has(cell.id),
+      let background = [...this.preparationSlots.keys()].filter(
+        (cell) => !this.critical.has(cell.id),
       ).length;
       const pending = [...this.cells.values()]
         .filter((cell) => this.isQueued(cell))
@@ -907,8 +953,7 @@ export class CellStreamer {
       this.scheduling = false;
     }
   }
-  private async prepare(cell: Cell) {
-    const startedAt = this.diagnosticHistory ? this.clock() : 0;
+  private async prepare(cell: Cell, startedAt: number) {
     const request = this.diagnosticHistory
       ? {
           tier: this.need(cell),
@@ -1025,12 +1070,13 @@ export class CellStreamer {
           valid() && !cell.error,
           abortSignals!,
         );
+      const preempted = this.finishPreemption(signal);
       if (this.generation === generation) {
         cell.preparationRequest = undefined;
         cell.loading = false;
-        this.preparing--;
+        this.preparationSlots.delete(cell);
         this.schedule();
-      }
+      } else if (preempted) this.schedule(true);
     }
   }
   private observePreparation(
@@ -1269,6 +1315,7 @@ export class CellStreamer {
     // execute their first indivisible operation, so critical physics also progresses.
     this.groups.pump(start + groupBudgetMs, areaNotReadyPause);
     const needsWork = (cell: Cell) => {
+      if (cell.controller.signal.aborted) return false;
       if (cell.operations) return true;
       if (!cell.set) return false;
       const count = cell.set.cell.statics.length + cell.set.cell.buildings.length;

@@ -82,16 +82,26 @@ async function slotFixture() {
   const farOnly = new Set<string>();
   const required = new Set<string>();
   const jobs: SlotJob[] = [];
+  const latest = new Map<string, SlotJob>();
   const slotsObserved: number[] = [];
   const heldCells = new Set<string>();
   const slowFar = new Set<string>();
+  const modelPath = publication.manifest.assets.house.modelFile;
+  const modelSignals: AbortSignal[] = [];
+  let model: { done: Promise<void>; finish: () => void } | undefined;
   let now = 0;
   const clock = () => now;
   const history = new SessionHistory({ clock });
   const resourcesFor = (source = publication) =>
     new VerifiedResources(source.manifest, 'http://world/', {
-      fetch: async (url) =>
-        new Response(source.payloads.get(new URL(String(url)).pathname.slice(1))!.slice().buffer),
+      fetch: async (url, init) => {
+        const path = new URL(String(url)).pathname.slice(1);
+        if (model && path === modelPath) {
+          modelSignals.push(init!.signal!);
+          await model.done;
+        }
+        return new Response(source.payloads.get(path)!.slice().buffer);
+      },
     });
   const resources = resourcesFor();
   const graphics: CellGraphics = {
@@ -129,9 +139,10 @@ async function slotFixture() {
     slotsObserved.push(occupied());
     signal.addEventListener('abort', () => slotsObserved.push(occupied()), { once: true });
     jobs.push(job);
+    latest.set(id, job);
     return job;
   };
-  const jobFor = (id: string) => jobs.findLast((job) => job.id === id)!;
+  const jobFor = (id: string) => latest.get(id)!;
   const idle = { x: 0, y: 0, z: -200 };
   stream.setArea(idle);
   await ready(stream);
@@ -182,6 +193,12 @@ async function slotFixture() {
     advance: (ms: number) => (now += ms),
     holdFarCancellation: (...names: SlotGroup[]) => {
       for (const name of names) slowFar.add(groupId(name));
+    },
+    holdModel() {
+      let finish!: () => void;
+      const done = new Promise<void>((resolve) => (finish = resolve));
+      model = { done, finish };
+      return { finish, signals: modelSignals };
     },
     queuePhysics(becomesCriticalAt?: SlotGroup) {
       const future = cellNeighborhood(
@@ -237,6 +254,7 @@ async function slotFixture() {
     async dispose() {
       stream.dispose();
       for (const job of jobs) job.finish();
+      model?.finish();
       await tick();
     },
   };
@@ -274,6 +292,260 @@ describe('shared preparation slots', () => {
       expect(f.jobs.slice(4).map((job) => job.id)).toEqual([f.groupId('e')]);
       expect(f.cellJob(background)).toBeUndefined();
     } finally {
+      await f.dispose();
+    }
+  });
+
+  it('T3 preempts offscreen far and hands its slot to the gate in the same turn', async () => {
+    const f = await slotFixture();
+    try {
+      f.plan({ a: 'visible', b: 'visible', c: 'visible', d: 'periphery' });
+      f.pump();
+      await f.settle();
+      f.advance(25);
+      f.move('e');
+      expect(f.jobs.filter((job) => job.signal.aborted)).toEqual([f.job('d')]);
+      expect(f.job('e')).toBeUndefined();
+      f.assertSlots(4);
+      await f.settle();
+      expect(f.job('e').kind).toBe('near');
+      f.assertSlots(4);
+      expect(f.history.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'group.prepare',
+          fields: expect.objectContaining({
+            groupId: f.groupId('d'),
+            abortReason: 'slot-preempted',
+            wastedMs: 25,
+          }),
+        }),
+      );
+    } finally {
+      await f.dispose();
+    }
+  });
+
+  it('T4 preempts a peripheral cell through its owner and recreates it in the queue', async () => {
+    const f = await slotFixture();
+    try {
+      f.plan({ a: 'visible', b: 'visible', c: 'visible' });
+      f.pump();
+      const id = f.queuePhysics();
+      f.move();
+      const victim = f.stream['cells'].get(id)!;
+      const job = f.cellJob(id);
+      f.assertSlots(4);
+      f.move('e');
+      expect(victim.controller.signal.aborted).toBe(true);
+      expect(job.signal.aborted).toBe(true);
+      expect(f.job('e')).toBeUndefined();
+      f.assertSlots(4);
+      job.finish();
+      await f.settle();
+      expect(f.job('e').kind).toBe('near');
+      expect(victim.error).toBeUndefined();
+      expect(f.history.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'cell.prepare',
+          fields: expect.objectContaining({ cellId: id, abortReason: 'slot-preempted' }),
+        }),
+      );
+      f.pump();
+      const queued = f.stream['cells'].get(id)!;
+      expect(queued).not.toBe(victim);
+      expect(f.stream['isQueued'](queued)).toBe(true);
+      f.assertSlots(4);
+    } finally {
+      await f.dispose();
+    }
+  });
+
+  it('T5 protects the jobs holding gate, required, visible and cover slots', async () => {
+    const f = await slotFixture();
+    try {
+      f.move('a');
+      await vi.waitFor(() => expect(f.stream['preparing']).toBe(0));
+      f.plan({ b: 'required', c: 'visible', d: 'cover' });
+      f.pump();
+      f.assertSlots(4);
+      expect(f.jobs.map(({ id, kind }) => ({ id, kind }))).toContainEqual({
+        id: f.groupId('d'),
+        kind: 'far',
+      });
+      f.move('a', 'e');
+      f.pump();
+      expect(f.jobs.every((job) => !job.signal.aborted)).toBe(true);
+      expect(f.job('e')).toBeUndefined();
+      f.job('c').finish();
+      await f.settle();
+      expect(f.job('e').kind).toBe('near');
+      f.assertSlots(4);
+    } finally {
+      await f.dispose();
+    }
+  });
+
+  it('T6 waits for each eviction to settle and admits the critical cell before the group', async () => {
+    const f = await slotFixture();
+    try {
+      f.holdFarCancellation('a', 'b', 'c', 'd');
+      const selected: Partial<Record<SlotGroup, 'periphery'>> = {};
+      for (const id of ['a', 'b', 'c', 'd'] as const) {
+        f.advance(10);
+        selected[id] = 'periphery';
+        f.plan(selected);
+        f.pump();
+      }
+      const critical = f.queuePhysics('e');
+      f.move('e');
+      const aborted = () => f.jobs.filter((job) => job.signal.aborted);
+      expect(aborted()).toEqual([f.job('d')]);
+      f.pump();
+      await f.settle();
+      expect(aborted()).toEqual([f.job('d')]);
+      f.assertSlots(4);
+      f.job('d').finish();
+      await f.settle();
+      expect(f.cellJob(critical).kind).toBe('cell');
+      expect(f.job('e')).toBeUndefined();
+      expect(aborted()).toEqual([f.job('c'), f.job('d')]);
+      f.assertSlots(4);
+      f.job('c').finish();
+      await f.settle();
+      expect(f.job('e').kind).toBe('near');
+      expect(aborted()).toEqual([f.job('c'), f.job('d')]);
+      f.assertSlots(4);
+    } finally {
+      await f.dispose();
+    }
+  });
+
+  it('T7 returns to ordinary scheduling when the player pin leaves during an eviction', async () => {
+    const f = await slotFixture();
+    try {
+      f.holdFarCancellation('a', 'b', 'c', 'd');
+      f.plan({ a: 'periphery', b: 'periphery', c: 'periphery' });
+      f.pump();
+      f.advance(10);
+      f.plan({ a: 'periphery', b: 'periphery', c: 'periphery', d: 'periphery' });
+      f.pump();
+      f.move('e');
+      const victim = f.job('d');
+      expect(victim.signal.aborted).toBe(true);
+      f.move();
+      victim.finish();
+      await f.settle();
+      expect(f.job('e')).toBeUndefined();
+      expect(f.jobs.filter((job) => job.signal.aborted)).toEqual([victim]);
+      f.assertSlots(3);
+      f.pump();
+      expect(f.job('d').signal.aborted).toBe(false);
+      expect(f.job('d')).not.toBe(victim);
+      f.assertSlots(4);
+    } finally {
+      await f.dispose();
+    }
+  });
+
+  it('T8 keeps a shared asset and HTTP download alive for the surviving preparation', async () => {
+    const f = await slotFixture();
+    const load = f.holdModel();
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    scene.useRightHandedSystem = true;
+    const shadow = new ShadowGenerator(128, new DirectionalLight('sun', Vector3.Down(), scene));
+    const buildings = new BuildingViews(scene, shadow, f.world);
+    const shared: Promise<() => void>[] = [];
+    const activate = vi.fn();
+    f.graphics.prepareFarGroup = async (group, read, signal, trace) => {
+      const pending = buildings.prepareAssets(f.stream.manifest, ['house'], read, signal, trace);
+      shared.push(pending);
+      const release = await pending;
+      return { activate: () => activate(group.groupId), dispose: release };
+    };
+    try {
+      f.plan({ d: 'periphery' });
+      f.pump();
+      await vi.waitFor(() => expect(load.signals).toHaveLength(1));
+      f.plan({ a: 'cover', b: 'visible', c: 'visible', d: 'periphery' });
+      f.pump();
+      await vi.waitFor(() => expect(shared).toHaveLength(2));
+      f.move('e');
+      expect(f.job('d').signal.aborted).toBe(true);
+      expect(f.job('a').signal.aborted).toBe(false);
+      expect(load.signals[0].aborted).toBe(false);
+      f.assertSlots(4);
+      await f.settle();
+      expect(f.job('e').kind).toBe('near');
+      f.advance(30);
+      load.finish();
+      await vi.waitFor(() => {
+        f.pump();
+        expect(activate).toHaveBeenCalledExactlyOnceWith(f.groupId('a'));
+      });
+      expect(load.signals).toHaveLength(1);
+      expect(f.history.snapshot().events.records).toContainEqual(
+        expect.objectContaining({
+          name: 'group.prepare',
+          fields: expect.objectContaining({
+            groupId: f.groupId('a'),
+            ok: true,
+            sharedWaitMs: 30,
+          }),
+        }),
+      );
+    } finally {
+      await f.dispose();
+      await Promise.allSettled(shared);
+      buildings.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
+  it('T9 keeps pending and staged publication on its existing preparation path', async () => {
+    const f = await slotFixture();
+    let unblock!: () => void;
+    const wait = new Promise<void>((resolve) => (unblock = resolve));
+    try {
+      f.plan({ a: 'periphery', b: 'periphery', c: 'periphery', d: 'periphery' });
+      f.pump();
+      f.world.buildings[0].position.x += 1;
+      const next = f.publish();
+      const resources = f.resourcesFor(next);
+      const read = resources.read.bind(resources);
+      resources.read = async (...args) => {
+        await wait;
+        return read(...args);
+      };
+      const transition = f.stream.transition(next.manifest, resources);
+      void transition.catch(() => {});
+      expect(f.stream.transitioning).toBe(true);
+      expect(f.stream['groups']['staged']).toBeUndefined();
+      f.move('e');
+      f.pump();
+      expect(f.jobs.every((job) => !job.signal.aborted)).toBe(true);
+      f.assertSlots(4);
+      unblock();
+      await vi.waitFor(() => expect(f.stream['groups']['staged']).toBeDefined());
+      f.move('f');
+      for (const job of f.jobs) job.finish();
+      await vi.waitFor(() => {
+        f.pump();
+        expect(f.stream.transitioning).toBe(false);
+      });
+      await ready(f.stream);
+      await transition;
+      expect(f.stream.manifest).toBe(next.manifest);
+      expect(f.stream.criticalReady).toBe(true);
+      expect(
+        f.history
+          .snapshot()
+          .events.records.filter(({ fields }) => fields.abortReason === 'slot-preempted'),
+      ).toEqual([]);
+      f.assertSlots();
+    } finally {
+      unblock();
       await f.dispose();
     }
   });
@@ -1075,11 +1347,12 @@ describe('group streaming lifecycle', () => {
       visible: true,
       nearPlane: false,
     });
-    f.groups.setPlayers([east.position]);
     f.groups.plan(west.position, 1000);
     try {
       f.groups.schedule(1);
       await vi.waitFor(() => expect(f.modelRequests).toHaveLength(1));
+      f.groups.setPlayers([east.position]);
+      f.groups.plan(west.position, 1000);
       f.groups.schedule(1);
       await vi.waitFor(() => expect(f.preparations).toHaveLength(2));
       westPixels = 0;

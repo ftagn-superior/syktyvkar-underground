@@ -206,7 +206,10 @@ export class GroupGraphics {
   // Owner-cell definitions are immutable after loading. Asset versions are compared separately.
   private readonly nearSignatures = new WeakMap<BuildingInstance, string>();
   private readonly activePreparations = new Set<PreparationRequest>();
-  preparing = 0;
+  private readonly preparationSlots = new Map<
+    AbortController,
+    { state: State; startedAt: number }
+  >();
   peakSwapMs = 0;
   peakPreparationMs = 0;
   constructor(
@@ -253,17 +256,8 @@ export class GroupGraphics {
         .map((g) => g.groupId),
     );
   }
-  reservePreparationSlot() {
-    if (this.preparing < 4) return;
-    const candidates = [...this.states.values()]
-      .filter((s) => s.controller && !s.controller.signal.aborted)
-      .sort((a, b) => (a.wanted === 'far' ? -1 : 0) - (b.wanted === 'far' ? -1 : 0));
-    const first = candidates[0];
-    if (first) {
-      abortPreparation(first.controller, 'slot-preempted', this.clock);
-      if (this.diagnosticHistory) first.requestedAt = this.clock();
-      this.markDirty(first.group.groupId, 'aborted');
-    }
+  get preparing() {
+    return this.preparationSlots.size;
   }
   get playerReady() {
     return (
@@ -434,6 +428,30 @@ export class GroupGraphics {
   hasQueuedGate(): boolean {
     return this.queuedGate().next().done === false;
   }
+  private canPreempt(state: State, controller: AbortController): boolean {
+    return (
+      !this.staged &&
+      state.controller === controller &&
+      !controller.signal.aborted &&
+      state.wanted === 'far' &&
+      !state.pending &&
+      !state.activation &&
+      this.need(state) === 'periphery'
+    );
+  }
+  *preemptionCandidates() {
+    for (const [controller, { state, startedAt }] of this.preparationSlots)
+      if (this.canPreempt(state, controller)) yield { id: state.group.groupId, startedAt };
+  }
+  preempt(id: string): AbortSignal | undefined {
+    const state = this.states.get(id);
+    const controller = state?.controller;
+    if (!state || !controller || !this.canPreempt(state, controller)) return;
+    abortPreparation(controller, 'slot-preempted', this.clock);
+    if (this.diagnosticHistory) state.requestedAt = this.clock();
+    this.markDirty(id, 'aborted');
+    return controller.signal;
+  }
   startGate(available: number): number {
     let started = 0;
     // At most the shared slot limit worth of passes over the player pins.
@@ -490,13 +508,13 @@ export class GroupGraphics {
   private startPreparation(s: State) {
     const controller = new AbortController();
     s.controller = controller;
-    this.preparing++;
+    const started = this.clock();
+    this.preparationSlots.set(controller, { state: s, startedAt: started });
     const generation = this.generation,
       context = this.context,
       level = s.wanted!;
     const id = s.group.groupId;
     const live = () => generation === this.generation && this.states.get(id) === s;
-    const started = this.clock();
     const request = this.diagnosticHistory
       ? { requestedAt: s.requestedAt ?? started, startedAt: started, tier: this.need(s) }
       : undefined;
@@ -518,7 +536,7 @@ export class GroupGraphics {
           s.controller = undefined;
           this.markDirty(id, 'settled');
         }
-        this.preparing--;
+        this.preparationSlots.delete(controller);
         this.peakPreparationMs = Math.max(this.peakPreparationMs, this.clock() - started);
         this.onSlotReleased?.(controller.signal);
       });

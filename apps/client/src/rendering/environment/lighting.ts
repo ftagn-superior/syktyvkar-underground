@@ -8,7 +8,7 @@ import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
@@ -319,12 +319,30 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
     this.getShadowMap()?.resetRefreshCounter();
   }
   override addShadowCaster(mesh: AbstractMesh, includeDescendants = true): ShadowGenerator {
-    if (!shadowUpdatesMuted(this) && this.covers(mesh, includeDescendants))
-      this.invalidate('casters');
+    const map = this.getShadowMap();
+    if (map && !shadowUpdatesMuted(this)) {
+      const renderList = map.renderList;
+      const isNewVisibleCaster = (candidate: AbstractMesh) =>
+        candidate.isEnabled() && candidate.isVisible && !renderList?.includes(candidate);
+      if (
+        (isNewVisibleCaster(mesh) ||
+          (includeDescendants && mesh.getChildMeshes().some(isNewVisibleCaster))) &&
+        this.covers(mesh, includeDescendants)
+      )
+        this.invalidate('casters');
+    }
     return super.addShadowCaster(mesh, includeDescendants);
   }
   override removeShadowCaster(mesh: AbstractMesh, includeDescendants = true): ShadowGenerator {
-    if (!shadowUpdatesMuted(this) && this.covers(mesh, includeDescendants))
+    // Babylon recurses through TransformNodes and calls this override for each descendant.
+    if (
+      mesh instanceof AbstractMesh &&
+      !shadowUpdatesMuted(this) &&
+      mesh.isEnabled() &&
+      mesh.isVisible &&
+      this.getShadowMap()?.renderList?.includes(mesh) &&
+      this.covers(mesh, false)
+    )
       this.invalidate('casters');
     return super.removeShadowCaster(mesh, includeDescendants);
   }

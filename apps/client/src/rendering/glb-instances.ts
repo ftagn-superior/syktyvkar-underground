@@ -60,6 +60,7 @@ type Instance = {
 type Batch = {
   key: string;
   variant: string;
+  shadow: boolean;
   mesh: Mesh;
   template: Template;
   instances: Set<Instance>;
@@ -440,6 +441,7 @@ export class GlbInstances {
           batch = {
             key,
             variant,
+            shadow: instance.shadow,
             mesh,
             template,
             instances: new Set(),
@@ -547,6 +549,7 @@ export class GlbInstances {
     }
   }
   flush() {
+    const shadowDirty = [...this.dirty].some((batch) => batch.shadow);
     for (const batch of this.dirty) {
       if (!batch.instances.size) {
         if (batch.waiting) {
@@ -590,7 +593,7 @@ export class GlbInstances {
       batch.mesh.setBoundingInfo(new BoundingInfo(minimum, maximum));
       batch.mesh.setEnabled(true);
     }
-    if (this.dirty.size) this.shadows.getShadowMap()?.resetRefreshCounter();
+    if (shadowDirty) this.shadows.getShadowMap()?.resetRefreshCounter();
     this.dirty.clear();
   }
   aggregateDiagnostics() {

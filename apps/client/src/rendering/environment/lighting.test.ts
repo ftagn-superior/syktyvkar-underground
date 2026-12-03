@@ -5,6 +5,7 @@ import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import { WorldLighting } from './lighting';
@@ -132,6 +133,92 @@ describe('static shadow cache', () => {
         staticFallbacks: 0,
         extent: 90,
       });
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
+  it('ignores repeated adds and removals of nonmembers', () => {
+    const { engine, scene, lighting, frames } = fixture();
+    const shadow = lighting.staticShadow;
+    try {
+      const house = MeshBuilder.CreateBox('house', {}, scene);
+      const other = MeshBuilder.CreateBox('other', {}, scene);
+      const initial = frames(3);
+      const requests = shadow.requested.casters;
+      shadow.addShadowCaster(house);
+      expect(frames(3)).toBe(initial + 1);
+      expect(shadow.requested.casters).toBe(requests + 1);
+
+      shadow.addShadowCaster(house);
+      shadow.removeShadowCaster(other);
+      expect(frames(3)).toBe(initial + 1);
+      expect(shadow.requested.casters).toBe(requests + 1);
+
+      shadow.removeShadowCaster(house);
+      expect(frames(3)).toBe(initial + 2);
+      expect(shadow.requested.casters).toBe(requests + 2);
+      shadow.removeShadowCaster(house);
+      expect(frames(3)).toBe(initial + 2);
+      expect(shadow.requested.casters).toBe(requests + 2);
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
+  it('ignores hidden casters and finds visible descendants through transform nodes', () => {
+    const { engine, scene, lighting, frames } = fixture();
+    const shadow = lighting.staticShadow;
+    const map = shadow.getShadowMap()!;
+    try {
+      const ancestor = new TransformNode('disabled-ancestor', scene);
+      ancestor.setEnabled(false);
+      const disabled = MeshBuilder.CreateBox('disabled', {}, scene);
+      disabled.parent = ancestor;
+      const invisible = MeshBuilder.CreateBox('invisible', {}, scene);
+      invisible.isVisible = false;
+      const initial = frames(3);
+      const requests = shadow.requested.casters;
+
+      shadow.addShadowCaster(disabled);
+      shadow.addShadowCaster(invisible);
+      expect([...map.renderList!]).toEqual([disabled, invisible]);
+      expect(frames(3)).toBe(initial);
+      expect(shadow.requested.casters).toBe(requests);
+
+      ancestor.setEnabled(true);
+      map.resetRefreshCounter();
+      expect(frames(3)).toBe(initial + 1);
+      ancestor.setEnabled(false);
+      map.resetRefreshCounter();
+      expect(frames(3)).toBe(initial + 2);
+      shadow.removeShadowCaster(disabled);
+      shadow.removeShadowCaster(invisible);
+      expect(map.renderList).toHaveLength(0);
+      expect(frames(3)).toBe(initial + 2);
+      expect(shadow.requested.casters).toBe(requests);
+
+      const parent = MeshBuilder.CreateBox('parent', {}, scene);
+      const transform = new TransformNode('nested-transform', scene);
+      transform.parent = parent;
+      const child = MeshBuilder.CreateBox('child', {}, scene);
+      child.parent = transform;
+      shadow.addShadowCaster(parent, false);
+      expect([...map.renderList!]).toEqual([parent]);
+      expect(frames(3)).toBe(initial + 3);
+      shadow.addShadowCaster(parent);
+      expect([...map.renderList!]).toEqual([parent, child]);
+      expect(frames(3)).toBe(initial + 4);
+      shadow.removeShadowCaster(parent, false);
+      expect([...map.renderList!]).toEqual([child]);
+      expect(frames(3)).toBe(initial + 5);
+      // The parent is absent. Only the recursive removal of its descendant can invalidate.
+      shadow.removeShadowCaster(parent);
+      expect(map.renderList).toHaveLength(0);
+      expect(frames(3)).toBe(initial + 6);
+      expect(shadow.requested.casters).toBe(requests + 4);
     } finally {
       scene.dispose();
       engine.dispose();

@@ -3,6 +3,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -43,7 +44,7 @@ const recipe: KitRecipe = {
   ],
   colliders: [{ id: 'solid', center: [0, 0.8, 0], size: [2, 1.6, 2] }],
 };
-function fixture(instancing = true, profile = recipe, warm = false) {
+function fixture(instancing = true, profile = recipe, shadowMode?: 'warm' | 'cache') {
   const generated = generateKit(assetId, profile);
   const model = encodeStaticGlb(generated.parts);
   const parts = { ...inspectStaticGlb(model, assetId).parts, renderMode: 'thin-instance' };
@@ -63,12 +64,22 @@ function fixture(instancing = true, profile = recipe, warm = false) {
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   const light = new DirectionalLight('sun', new Vector3(0, -1, 0), scene);
-  const shadow = warm ? new StaticShadowGenerator(128, light) : new ShadowGenerator(128, light);
+  const shadow = shadowMode
+    ? new StaticShadowGenerator(128, light)
+    : new ShadowGenerator(128, light);
   if (shadow instanceof StaticShadowGenerator) {
-    engine.getCaps().parallelShaderCompile = { COMPLETION_STATUS_KHR: 0x91b1 };
-    shadow.setWarmEnabled(true);
-    // Keep the receiver's SHADOW defines stable while the streamed caster joins.
-    shadow.addShadowCaster(MeshBuilder.CreateBox('resident-caster', {}, scene));
+    if (shadowMode === 'warm') {
+      engine.getCaps().parallelShaderCompile = { COMPLETION_STATUS_KHR: 0x91b1 };
+      shadow.setWarmEnabled(true);
+      // Keep the receiver's SHADOW defines stable while the streamed caster joins.
+      shadow.addShadowCaster(MeshBuilder.CreateBox('resident-caster', {}, scene));
+    } else {
+      new FreeCamera('camera', new Vector3(0, 8, -20), scene);
+      shadow.cache(
+        () => {},
+        () => {},
+      );
+    }
   }
   const radial = { center: { x: 0, y: 0, z: 0 }, radius: 1000, time: 10000, appearMs: 300 };
   const residency = new GraphicsResidency();
@@ -110,6 +121,10 @@ function fixture(instancing = true, profile = recipe, warm = false) {
     reads,
     add,
     update,
+    frames(count = 3) {
+      for (let frame = 0; frame < count; frame++) scene.render();
+      return shadow instanceof StaticShadowGenerator ? shadow.refreshes : 0;
+    },
     descriptor,
     manifest,
     parts,
@@ -127,6 +142,86 @@ const batches = (scene: Scene) =>
   );
 
 describe('static GLB thin instances', () => {
+  it('creates disabled shadow batches for staged instances and redraws only on reveal', async () => {
+    const f = fixture(true, recipe, 'cache');
+    try {
+      await f.views.prepareAssets(f.manifest, [assetId], f.read);
+      const initial = f.frames();
+      f.views.add(
+        {
+          entityId: 'staged',
+          assetId,
+          position: { x: 5, y: 2, z: 10 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
+        f.descriptor.version,
+        true,
+      );
+      f.update(Vector3.Zero());
+      const casters = f.shadow.getShadowMap()!.renderList!;
+      expect(casters).toHaveLength(recipe.parts.length);
+      expect(casters.every((mesh) => !mesh.isEnabled())).toBe(true);
+      expect(f.frames()).toBe(initial);
+
+      f.views.reveal(['staged']);
+      f.update(Vector3.Zero());
+      expect(casters.every((mesh) => mesh.isEnabled())).toBe(true);
+      expect(f.frames(1)).toBe(initial + 1);
+      expect(f.frames()).toBe(initial + 1);
+    } finally {
+      f.dispose();
+    }
+  });
+
+  it('redraws only for dirty shadow batches, including retirement and reuse', async () => {
+    const f = fixture(true, recipe, 'cache');
+    try {
+      const release = await f.views.prepareAssets(f.manifest, [assetId], f.read);
+      const center = Vector3.Zero();
+      const initial = f.frames();
+      f.add('distant', 500);
+      f.update(center);
+      expect(batches(f.scene).filter((mesh) => mesh.isEnabled())).toHaveLength(recipe.parts.length);
+      expect(f.shadow.getShadowMap()!.renderList).toHaveLength(0);
+      expect(f.frames()).toBe(initial);
+
+      f.add('near', 5);
+      f.update(center);
+      expect(f.frames()).toBe(initial + 1);
+      f.add('nearby', 6);
+      f.update(center);
+      expect(f.frames(1)).toBe(initial + 2);
+      expect(f.frames()).toBe(initial + 2);
+
+      f.views.setDetailScale(100);
+      f.update(center);
+      expect(f.views.isVisible('near')).toBe(false);
+      expect(f.frames(1)).toBe(initial + 3);
+      expect(f.frames()).toBe(initial + 3);
+      f.views.setDetailScale(0);
+      f.update(center);
+      expect(f.views.isVisible('near')).toBe(true);
+      expect(f.frames()).toBe(initial + 4);
+
+      f.views.remove('near');
+      f.views.remove('nearby');
+      f.update(center);
+      expect(f.frames(1)).toBe(initial + 5);
+      expect(f.frames()).toBe(initial + 5);
+      const casters = f.shadow.getShadowMap()!.renderList!;
+      expect(casters).toHaveLength(recipe.parts.length);
+      expect(casters.every((mesh) => !mesh.isEnabled())).toBe(true);
+      f.views.remove('distant');
+      f.update(center);
+      release();
+      expect(casters).toHaveLength(0);
+      expect(batches(f.scene)).toHaveLength(0);
+      expect(f.frames()).toBe(initial + 5);
+    } finally {
+      f.dispose();
+    }
+  });
+
   it('tracks thin-instance growth and keeps idle GPU buffers resident until the asset releases', async () => {
     const f = fixture();
     try {
@@ -155,7 +250,7 @@ describe('static GLB thin instances', () => {
     }
   });
   it('creates no new depth effect when an already warmed thin-instance batch joins the map', async () => {
-    const f = fixture(true, recipe, true);
+    const f = fixture(true, recipe, 'warm');
     const history = new SessionHistory();
     const diagnostics = new RenderEffectDiagnostics(f.engine, f.scene, history);
     try {

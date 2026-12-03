@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,6 +6,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Material } from '@babylonjs/core/Materials/material';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -17,6 +18,7 @@ import { loadWorldBundle, type WorldDefinition, type WorldManifest } from '@su/c
 import { buildWorld } from '../../../../tools/world-build/src/index.js';
 import { VerifiedResources } from '../streaming/resources';
 import { BuildingViews } from './buildings';
+import { StaticShadowGenerator } from './environment/lighting';
 import { GraphicsResidency } from './gpu-bytes';
 import { auditGeometryBytes } from '../../../../tests/helpers/gpu-audit.js';
 import { StaticViews } from './statics';
@@ -34,12 +36,22 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-function fixture(world = definition) {
+function fixture(world = definition, cacheShadows = false) {
   const engine = new NullEngine();
   const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   const light = new DirectionalLight('sun', new Vector3(0, -1, 0), scene);
-  const shadow = new ShadowGenerator(128, light);
+  const shadow = cacheShadows
+    ? new StaticShadowGenerator(128, light)
+    : new ShadowGenerator(128, light);
+  let refreshes = 0;
+  if (shadow instanceof StaticShadowGenerator) {
+    new FreeCamera('camera', new Vector3(0, 8, -20), scene);
+    shadow.cache(
+      () => {},
+      () => refreshes++,
+    );
+  }
   const residency = new GraphicsResidency();
   const buildings = new BuildingViews(scene, shadow, world, undefined, undefined, residency);
   return {
@@ -47,6 +59,10 @@ function fixture(world = definition) {
     shadow,
     buildings,
     residency,
+    frames(count = 3) {
+      for (let frame = 0; frame < count; frame++) scene.render();
+      return refreshes;
+    },
     dispose: () => {
       buildings.dispose();
       scene.dispose();
@@ -54,6 +70,90 @@ function fixture(world = definition) {
     },
   };
 }
+
+describe('static shadows of cloned GLB buildings', () => {
+  const placement = {
+    entityId: 'shadow-house',
+    assetId: 'house-a',
+    position: { x: 0, y: 0, z: 0 },
+    rotation: { x: 0, y: 0, z: 0, w: 1 },
+  };
+  const id = placement.entityId;
+  let f: ReturnType<typeof fixture>;
+  let initial: number;
+  let version: string;
+
+  beforeEach(async () => {
+    f = fixture(definition, true);
+    await f.buildings.prepareAssets(manifest, [placement.assetId], readBytes);
+    version = manifest.assets[placement.assetId].version;
+    initial = f.frames();
+  });
+  afterEach(() => f.dispose());
+
+  it('stages a hidden building through caster-ring updates and redraws only on reveal', () => {
+    const root = f.buildings.add(placement, version, true)!;
+    const map = f.shadow.getShadowMap()!;
+    const updateShadows = (center: Vector3) =>
+      f.buildings.update(undefined, new Vector3(0, 8, -20), Vector3.Forward(), 0.1, 0, 0, center);
+    expect(map.renderList!.length).toBeGreaterThan(0);
+    expect(root.isEnabled()).toBe(false);
+    expect(f.frames()).toBe(initial);
+
+    updateShadows(new Vector3(300, 0, 0));
+    expect(map.renderList).toHaveLength(0);
+    expect(f.frames()).toBe(initial);
+    updateShadows(Vector3.Zero());
+    expect(map.renderList!.length).toBeGreaterThan(0);
+    expect(f.frames()).toBe(initial);
+
+    f.buildings.reveal([id]);
+    expect(root.isEnabled()).toBe(true);
+    expect(f.frames(1)).toBe(initial + 1);
+    expect(f.frames()).toBe(initial + 1);
+  });
+
+  it('cancels a staged building without redrawing', () => {
+    const root = f.buildings.add(placement, version, true)!;
+    expect(f.frames()).toBe(initial);
+    f.buildings.remove(id);
+    expect(root.isDisposed()).toBe(true);
+    expect(f.shadow.getShadowMap()!.renderList).toHaveLength(0);
+    expect(f.frames()).toBe(initial);
+  });
+
+  it('redraws when the final owner removes a visible building', () => {
+    const root = f.buildings.add(placement, version)!;
+    expect(f.buildings.add(placement, version)).toBe(root);
+    expect(f.frames()).toBe(initial + 1);
+    f.buildings.remove(id);
+    expect(root.isEnabled()).toBe(true);
+    expect(f.frames()).toBe(initial + 1);
+    f.buildings.remove(id);
+    expect(root.isDisposed()).toBe(true);
+    expect(f.frames(1)).toBe(initial + 2);
+    expect(f.frames()).toBe(initial + 2);
+  });
+
+  it('skips the redraw when a new building is below the detail threshold', () => {
+    f.buildings.setDetailScale(100);
+    const root = f.buildings.add(placement, version)!;
+    expect(root.isEnabled()).toBe(false);
+    expect(f.frames()).toBe(initial);
+  });
+
+  it('redraws when detail scale hides a visible building and skips its later removal', () => {
+    const root = f.buildings.add(placement, version)!;
+    expect(root.isEnabled()).toBe(true);
+    expect(f.frames()).toBe(initial + 1);
+    f.buildings.setDetailScale(100);
+    expect(root.isEnabled()).toBe(false);
+    expect(f.frames(1)).toBe(initial + 2);
+    expect(f.frames()).toBe(initial + 2);
+    f.buildings.remove(id);
+    expect(f.frames()).toBe(initial + 2);
+  });
+});
 
 async function modelBatch(count = 10) {
   const source = manifest.assets['house-a'];

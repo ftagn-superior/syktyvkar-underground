@@ -392,6 +392,7 @@ export class BuildingViews {
       throw new Error(`Conflicting building/version: ${definition.entityId}`);
     const view = this.instantiate(definition, asset);
     if (hidden || view.size < this.minimumVisibleSize) view.root.setEnabled(false);
+    for (const mesh of view.meshes) this.shadow.addShadowCaster(mesh);
     this.instances.push(view);
     this.references.set(definition.entityId, { count: 1, signature, view });
     this.lifecycle.instancesCreated++;
@@ -645,7 +646,6 @@ export class BuildingViews {
         const bounds = mesh.getBoundingInfo().boundingBox;
         Vector3.CheckExtends(bounds.minimumWorld, minimum, maximum);
         Vector3.CheckExtends(bounds.maximumWorld, minimum, maximum);
-        this.shadow.addShadowCaster(mesh);
         if (part.occlusionGroup !== null) {
           let group = groups.get(part.occlusionGroup);
           if (!group) {

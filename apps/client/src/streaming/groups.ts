@@ -216,6 +216,7 @@ export class GroupGraphics {
     private readonly diagnosticHistory?: SessionHistory,
     private readonly diagnosticScope: number | null = null,
     private readonly cameraCoverage = new GraphicsCoverage(graphics, diagnosticHistory),
+    private readonly onSlotReleased?: (signal: AbortSignal) => void,
   ) {
     this.indexContext();
   }
@@ -423,63 +424,104 @@ export class GroupGraphics {
       !s.error
     );
   }
+  private *queuedGate(): IterableIterator<State> {
+    if (!this.enabled || this.staged) return;
+    for (const id of this.playerPins) {
+      const state = this.states.get(id);
+      if (state?.wanted === 'near' && this.isQueued(state)) yield state;
+    }
+  }
+  hasQueuedGate(): boolean {
+    return this.queuedGate().next().done === false;
+  }
+  startGate(available: number): number {
+    let started = 0;
+    // At most the shared slot limit worth of passes over the player pins.
+    while (started < available) {
+      let first: State | undefined;
+      let best = Infinity;
+      for (const state of this.queuedGate()) {
+        const priority = this.preparationPriority(state);
+        if (priority >= best) continue;
+        best = priority;
+        first = state;
+      }
+      if (!first) break;
+      this.startPreparation(first);
+      started++;
+    }
+    return started;
+  }
+  private preparationPriority(state: State) {
+    return (
+      (state.wanted === 'near' ? -1e6 : 0) +
+      (this.visual ? distanceToBoundsXZ(this.visual.center, state.group.bounds) : 0)
+    );
+  }
   countPreparations(active: TierCounts, queued: TierCounts, publication: TierCounts) {
     for (const request of this.activePreparations)
       (request.publication ? publication : active)[request.tier]++;
     if (!this.enabled || this.staged) return;
     for (const s of this.states.values()) if (this.isQueued(s)) queued[this.need(s)]++;
   }
-  schedule(available: number) {
+  schedule(available: number, { gateOnly = false, publicationPending = false } = {}) {
     if (this.cameraCoverage.versioned || this.scheduledPlan === this.planVersion) this.update();
     this.scheduledPlan = this.planVersion;
-    if (!this.enabled || this.staged) return;
+    if (!this.enabled || this.staged || available <= 0) return;
+    if (gateOnly) {
+      this.startGate(available);
+      return;
+    }
     const pending = [...this.states.values()]
       .filter((s) => this.isQueued(s))
       .sort(
         (a, b) =>
-          (a.wanted === 'near' ? -1e6 : 0) -
-          (b.wanted === 'near' ? -1e6 : 0) +
-          (this.visual
-            ? distanceToBoundsXZ(this.visual.center, a.group.bounds) -
-              distanceToBoundsXZ(this.visual.center, b.group.bounds)
-            : 0),
+          (publicationPending
+            ? 0
+            : Number(this.playerPins.has(b.group.groupId)) -
+              Number(this.playerPins.has(a.group.groupId))) ||
+          this.preparationPriority(a) - this.preparationPriority(b),
       );
     for (const s of pending) {
       if (available-- <= 0) break;
-      const controller = new AbortController();
-      s.controller = controller;
-      this.preparing++;
-      const generation = this.generation,
-        context = this.context,
-        level = s.wanted!;
-      const id = s.group.groupId;
-      const live = () => generation === this.generation && this.states.get(id) === s;
-      const started = this.clock();
-      const request = this.diagnosticHistory
-        ? { requestedAt: s.requestedAt ?? started, startedAt: started, tier: this.need(s) }
-        : undefined;
-      void this.prepare(context, s.group, level, controller.signal, request)
-        .then((p) => {
-          if (controller.signal.aborted || !live() || s.wanted !== level)
-            this.cancelPrepared(
-              p,
-              cancellationFields(started, this.clock(), [controller.signal])?.abortReason ??
-                'publication',
-            );
-          else s.pending = p;
-        })
-        .catch((e) => {
-          if (!controller.signal.aborted && live()) s.error = String(e);
-        })
-        .finally(() => {
-          if (live() && s.controller === controller) {
-            s.controller = undefined;
-            this.markDirty(id, 'settled');
-          }
-          this.preparing--;
-          this.peakPreparationMs = Math.max(this.peakPreparationMs, this.clock() - started);
-        });
+      this.startPreparation(s);
     }
+  }
+  private startPreparation(s: State) {
+    const controller = new AbortController();
+    s.controller = controller;
+    this.preparing++;
+    const generation = this.generation,
+      context = this.context,
+      level = s.wanted!;
+    const id = s.group.groupId;
+    const live = () => generation === this.generation && this.states.get(id) === s;
+    const started = this.clock();
+    const request = this.diagnosticHistory
+      ? { requestedAt: s.requestedAt ?? started, startedAt: started, tier: this.need(s) }
+      : undefined;
+    void this.prepare(context, s.group, level, controller.signal, request)
+      .then((p) => {
+        if (controller.signal.aborted || !live() || s.wanted !== level)
+          this.cancelPrepared(
+            p,
+            cancellationFields(started, this.clock(), [controller.signal])?.abortReason ??
+              'publication',
+          );
+        else s.pending = p;
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted && live()) s.error = String(e);
+      })
+      .finally(() => {
+        if (live() && s.controller === controller) {
+          s.controller = undefined;
+          this.markDirty(id, 'settled');
+        }
+        this.preparing--;
+        this.peakPreparationMs = Math.max(this.peakPreparationMs, this.clock() - started);
+        this.onSlotReleased?.(controller.signal);
+      });
   }
   private async prepare(
     context: Context,

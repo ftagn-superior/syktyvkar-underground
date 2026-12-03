@@ -8,7 +8,7 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { cityLodFixture } from '../../../../tests/fixtures/city-lod.js';
 import { SessionHistory } from '../diagnostics/session-history';
 import { BuildingViews } from '../rendering/buildings';
-import { CellStreamer, type CellGraphics } from './cells';
+import { CellStreamer, STREAMING_LIMITS, cellNeighborhood, type CellGraphics } from './cells';
 import { GroupGraphics } from './groups';
 import { VerifiedResources } from './resources';
 import { graphicsLevel, rayBoundsDistance } from './graphics-plan';
@@ -48,6 +48,236 @@ async function ready(s: CellStreamer) {
   }
   throw new Error(JSON.stringify(s.diagnostics()));
 }
+const slotPositions = {
+  a: { x: -132, y: 0, z: 10 },
+  b: { x: 12, y: 0, z: 10 },
+  c: { x: 136, y: 0, z: 10 },
+  d: { x: -132, y: 0, z: 145 },
+  e: { x: 12, y: 0, z: 145 },
+  f: { x: 136, y: 0, z: 145 },
+  g: { x: 136, y: 0, z: -100 },
+};
+type SlotGroup = keyof typeof slotPositions;
+type SlotJob = {
+  id: string;
+  kind: 'near' | 'far' | 'cell';
+  signal: AbortSignal;
+  done: Promise<void>;
+  finish: () => void;
+};
+
+async function slotFixture() {
+  const { world, publish } = cityLodFixture();
+  world.buildings = Object.entries(slotPositions).map(([entityId, position]) => ({
+    ...world.buildings[1],
+    entityId,
+    position: { ...position },
+  }));
+  const publication = publish();
+  const groups = publication.manifest.graphics!.groups;
+  const groupId = (name: SlotGroup) =>
+    groups.find((group) => group.memberIds.includes(name))!.groupId;
+  const visible = new Set<string>();
+  const perimeter = new Set<string>();
+  const farOnly = new Set<string>();
+  const required = new Set<string>();
+  const jobs: SlotJob[] = [];
+  const slotsObserved: number[] = [];
+  const heldCells = new Set<string>();
+  const slowFar = new Set<string>();
+  let now = 0;
+  const clock = () => now;
+  const history = new SessionHistory({ clock });
+  const resourcesFor = (source = publication) =>
+    new VerifiedResources(source.manifest, 'http://world/', {
+      fetch: async (url) =>
+        new Response(source.payloads.get(new URL(String(url)).pathname.slice(1))!.slice().buffer),
+    });
+  const resources = resourcesFor();
+  const graphics: CellGraphics = {
+    isGraphicsVisible(bounds, margin = 0) {
+      const id = groups.find((group) => group.bounds === bounds)?.groupId;
+      return !!id && (visible.has(id) || (margin > 0 && perimeter.has(id)));
+    },
+    graphicsEditorPins: () => new Set(required),
+    projectGraphicsGroup: (_bounds, id) => ({
+      visible: visible.has(id!),
+      pixels: farOnly.has(id!) ? 100 : 400,
+      nearPlane: false,
+    }),
+    async prepareFarGroup(group) {
+      await jobFor(group.groupId).done;
+      return { activate() {}, dispose() {} };
+    },
+    prepareCellAssets: async () => () => {},
+    retainStatic() {},
+    releaseStatic() {},
+  };
+  const stream = new CellStreamer(
+    publication.manifest,
+    resources,
+    { retainStatic() {}, releaseStatic() {} },
+    graphics,
+    clock,
+    history,
+  );
+  const occupied = () => stream['preparing'] + stream['groups'].preparing;
+  const start = (id: string, kind: SlotJob['kind'], signal: AbortSignal) => {
+    let finish!: () => void;
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    const job = { id, kind, signal, done, finish };
+    slotsObserved.push(occupied());
+    signal.addEventListener('abort', () => slotsObserved.push(occupied()), { once: true });
+    jobs.push(job);
+    return job;
+  };
+  const jobFor = (id: string) => jobs.findLast((job) => job.id === id)!;
+  const idle = { x: 0, y: 0, z: -200 };
+  stream.setArea(idle);
+  await ready(stream);
+  const read = resources.read.bind(resources);
+  const nearFiles = new Map(
+    groups.map((group) => [
+      contracts.findManifestCell(publication.manifest, group.ownerCellId)!.file,
+      group.groupId,
+    ]),
+  );
+  resources.read = (path, signal, priority, observation) => {
+    const group = nearFiles.get(path);
+    if (group)
+      return start(group, 'near', signal!).done.then(() =>
+        read(path, signal, priority, observation),
+      );
+    return read(path, signal, priority, observation);
+  };
+  resources.prefetchGroup = async (id, _level, signal) => {
+    const job = start(id, 'far', signal!);
+    if (slowFar.has(id)) {
+      await job.done;
+      signal!.throwIfAborted();
+    }
+  };
+  const prefetchPhysics = resources.prefetchPhysics.bind(resources);
+  resources.prefetchPhysics = async (id, signal, priority, observation) => {
+    if (heldCells.has(id)) await start(id, 'cell', signal!).done;
+    return prefetchPhysics(id, signal, priority, observation);
+  };
+  const assertSlots = (expected?: number) => {
+    expect(occupied()).toBeLessThanOrEqual(STREAMING_LIMITS.preparations);
+    expect(slotsObserved.every((count) => count <= STREAMING_LIMITS.preparations)).toBe(true);
+    if (expected !== undefined) expect(occupied()).toBe(expected);
+  };
+  return {
+    world,
+    publish,
+    graphics,
+    stream,
+    history,
+    resourcesFor,
+    jobs,
+    groupId,
+    job: (name: SlotGroup) => jobFor(groupId(name)),
+    cellJob: jobFor,
+    assertSlots,
+    advance: (ms: number) => (now += ms),
+    holdFarCancellation: (...names: SlotGroup[]) => {
+      for (const name of names) slowFar.add(groupId(name));
+    },
+    queuePhysics(becomesCriticalAt?: SlotGroup) {
+      const future = cellNeighborhood(
+        publication.manifest,
+        slotPositions[becomesCriticalAt ?? 'e'],
+      );
+      // Re-create an unloaded, empty physics channel after the initial area has settled.
+      const cell = [...stream['cells'].values()].find(
+        (c) =>
+          c.set &&
+          c.physicsLoaded &&
+          !c.releaseModels &&
+          c.physics.size === 0 &&
+          c.graphics.size === 0 &&
+          (becomesCriticalAt ? future.includes(c.id) : !future.includes(c.id)),
+      )!;
+      expect(cell).toBeDefined();
+      cell.physicsLoaded = false;
+      heldCells.add(cell.id);
+      return cell.id;
+    },
+    plan(
+      selected: Partial<Record<SlotGroup, 'visible' | 'cover' | 'periphery' | 'required'>>,
+      center = slotPositions.b,
+    ) {
+      visible.clear();
+      perimeter.clear();
+      farOnly.clear();
+      required.clear();
+      for (const [name, tier] of Object.entries(selected)) {
+        const id = groupId(name as SlotGroup);
+        if (tier === 'visible' || tier === 'cover') visible.add(id);
+        if (tier === 'cover') farOnly.add(id);
+        if (tier === 'periphery') perimeter.add(id);
+        if (tier === 'required') required.add(id);
+      }
+      stream.setVisualArea(center, 500);
+      assertSlots();
+    },
+    move(a?: SlotGroup, b?: SlotGroup) {
+      const position = a ? slotPositions[a] : idle;
+      stream.setArea(position, b ? slotPositions[b] : position);
+      assertSlots();
+    },
+    pump() {
+      stream.pump(100);
+      assertSlots();
+    },
+    async settle() {
+      await tick();
+      assertSlots();
+    },
+    async dispose() {
+      stream.dispose();
+      for (const job of jobs) job.finish();
+      await tick();
+    },
+  };
+}
+
+describe('shared preparation slots', () => {
+  it('T1 starts a player group before a closer visible near group', async () => {
+    const f = await slotFixture();
+    try {
+      f.plan({ a: 'visible', c: 'visible', d: 'visible' });
+      f.pump();
+      f.assertSlots(3);
+      f.plan({ a: 'visible', b: 'visible', c: 'visible', d: 'visible' });
+      f.move('e');
+      f.assertSlots(4);
+      expect(f.jobs.slice(3).map((job) => job.id)).toEqual([f.groupId('e')]);
+    } finally {
+      await f.dispose();
+    }
+  });
+
+  it('T2 hands a released visible slot to the gate without a frame or a background start', async () => {
+    const f = await slotFixture();
+    try {
+      f.plan({ a: 'visible', b: 'visible', c: 'visible', d: 'visible' });
+      f.pump();
+      f.assertSlots(4);
+      const background = f.queuePhysics();
+      f.move('e');
+      expect(f.jobs).toHaveLength(4);
+      expect(f.jobs.every((job) => !job.signal.aborted)).toBe(true);
+      f.job('a').finish();
+      await f.settle();
+      f.assertSlots(4);
+      expect(f.jobs.slice(4).map((job) => job.id)).toEqual([f.groupId('e')]);
+      expect(f.cellJob(background)).toBeUndefined();
+    } finally {
+      await f.dispose();
+    }
+  });
+});
 function fixture(radius = 1000, eastX?: number, backgroundBodies = 0, camera?: CameraArea) {
   const f = cityLodFixture();
   if (backgroundBodies) {

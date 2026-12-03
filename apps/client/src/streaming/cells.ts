@@ -165,6 +165,7 @@ export class CellStreamer {
   private terminalError?: string;
   private cleanupErrors = 0;
   private preparing = 0;
+  private scheduling = false;
   private readonly publicationPreparations = new Set<PreparationRequest>();
   private generation = 0;
   private context: PublicationContext;
@@ -193,6 +194,7 @@ export class CellStreamer {
       diagnosticHistory,
       this.diagnosticScope,
       this.coverage,
+      () => this.schedule(true),
     );
     graphics.setGraphicsManifest?.(manifest, () => this.graphicsDefinitions());
   }
@@ -851,21 +853,58 @@ export class CellStreamer {
     this.groups.countPreparations(slotActiveByTier, slotPendingByTier, publicationActiveByTier);
     return { slotActiveByTier, slotPendingByTier, publicationActiveByTier };
   }
-  private schedule() {
-    if (this.disposed) return;
-    const pending = [...this.cells.values()]
-      .filter((cell) => this.isQueued(cell))
-      .sort((a, b) => this.priority(a) - this.priority(b));
-    for (const cell of pending) {
-      if (this.preparing + this.groups.preparing >= STREAMING_LIMITS.preparations) break;
-      // A stalled background GLB must never occupy every preparation slot on a new plan.
-      const background = [...this.cells.values()].filter(
-        (candidate) => candidate.loading && !this.critical.has(candidate.id),
+  private get availableSlots() {
+    return Math.max(0, STREAMING_LIMITS.preparations - this.preparing - this.groups.preparing);
+  }
+  private *queuedCriticalCells(): IterableIterator<Cell> {
+    for (const id of this.critical) {
+      const cell = this.cells.get(id);
+      if (cell && this.isQueued(cell)) yield cell;
+    }
+  }
+  private hasQueuedGate() {
+    return this.queuedCriticalCells().next().done === false || this.groups.hasQueuedGate();
+  }
+  private startPreparation(cell: Cell) {
+    cell.loading = true;
+    this.preparing++;
+    void this.prepare(cell);
+  }
+  private schedule(gateOnly = false) {
+    if (
+      this.disposed ||
+      this.scheduling ||
+      (gateOnly && (this.pendingTransition || !this.hasQueuedGate()))
+    )
+      return;
+    // Some already-verified cells finish synchronously and call back from prepare's finally.
+    this.scheduling = true;
+    try {
+      const critical = [...this.queuedCriticalCells()].sort(
+        (a, b) => this.priority(a) - this.priority(b),
+      );
+      for (const cell of critical) {
+        if (!this.availableSlots) break;
+        this.startPreparation(cell);
+      }
+      // Publication keeps its existing critical-cell and frame-end paths.
+      if (this.pendingTransition) return;
+      this.groups.startGate(this.availableSlots);
+      if (gateOnly || !this.availableSlots || this.hasQueuedGate()) return;
+
+      let background = [...this.cells.values()].filter(
+        (cell) => cell.loading && !this.critical.has(cell.id),
       ).length;
-      if (!this.critical.has(cell.id) && background >= STREAMING_LIMITS.preparations - 1) continue;
-      cell.loading = true;
-      this.preparing++;
-      void this.prepare(cell);
+      const pending = [...this.cells.values()]
+        .filter((cell) => this.isQueued(cell))
+        .sort((a, b) => this.priority(a) - this.priority(b));
+      for (const cell of pending) {
+        if (!this.availableSlots || background >= STREAMING_LIMITS.preparations - 1) break;
+        this.startPreparation(cell);
+        if (cell.loading) background++;
+      }
+    } finally {
+      this.scheduling = false;
     }
   }
   private async prepare(cell: Cell) {
@@ -1329,9 +1368,11 @@ export class CellStreamer {
         this.cells.delete(cell.id);
       } else if (cell.controller.signal.aborted && !cell.loading) this.cells.delete(cell.id);
     }
-    this.groups.schedule(
-      Math.max(0, STREAMING_LIMITS.preparations - this.preparing - this.groups.preparing),
-    );
+    this.schedule(true);
+    this.groups.schedule(this.availableSlots, {
+      gateOnly: !this.pendingTransition && this.hasQueuedGate(),
+      publicationPending: !!this.pendingTransition,
+    });
     this.peakPumpMs = Math.max(this.peakPumpMs, this.clock() - start);
     this.refresh();
   }

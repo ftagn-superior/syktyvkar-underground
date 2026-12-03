@@ -303,22 +303,26 @@ describe('perf-city measurements', () => {
       history: { framesComplete: true, eventsComplete: true },
     });
 
-    const withoutTrailingColumns = (count: number) => ({
-      ...second,
-      frames: {
-        ...second.frames,
-        columns: second.frames.columns.slice(0, -count),
-        samples: second.frames.samples.map((row) => row.slice(0, -count)),
-      },
-    });
-    const baseline = measure([withoutTrailingColumns(15)], [window], null);
+    const beforeColumn = (name: string) => {
+      const end = second.frames.columns.indexOf(name);
+      expect(end).toBeGreaterThan(0);
+      return {
+        ...second,
+        frames: {
+          ...second.frames,
+          columns: second.frames.columns.slice(0, end),
+          samples: second.frames.samples.map((row) => row.slice(0, end)),
+        },
+      };
+    };
+    const baseline = measure([beforeColumn('planningEarlyElapsedMs')], [window], null);
     expect(baseline.frames[0]).toMatchObject({
       cameraMatrixReads: 4,
       viewportReads: 4,
       coverageBuilds: null,
       selectionPasses: null,
     });
-    const old = measure([withoutTrailingColumns(17)], [window], null);
+    const old = measure([beforeColumn('cameraMatrixReads')], [window], null);
     expect(old.frames[0]).toMatchObject({
       graphicsFrameCalls: 2,
       projectionRebuilds: 1,

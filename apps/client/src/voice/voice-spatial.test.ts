@@ -89,7 +89,12 @@ describe('spatial voice', () => {
     let hemi: Hemisphere = -1;
     for (let mm = -1200; mm <= 1200; mm++) {
       const s = origin.add(new Vector3(mm / 1000, 0, 0));
-      const d = voiceDirection(origin, Math.PI / 2, s, hemi)!;
+      const d: NonNullable<ReturnType<typeof voiceDirection>> = voiceDirection(
+        origin,
+        Math.PI / 2,
+        s,
+        hemi,
+      )!;
       const side = Math.sin((d.azimuthDeg * Math.PI) / 180);
       expect(Math.abs(side - last)).toBeLessThan(0.01);
       if (Math.abs(mm) <= 350) expect(side).toBeCloseTo(0, 8);

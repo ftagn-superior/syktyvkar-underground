@@ -17,7 +17,6 @@ import {
   chooseVariant,
   clampUnit,
   distanceGain,
-  listenerYaw,
   samplesFor,
   sanitizeSettings,
   validPosition,
@@ -25,6 +24,8 @@ import {
   type UiCue,
   type WorldCue,
 } from './policy';
+import { applyListenerPose } from './listener-pose';
+import { createSpatialVoiceBus } from './spatial-voice-bus';
 
 export type { AudioSettings, UiCue, WorldCue } from './policy';
 export type WorldSoundOptions = {
@@ -45,6 +46,11 @@ type Voice = {
 export class GameAudio {
   private engine?: AudioEngineV2;
   private context?: AudioContext;
+  private spatialVoiceBus?: ReturnType<typeof createSpatialVoiceBus>;
+  voiceSpatialOutput() {
+    if (!this.context) throw Error('Audio context unavailable');
+    return (this.spatialVoiceBus ??= createSpatialVoiceBus(this.context)).input;
+  }
   get voiceContext() {
     return this.context;
   }
@@ -55,7 +61,8 @@ export class GameAudio {
     if (!this.listenerApplied || !this.listener || !this.engine || this.prepareFailed) return;
     return {
       listener: this.listener,
-      cameraAngle: this.cameraAngle,
+      // On the intermediate frame of a reversal, center near voices on the applied heading.
+      cameraAngle: Math.PI / 2 - this.engine.listener.rotation.y,
       ramp: this.context?.listener.positionX ? this.engine.parameterRampDuration : 0,
     };
   }
@@ -217,10 +224,13 @@ export class GameAudio {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.spatialVoiceBus?.close();
+    this.spatialVoiceBus = undefined;
     clearInterval(this.contextWatchdog);
     this.safely(() => {
       this.stopAll();
       this.engine?.dispose();
+      if (!this.engine && this.prepareFailed) void this.context?.close().catch(() => {});
     });
     this.voices = [];
     this.listener = undefined;
@@ -473,9 +483,15 @@ export class GameAudio {
   private updateListener(): void {
     this.listenerApplied = false;
     if (!this.engine || !this.listener) return;
-    this.engine.listener.position.set(this.listener.x, this.listener.y, this.listener.z);
-    this.engine.listener.rotation.set(0, listenerYaw(this.cameraAngle), 0);
-    this.engine.listener.update();
+    if (
+      applyListenerPose(
+        this.engine,
+        this.listener,
+        this.cameraAngle,
+        !!this.context?.listener.positionX,
+      )
+    )
+      this.spatialVoiceBus?.smoothTurn();
     this.listenerApplied = true;
   }
 

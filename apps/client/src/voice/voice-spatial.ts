@@ -18,7 +18,9 @@ export function voiceDirection(
   cameraAngle: number,
   speaker: Vec3,
   previous: Hemisphere = 1,
-) {
+):
+  | { position: Vec3; azimuthDeg: number; horizontalDistance: number; hemisphere: Hemisphere }
+  | undefined {
   if (!validPosition(listener) || !validPosition(speaker) || !Number.isFinite(cameraAngle)) return;
   const dx = speaker.x - listener.x;
   const dz = speaker.z - listener.z;
@@ -49,6 +51,7 @@ export function voiceDirection(
   return {
     position: { x: listener.x + pannerRadius * x, y: listener.y, z: listener.z + pannerRadius * z },
     azimuthDeg: (Math.atan2(side, front) * 180) / Math.PI,
+    horizontalDistance: radius,
     hemisphere,
   };
 }

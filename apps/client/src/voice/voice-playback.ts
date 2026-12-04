@@ -2,7 +2,7 @@ import type { types as rtc } from 'mediasoup-client';
 import { voiceGain, type Vec3 } from '@su/contracts';
 import type { GameAudio } from '../audio/game-audio';
 import { validPosition } from '../audio/policy';
-import { VoiceGraph, VoiceMeters } from './voice-graph';
+import { VoiceGraph } from './voice-graph';
 import type { VoiceListenerFrame } from './voice-spatial';
 
 function elementMode() {
@@ -19,7 +19,6 @@ export class VoicePlayback {
   private sink = new Audio();
   private source?: MediaStreamAudioSourceNode;
   private graph?: VoiceGraph;
-  private meters?: VoiceMeters;
   private distance?: number;
   private target = -1;
   private previousPackets = 0;
@@ -39,10 +38,8 @@ export class VoicePlayback {
       const ctx = audio.voiceContext;
       if (!ctx) throw Error('Audio context unavailable');
       this.source = ctx.createMediaStreamSource(stream);
-      this.graph = new VoiceGraph(ctx);
+      this.graph = new VoiceGraph(ctx, () => audio.voiceSpatialOutput(), debug);
       this.source.connect(this.graph.input);
-      this.graph.output.connect(ctx.destination);
-      if (debug) this.meters = new VoiceMeters(this.graph.output);
     }
     void this.sink.play().catch(() => {});
   }
@@ -53,7 +50,12 @@ export class VoicePlayback {
         : undefined;
     const gain =
       this.distance === undefined ? 0 : voiceGain(this.distance) * this.audio.voiceVolume;
-    if (this.graph) this.graph.update(frame, b, this.delivering ? gain : 0);
+    if (this.graph)
+      this.graph.update(
+        frame,
+        this.distance === undefined ? undefined : b,
+        this.delivering ? gain : 0,
+      );
     else if (gain !== this.target) this.sink.volume = gain;
     this.target = gain;
   }
@@ -89,9 +91,10 @@ export class VoicePlayback {
       rightDb: null,
       leftHz: null,
       rightHz: null,
-      ...this.meters?.read(),
+      ...this.graph?.meters?.read(),
       mode: this.graph?.mode ?? ('element' as const),
-      azimuthDeg: this.graph?.azimuthDeg,
+      azimuthDeg: this.graph?.direction?.azimuthDeg,
+      horizontalDistance: this.graph?.direction?.horizontalDistance,
       pannerActive: this.graph?.pannerActive ?? false,
       distance: this.distance,
       gain: this.target,
@@ -102,7 +105,6 @@ export class VoicePlayback {
     this.consumer.close();
     this.source?.disconnect();
     this.graph?.close();
-    this.meters?.close();
     this.sink.pause();
     this.sink.srcObject = null;
   }

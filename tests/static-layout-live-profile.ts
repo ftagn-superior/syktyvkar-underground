@@ -7,7 +7,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { cpus, platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadEnvFile } from 'node:process';
-import type { Page } from 'playwright';
+import type { Page, Response as BrowserResponse } from 'playwright';
 import {
   MAX_PLAYERS,
   STATIC_PLACEMENT_ASSET_ID,
@@ -303,13 +303,17 @@ for (const clients of clientCounts) {
       args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
     });
     run.chromium = browser.version();
-    const transfers: Array<{
+    type Transfer = {
       role: string;
       url: string;
       bytes: number;
       contentEncoding: string;
       at: number;
-    }> = [];
+      receivedAt: number;
+    };
+    const transfers: Transfer[] = [];
+    let operationResponses:
+      Map<Transfer, { response: BrowserResponse; sized: Promise<void> }> | undefined;
     const joins: any[] = [];
     for (let n = 0; n < clients; n++) {
       const role = n === 0 ? 'author' : `observer-${n}`;
@@ -337,21 +341,27 @@ for (const clients of clientCounts) {
         if (/\/worlds\/[^/]+\/(layouts|p)\//.test(response.url())) {
           const headers = response.headers();
           const bytes = Number(headers['content-length'] ?? 0);
+          const timing = response.request().timing();
           const row = {
             role,
             url: response.url(),
             bytes,
             contentEncoding: headers['content-encoding'] ?? 'identity',
             at: performance.now(),
+            receivedAt:
+              timing.startTime > 0 && timing.responseStart >= 0
+                ? timing.startTime + timing.responseStart
+                : Date.now(),
           };
           transfers.push(row);
-          void response
+          const sized = response
             .request()
             .sizes()
             .then((sizes) => {
               row.bytes = sizes.responseBodySize || bytes;
             })
             .catch(() => {});
+          operationResponses?.set(row, { response, sized });
         }
       });
       await page.addInitScript(() => localStorage.setItem('su:render-quality:v1', 'economy'));
@@ -559,6 +569,7 @@ for (const clients of clientCounts) {
       const held = await Promise.all(pages.map(modelState));
       const firstSample = run.samples.length;
       const transferStart = transfers.length;
+      operationResponses = new Map();
       const { request, result: reply, sentAt } = await confirmEdit(author, kind, revision);
       assert.equal(reply.layoutRevision, revision);
       nextAllowed = performance.now() + STATIC_PLACEMENT_COOLDOWN_MS + 30;
@@ -749,33 +760,43 @@ for (const clients of clientCounts) {
         pages.map((page, n) =>
           page
             .evaluate(
-              ({ start, end }) =>
-                (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
-                  .filter(
-                    (r) =>
-                      performance.timeOrigin + r.startTime >= start &&
-                      performance.timeOrigin + r.startTime <= end &&
-                      r.name.includes('/worlds/'),
-                  )
+              (urls) => {
+                const wanted = new Set(urls);
+                return (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+                  .filter((r) => wanted.has(r.name))
                   .map((r) => ({
                     url: r.name,
                     transferSize: r.transferSize,
-                    encoded: r.encodedBodySize,
                     decoded: r.decodedBodySize,
-                  })),
-              { start: traces[n].receivedAt!, end: traces[n].firstFrameAt! },
+                  }));
+              },
+              [...operationResponses!.keys()]
+                .filter((r) => r.role === browsers[n].role)
+                .map((r) => r.url),
             )
-            .then((rows) => {
+            .then(async (rows) => {
               const role = browsers[n].role;
-              const items = rows.map((r) => ({
-                ...r,
-                encoded:
-                  transfers.slice(transferStart).find((t) => t.role === role && t.url === r.url)
-                    ?.bytes ?? r.encoded,
-                contentEncoding: transfers
-                  .slice(transferStart)
-                  .find((t) => t.role === role && t.url === r.url)?.contentEncoding,
-              }));
+              const timings = new Map(rows.map((r) => [r.url, r]));
+              const items = await Promise.all(
+                [...operationResponses!]
+                  .filter(
+                    ([r]) =>
+                      r.role === role &&
+                      r.receivedAt >= traces[n].receivedAt! &&
+                      r.receivedAt <= traces[n].firstFrameAt!,
+                  )
+                  .map(async ([r, { sized, response }]) => {
+                    await sized;
+                    const timing = timings.get(r.url);
+                    return {
+                      url: r.url,
+                      encoded: r.bytes,
+                      contentEncoding: r.contentEncoding,
+                      transferSize: timing?.transferSize,
+                      decoded: timing?.decoded ?? (await response.body()).byteLength,
+                    };
+                  }),
+              );
               const manifest = items.filter((r) =>
                 /\/(manifest\.json|parts\/[a-f0-9]{64}\.(?:json|pack))$/.test(r.url),
               );
@@ -789,6 +810,7 @@ for (const clients of clientCounts) {
             }),
         ),
       );
+      operationResponses = undefined;
       if (store) {
         try {
           assert.equal(metrics.mode, 'incremental');

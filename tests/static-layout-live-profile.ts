@@ -79,6 +79,7 @@ assert.ok(!pinned || (pinned.length === 2 && pinned.every(Number.isFinite)));
 
 const count = Number(process.env.SU_LAYOUT_PROFILE_OPERATIONS ?? 30);
 const clientCounts = (process.env.SU_LAYOUT_PROFILE_CLIENTS ?? '2').split(',').map(Number);
+const startupOnly = process.env.SU_LAYOUT_PROFILE_STARTUP_ONLY === '1';
 const output = process.env.SU_LAYOUT_PROFILE_OUTPUT ?? 'output/static-layout-live-profile';
 const viewport = {
   width: Number(process.env.SU_LAYOUT_PROFILE_VIEWPORT_WIDTH ?? 960),
@@ -131,7 +132,11 @@ process.on('exit', (exitCode) => {
     JSON.stringify(
       {
         exitCode,
-        runs: profile.runs.map(({ clients, assertions }: any) => ({ clients, assertions })),
+        runs: profile.runs.map(({ clients, assertions }: any) => ({
+          clients,
+          exitCode,
+          assertions,
+        })),
       },
       null,
       2,
@@ -152,16 +157,26 @@ for (const clients of clientCounts) {
     clients,
     operations: [],
     samples: [],
-    assertions: { glbImports: 'not-evaluated', scenario: 'not-evaluated' },
+    assertions: {
+      startup: 'not-evaluated',
+      glbImports: 'not-evaluated',
+      publication: 'not-evaluated',
+      instances: 'not-evaluated',
+      frames: 'not-evaluated',
+      prediction: 'not-evaluated',
+      scenario: 'not-evaluated',
+    },
     errors,
   };
   profile.runs.push(run);
   try {
     const city = worldName === 'ring-block';
     const worldDirectory = city
-      ? join(directory, 'world')
+      ? startupOnly
+        ? (process.env.SU_LAYOUT_PROFILE_RELEASE ?? 'dist/worlds/ring-block')
+        : join(directory, 'world')
       : await buildTerrainPlacementWorld(directory, true);
-    if (city)
+    if (city && !startupOnly)
       await cp(process.env.SU_LAYOUT_PROFILE_RELEASE ?? 'dist/worlds/ring-block', worldDirectory, {
         recursive: true,
         filter: (path) => !/[\\/](layouts|encoded)$/.test(path),
@@ -225,6 +240,31 @@ for (const clients of clientCounts) {
       store,
       source: snapshotFile ? 'saved' : 'authored seed',
     };
+    if (
+      run.savedLayout?.sha256 === 'dddab3cd209b2cdc15d982e3d997671c7ebfa5ee4e79310b2f75aea6e5e60113'
+    ) {
+      const expected =
+        platform() === 'win32'
+          ? 'bd10f73ad5cd67cbaeb8b8daacd0641d32002f7340bf395783bee0467e6cea93'
+          : 'daf6330c1cf23cfa48fe7ffbc1ac8821b5b63f7ee493678f4fa1745b63634fd8';
+      assert.equal(legacyMapVersion, expected, 'Platform-specific R2 starting identity');
+      assert.equal(
+        info.layoutHash,
+        'd1b7f726f8e1f4f33e1f188c8b7dcab18ce0f82bfa1b54825f4a4cc7ed1a901b',
+        'R2 layout identity',
+      );
+    }
+    run.assertions.startup = 'pass';
+    if (startupOnly) {
+      await until(
+        async () =>
+          !(await fetch(app!.url + '/api/diagnostics').then((r) => r.json())).worldEncodings
+            .working,
+        readyTimeout,
+      );
+      run.assertions.scenario = 'pass';
+      continue;
+    }
     const cookie = responseCookie(
       (await loginAdminAccount(app.url, `profile-${clients}`, fixture.store)).result,
       'su_session',
@@ -304,7 +344,17 @@ for (const clients of clientCounts) {
       await page.waitForFunction(
         () => (window as any).__SU_DEBUG__?.snapshot().connection === 'playing',
       );
-      joins.push({ role, ms: performance.now() - started });
+      joins.push({
+        role,
+        ms: performance.now() - started,
+        ...(await page.evaluate(() => {
+          const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+          return {
+            encodedBytes: entries.reduce((n, r) => n + r.encodedBodySize, 0),
+            decodedBytes: entries.reduce((n, r) => n + r.decodedBodySize, 0),
+          };
+        })),
+      });
       await page.waitForTimeout(100);
       await page.waitForFunction(
         () => (window as any).__SU_DEBUG__.snapshot().streaming?.backgroundReady === true,
@@ -692,6 +742,33 @@ for (const clients of clientCounts) {
             }),
         ),
       );
+      if (store) {
+        try {
+          assert.equal(metrics.mode, 'incremental');
+          assert.equal(metrics.fallbackReason, null);
+          for (const browser of browsers) {
+            assert.equal(
+              browser.values.partsFetched,
+              (metrics as typeof metrics & { changedParts: number }).changedParts,
+            );
+            if (process.env.SU_LAYOUT_PROFILE_VERIFY_MANIFEST !== '1')
+              assert.equal(browser.values.fullManifestChecks, 0);
+          }
+          for (const client of resources) {
+            const responses = client.items.filter((r) =>
+              /\/(manifest\.json|parts\/[a-f0-9]{64}\.json)$/.test(r.url),
+            );
+            assert.ok(responses.length > 0);
+            assert.ok(
+              responses.every((r) => ['br', 'gzip'].includes(r.contentEncoding ?? '')),
+              'Compression available at notification',
+            );
+          }
+        } catch (e) {
+          run.assertions.publication = 'fail';
+          throw e;
+        }
+      }
       const record = {
         resources,
         kind,
@@ -823,6 +900,9 @@ for (const clients of clientCounts) {
       assert.equal(changes.primitivesRemoved, 0, 'Unchanged ground primitives keep their holds');
     }
     run.assertions.glbImports = 'pass';
+    run.assertions.instances = 'pass';
+    run.assertions.frames = 'pass';
+    if (store) run.assertions.publication = 'pass';
     run.eventLoop = app.room.diagnostics().eventLoop;
     run.summary = Object.fromEntries(
       ['place', 'remove'].map((kind) => {
@@ -839,6 +919,7 @@ for (const clients of clientCounts) {
         'Live operations preserve the prediction world',
       );
     }
+    run.assertions.prediction = 'pass';
     run.assertions.scenario = 'pass';
   } catch (error) {
     run.assertions.scenario = 'fail';

@@ -77,7 +77,7 @@ try {
   let owner: StaticObjectInstance | undefined;
   const warm = 20,
     count = 60;
-  for (let i = 0; i < warm + count * (burst ? 2 : 1); i++) {
+  for (let i = 0; i < warm + count * (burst ? 3 : 1); i++) {
     if (i && !burst) await delay(STATIC_PLACEMENT_COOLDOWN_MS);
     if (i === warm) samples.push(await memory());
     const remove = i % 2 === 1;

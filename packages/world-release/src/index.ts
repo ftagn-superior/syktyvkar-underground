@@ -54,7 +54,11 @@ export interface WorldPublication {
   manifest: WorldManifest;
   payloads: Map<string, Uint8Array>;
 }
+export type PublicationStage =
+  'validateMs' | 'assetsMs' | 'cellsMs' | 'packsMs' | 'graphicsMs' | 'manifestMs';
 export interface WorldPublicationOptions {
+  /** Optional elapsed-time checkpoints; never included in the publication. */
+  onStage?: (stage: PublicationStage) => void;
   /** Explicit transport opt-in; old authored publications remain byte-identical by default. */
   physicsPacks?: boolean;
   generatedSupports?: WorldManifest['generatedSupports'];
@@ -81,6 +85,7 @@ export function createWorldPublication(
   if (new Set([...world.entities, ...world.buildings].map((i) => i.entityId)).size > 16_384)
     throw new WorldPublicationContentLimitError('unique static instances');
   validateWorld(world);
+  options.onStage?.('validateMs');
   const cells = new Map<string, WorldCell>();
   for (let z = 0; z < grid.rows; z++)
     for (let x = 0; x < grid.columns; x++) {
@@ -100,6 +105,7 @@ export function createWorldPublication(
     );
     for (const id of ids) cells.get(id)!.buildings.push(item);
   }
+  options.onStage?.('cellsMs');
   const files: Record<string, string> = {};
   const payloads = new Map<string, Uint8Array>();
   const put = (path: string, bytes: Uint8Array, maxBytes: number) => {
@@ -144,6 +150,7 @@ export function createWorldPublication(
       partsFile: put(`${prefix}/parts.json`, asset.parts, WORLD_RESOURCE_LIMITS.partsBytes),
     };
   }
+  options.onStage?.('assetsMs');
   const cellEntries: WorldCellManifest[] = [...cells.values()].map((cell) => {
     cell.statics.sort(byId);
     cell.buildings.sort(byId);
@@ -157,6 +164,7 @@ export function createWorldPublication(
       assetIds: [...new Set(cell.buildings.map((building) => building.assetId))].sort(),
     };
   });
+  options.onStage?.('cellsMs');
   // Border-crossing buildings belong to several cells. Pack equal membership sets together:
   // every requested entry is relevant, and shared models have only one transport copy.
   const memberships = new Map<string, WorldCellManifest[]>();
@@ -219,6 +227,7 @@ export function createWorldPublication(
     if (options.physicsPacks)
       pack(owners, [...new Set(assetIds.map((id) => assets[id].collisionFile))], 'physics');
   }
+  options.onStage?.('packsMs');
   if (options.graphics) {
     validateGraphicsCoverage(world, grid, options.graphics.graphics.groups);
     for (const group of options.graphics.graphics.groups) {
@@ -248,6 +257,7 @@ export function createWorldPublication(
           throw new Error(`HLOD statistics mismatch: ${group.groupId}/${key}`);
     }
   }
+  options.onStage?.('graphicsMs');
   const manifest: WorldManifest = {
     formatVersion: WORLD_FORMAT_VERSION,
     worldId: world.worldId,
@@ -266,6 +276,7 @@ export function createWorldPublication(
   };
   manifest.mapVersion = hash(canonicalJson(worldManifestIdentity(manifest)));
   validateWorldManifest(manifest);
+  options.onStage?.('manifestMs');
   return { manifest, payloads };
 }
 

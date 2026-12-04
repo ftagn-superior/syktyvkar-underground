@@ -43,6 +43,7 @@ export async function loadWorldPublication(
   info: WorldInfo | WorldPublicationInfo,
   cache: VerifiedByteCache,
   signal: AbortSignal,
+  onManifestVerified?: () => void,
 ) {
   const url = new URL(info.manifestUrl, location.href);
   const raw = await (await getResponse(url.href, 'no-cache', signal)).json();
@@ -60,6 +61,7 @@ export async function loadWorldPublication(
     hash !== manifest.mapVersion
   )
     throw new WorldVersionMismatch();
+  onManifestVerified?.();
   const resources = new VerifiedResources(manifest, new URL('.', url).href, { cache });
   try {
     const definition = await loadWorldHeader(manifest, (path) => resources.read(path, signal));

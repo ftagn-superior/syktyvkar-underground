@@ -35,52 +35,7 @@ export async function createSavedTerrainServer(options: {
   try {
     await cp(options.worldDirectory, directory, { recursive: true });
     const authored = await readAuthoringRelease(directory);
-    assert.equal(authored.metadata.assetReleaseVersion, snapshot.assetReleaseVersion);
-    assert.equal(authored.manifest.worldId, snapshot.worldId);
-    const exact = await createLayoutPublication(authored, snapshot);
-    assert.equal(exact.publication.manifest.mapVersion, options.expectedMapVersion);
-    const ownership = new WorldOwnership(accounts.pool, snapshot.worldId, randomUUID());
-    try {
-      const items = new ItemStore(
-        accounts.pool,
-        { ...exact.world, initialItems: [] },
-        ownership.epoch,
-        ownership,
-      );
-      assert.deepEqual(await items.initialize(), []);
-      const db = ownership.db;
-      await db.query('BEGIN');
-      try {
-        await db.query(
-          `INSERT INTO world_layouts(world_id,asset_release_version,seed_version,asset_ids,fixed_entity_ids,revision,validated_revision,validated_hash) VALUES($1,$2,$3,$4,$5,$6,$6,$7)`,
-          [
-            snapshot.worldId,
-            snapshot.assetReleaseVersion,
-            snapshot.seedVersion,
-            editableStaticAssetIds(authored),
-            [
-              ...authored.metadata.fixedInstanceIds,
-              ...authored.definition.entities.map((i) => i.entityId),
-            ],
-            snapshot.revision,
-            layoutHash(snapshot),
-          ],
-        );
-        await db.query('ALTER TABLE world_static_instances DISABLE TRIGGER USER');
-        await db.query(
-          `INSERT INTO world_static_instances(world_id,entity_id,asset_id,position_x,position_y,position_z,rotation_x,rotation_y,rotation_z,rotation_w,instance_revision,enabled,source_ref)
-          SELECT $1,x->>'entityId',x->>'assetId',(x->'position'->>'x')::double precision,(x->'position'->>'y')::double precision,(x->'position'->>'z')::double precision,(x->'rotation'->>'x')::double precision,(x->'rotation'->>'y')::double precision,(x->'rotation'->>'z')::double precision,(x->'rotation'->>'w')::double precision,(x->>'instanceRevision')::integer,(x->>'enabled')::boolean,x->'sourceRef' FROM jsonb_array_elements($2::jsonb) x`,
-          [snapshot.worldId, canonicalJson(snapshot.instances)],
-        );
-        await db.query('ALTER TABLE world_static_instances ENABLE TRIGGER USER');
-        await db.query('COMMIT');
-      } catch (error) {
-        await db.query('ROLLBACK');
-        throw error;
-      }
-    } finally {
-      await ownership.close();
-    }
+    await restoreSavedTerrainLayout(accounts, authored, snapshot, options.expectedMapVersion);
     app = await createGameServer({ port: 0, accounts, worldDirectory: directory });
     accounts.config.publicOrigin = app.url;
     const info = await fetch(`${app.url}/api/world`).then((r) => r.json());
@@ -107,4 +62,61 @@ export async function createSavedTerrainServer(options: {
     await rm(temporary, { recursive: true, force: true });
     throw error;
   }
+}
+
+/** Restore the supplied revision only into the account fixture's newly migrated private schema. */
+export async function restoreSavedTerrainLayout(
+  accounts: Awaited<ReturnType<typeof createAccountFixture>>,
+  authored: Awaited<ReturnType<typeof readAuthoringRelease>>,
+  snapshot: WorldLayoutSnapshot,
+  expectedMapVersion?: string,
+) {
+  assert.equal(authored.metadata.assetReleaseVersion, snapshot.assetReleaseVersion);
+  assert.equal(authored.manifest.worldId, snapshot.worldId);
+  const exact = await createLayoutPublication(authored, snapshot);
+  if (expectedMapVersion !== undefined)
+    assert.equal(exact.publication.manifest.mapVersion, expectedMapVersion);
+  const ownership = new WorldOwnership(accounts.pool, snapshot.worldId, randomUUID());
+  try {
+    const items = new ItemStore(
+      accounts.pool,
+      { ...exact.world, initialItems: [] },
+      ownership.epoch,
+      ownership,
+    );
+    assert.deepEqual(await items.initialize(), []);
+    const db = ownership.db;
+    await db.query('BEGIN');
+    try {
+      await db.query(
+        `INSERT INTO world_layouts(world_id,asset_release_version,seed_version,asset_ids,fixed_entity_ids,revision,validated_revision,validated_hash) VALUES($1,$2,$3,$4,$5,$6,$6,$7)`,
+        [
+          snapshot.worldId,
+          snapshot.assetReleaseVersion,
+          snapshot.seedVersion,
+          editableStaticAssetIds(authored),
+          [
+            ...authored.metadata.fixedInstanceIds,
+            ...authored.definition.entities.map((i) => i.entityId),
+          ],
+          snapshot.revision,
+          layoutHash(snapshot),
+        ],
+      );
+      await db.query('ALTER TABLE world_static_instances DISABLE TRIGGER USER');
+      await db.query(
+        `INSERT INTO world_static_instances(world_id,entity_id,asset_id,position_x,position_y,position_z,rotation_x,rotation_y,rotation_z,rotation_w,instance_revision,enabled,source_ref)
+          SELECT $1,x->>'entityId',x->>'assetId',(x->'position'->>'x')::double precision,(x->'position'->>'y')::double precision,(x->'position'->>'z')::double precision,(x->'rotation'->>'x')::double precision,(x->'rotation'->>'y')::double precision,(x->'rotation'->>'z')::double precision,(x->'rotation'->>'w')::double precision,(x->>'instanceRevision')::integer,(x->>'enabled')::boolean,x->'sourceRef' FROM jsonb_array_elements($2::jsonb) x`,
+        [snapshot.worldId, canonicalJson(snapshot.instances)],
+      );
+      await db.query('ALTER TABLE world_static_instances ENABLE TRIGGER USER');
+      await db.query('COMMIT');
+    } catch (error) {
+      await db.query('ROLLBACK');
+      throw error;
+    }
+  } finally {
+    await ownership.close();
+  }
+  return exact.publication.manifest.mapVersion;
 }

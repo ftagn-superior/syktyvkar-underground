@@ -11,7 +11,7 @@ import {
 } from './release.js';
 import { writeWorldPublication, WorldPublicationContentLimitError } from '@su/world-release';
 import { worldCompatibility } from '../items/store.js';
-import type { PreparationJob, PreparationReply } from './preparation-types.js';
+import type { PreparationJob, PreparationReply, WorkerProfile } from './preparation-types.js';
 import { readCachedPublication } from './cached-publication.js';
 
 let release: AuthoringRelease | undefined;
@@ -22,6 +22,25 @@ parentPort!.on('message', async (job: PreparationJob) => {
   let reply: PreparationReply;
   try {
     const started = performance.now();
+    const stages: WorkerProfile['stages'] = {
+      baseMs: 0,
+      validateMs: 0,
+      assetsMs: 0,
+      supportsMs: 0,
+      cellsMs: 0,
+      packsMs: 0,
+      graphicsMs: 0,
+      manifestMs: 0,
+      verifyMs: 0,
+      writeMs: 0,
+      linkMs: 0,
+    };
+    let last = started;
+    const checkpoint = (stage: keyof typeof stages) => {
+      const now = performance.now();
+      stages[stage] += now - last;
+      last = now;
+    };
     release ??= await readAuthoringRelease(job.releaseDirectory);
     if (
       release.directory !== job.releaseDirectory ||
@@ -50,7 +69,9 @@ parentPort!.on('message', async (job: PreparationJob) => {
         ? previous
         : await publish(job.change.beforeSnapshot)
       : undefined;
-    const candidate = await publish(job.snapshot);
+    checkpoint('baseMs');
+    const candidate = await publish(job.snapshot, checkpoint);
+    checkpoint('manifestMs'); // Layout hash and support cache bookkeeping.
     let geometryDelta: StaticLayoutGeometryDelta | undefined;
     if (job.change && before) {
       if (
@@ -83,12 +104,21 @@ parentPort!.on('message', async (job: PreparationJob) => {
       )
         throw new Error('Prepared layout delta differs from the validated publication');
     }
+    checkpoint('verifyMs');
     const compatibilityHash = worldCompatibility(candidate.world);
+    checkpoint('manifestMs');
     const changedCellIds = job.change
       ? changedWorldPublicationCells(job.change.beforeManifest, candidate.publication.manifest)
       : [];
-    const built = performance.now();
+    checkpoint('verifyMs');
+    const built = last;
     await writeWorldPublication(candidate.publication, job.stagingDirectory, 8);
+    checkpoint('writeMs');
+    const fileCount = candidate.publication.payloads.size + 1;
+    const bytes = [...candidate.publication.payloads.values()].reduce(
+      (n, b) => n + b.byteLength,
+      Buffer.byteLength(JSON.stringify(candidate.publication.manifest, null, 2) + '\n'),
+    );
     previous = candidate;
     reply = {
       ok: true,
@@ -104,13 +134,17 @@ parentPort!.on('message', async (job: PreparationJob) => {
         changedCellIds,
         stagingDirectory: job.stagingDirectory,
         buildMs: built - started,
-        writeMs: performance.now() - built,
+        writeMs: stages.writeMs,
         completedAt: performance.timeOrigin + performance.now(),
-        fileCount: candidate.publication.payloads.size + 1,
-        bytes: [...candidate.publication.payloads.values()].reduce(
-          (n, b) => n + b.byteLength,
-          Buffer.byteLength(JSON.stringify(candidate.publication.manifest, null, 2) + '\n'),
-        ),
+        mode: 'full',
+        fallbackReason: null,
+        stages,
+        fileCount,
+        bytes,
+        writtenFiles: fileCount,
+        writtenBytes: bytes,
+        linkedFiles: 0,
+        linkedBytes: 0,
       },
     };
   } catch (error) {

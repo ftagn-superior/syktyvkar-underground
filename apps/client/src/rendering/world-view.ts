@@ -955,6 +955,9 @@ export class WorldView {
   revealStatics(ids: readonly string[]): void {
     this.buildings.reveal(ids);
   }
+  get staticAppearMs() {
+    return this.radial.appearMs;
+  }
   isStaticVisible(id: string): boolean {
     return this.buildings.isVisible(id);
   }

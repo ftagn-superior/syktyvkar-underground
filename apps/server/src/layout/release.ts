@@ -28,6 +28,7 @@ import {
   validatePrivateVisualReference,
   type AuthoringMetadata,
   type CompiledWorldAsset,
+  type PublicationStage,
 } from '@su/world-release';
 import {
   validateTerrainPrivateData,
@@ -136,6 +137,7 @@ export function terrainSupportId(worldId: string, ownerId: string, role: string)
 export function createLayoutPublication(release: AuthoringRelease, snapshot: WorldLayoutSnapshot) {
   return prepareLayoutPublication(release, snapshot, () => readCompiledLayoutAssets(release));
 }
+type StageCheckpoint = (stage: PublicationStage | 'supportsMs') => void;
 type CachedSupport = {
   signature: string;
   rule: NonNullable<ReturnType<typeof selectSupportRule>>;
@@ -149,13 +151,14 @@ export function createReleaseLayoutPublisher(
   const graphicsBuilder = new VisualGroupBuilder();
   if (graphics) graphicsBuilder.seed(graphics.graphics, graphics.payloads);
   const supportCache = new Map<string, CachedSupport>();
-  return (snapshot: WorldLayoutSnapshot) =>
+  return (snapshot: WorldLayoutSnapshot, onStage?: StageCheckpoint) =>
     prepareLayoutPublication(
       release,
       snapshot,
       () => (assets ??= readCompiledLayoutAssets(release)),
       graphicsBuilder,
       supportCache,
+      onStage,
     );
 }
 async function prepareLayoutPublication(
@@ -164,6 +167,7 @@ async function prepareLayoutPublication(
   compiledAssets: () => Promise<Record<string, CompiledWorldAsset>>,
   graphicsBuilder = new VisualGroupBuilder(),
   supportCache = new Map<string, CachedSupport>(),
+  onStage?: StageCheckpoint,
 ) {
   if (
     snapshot.formatVersion !== 1 ||
@@ -222,6 +226,7 @@ async function prepareLayoutPublication(
       ...instances,
     ],
   });
+  onStage?.('validateMs');
   const world = {
     ...release.definition,
     buildingAssets: { ...release.definition.buildingAssets },
@@ -231,6 +236,7 @@ async function prepareLayoutPublication(
     ],
   };
   const assets = { ...(await compiledAssets()) };
+  onStage?.('assetsMs');
   const visualDerived: Record<string, ReturnType<typeof visualTemplate>> = {};
   const generatedSupports: Record<string, { ownerId: string; role: string }> = {};
   const nextSupportCache = new Map<string, CachedSupport>();
@@ -306,19 +312,22 @@ async function prepareLayoutPublication(
     }
   }
   world.buildings.sort((a, b) => a.entityId.localeCompare(b.entityId));
+  onStage?.('supportsMs');
+  const physicsPacks = release.manifest.cells.some((cell) => cell.physicsPacks?.length);
+  const graphics = release.visual
+    ? graphicsBuilder.build(
+        world,
+        release.manifest.grid,
+        release.visual,
+        release.metadata.visual!.sha256,
+        visualDerived,
+      )
+    : undefined;
+  onStage?.('graphicsMs');
   const publication = createWorldPublication(world, release.manifest.grid, assets, {
-    physicsPacks: release.manifest.cells.some((cell) => cell.physicsPacks?.length),
-    ...(release.visual
-      ? {
-          graphics: graphicsBuilder.build(
-            world,
-            release.manifest.grid,
-            release.visual,
-            release.metadata.visual!.sha256,
-            visualDerived,
-          ),
-        }
-      : {}),
+    onStage,
+    physicsPacks,
+    graphics,
     ...(Object.keys(generatedSupports).length ? { generatedSupports } : {}),
   });
   supportCache.clear();

@@ -878,6 +878,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     const snapshot = this.world.getSnapshot();
     this.projection.applySnapshot(snapshot, this.state.serverTick + 1);
     this.state.serverTick++;
+    this.staticPlacement?.recordSimulationTick(now);
     for (const impact of this.world.drainImpacts())
       this.publishWorldSound({ ...impact, kind: 'impact' });
     this.items.step(this.state.serverTick, snapshot.items);
@@ -1598,6 +1599,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       publication: p.info(this.state.worldEpoch),
       changedCellIds: [...changed],
     };
+    this.staticPlacement!.recordBroadcast();
     this.broadcast('layoutChanged', message);
     for (const client of this.clients) {
       const session = this.sessions.get(client.sessionId);
@@ -1665,6 +1667,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     return this.changeStatic(client, value, 'remove');
   }
   private async changeStatic(client: Client, value: unknown, kind: 'place' | 'remove') {
+    const receivedAt = performance.now();
     const operation =
       kind === 'place'
         ? { kind, request: parsePlaceStaticRequest(value) }
@@ -1696,12 +1699,14 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
               operation.request,
               authorize,
               validateNew,
+              receivedAt,
             )
           : await this.staticPlacement.remove(
               session!.auth!.accountId,
               operation.request,
               authorize,
               validateNew,
+              receivedAt,
             );
       client.send(resultMessage, result);
       if (this.staticPlacement.fatal && !this.layoutFailureReported) {
@@ -1882,6 +1887,8 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     const { rss, heapUsed, external, arrayBuffers } = process.memoryUsage();
     return {
       staticPlacement: this.staticPlacement?.metrics,
+      staticPlacementTimeOrigin: performance.timeOrigin,
+      staticPlacementHistory: this.staticPlacement?.history ?? [],
       staticPlacementBusy: this.staticPlacement?.busy ?? false,
       layoutTransitionPending: [...(this.layoutTransition?.pending ?? [])],
       ...this.world.diagnostics(),

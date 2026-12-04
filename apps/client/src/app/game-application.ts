@@ -1,3 +1,4 @@
+import { LayoutProfile } from '../diagnostics/layout-profile';
 import { GameVoice } from '../voice/game-voice';
 import { createElementLookup } from './dom';
 import { GameHud } from './game-hud';
@@ -494,6 +495,8 @@ export function startGame(): void {
     showNotice,
     params.get('streamingGate') === 'strict',
   );
+  if (params.get('diagnostics') === '1' && params.get('layoutProfile') === '1')
+    session.layoutProfile = new LayoutProfile();
   const voice = new GameVoice(audio, showNotice);
   session.voice = voice;
   session.onControlInterruption = pauseControls;
@@ -1004,6 +1007,13 @@ export function startGame(): void {
         effects: params.get('diagnostics') === '1',
         trace: params.get('diagnostics') === '1' && params.get('renderTrace') === '1',
       });
+      if (session.layoutProfile) {
+        const profile = session.layoutProfile;
+        const measuredView = view;
+        view.scene.onAfterRenderObservable.add(() =>
+          profile.afterRender(measuredView.staticAppearMs),
+        );
+      }
       view.setAudio(audio);
       view.setWorldTimeSource(() => session.worldTimeMs());
       view.setDayClock(session.dayClock);
@@ -1285,6 +1295,16 @@ export function startGame(): void {
     Object.defineProperty(window, '__SU_DEBUG__', {
       value: Object.freeze({
         snapshot: () => structuredClone(session.diagnostics()),
+        layoutEdits: () => session.layoutProfile?.edits.snapshot(),
+        lastLayoutFrameAt: () => session.layoutProfile?.lastFrameAt,
+        layoutFrames: () => session.layoutProfile?.frames.snapshot(),
+        watchLayoutTarget: (revision: number, target: (operationId: string) => string) => {
+          if (session.layoutProfile)
+            session.layoutProfile.inspectFrame = (trace) =>
+              trace.revision === revision
+                ? view?.isStaticVisible(target(trace.operationId))
+                : undefined;
+        },
         motion: () => session.motionSnapshot(),
         voice: () => voice.stats(),
         frames: () => session.frameHistory(),

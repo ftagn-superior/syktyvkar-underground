@@ -1,3 +1,4 @@
+import { profileNow, type LayoutProfile } from '../diagnostics/layout-profile';
 import {
   SessionHistory,
   type DiagnosticFields,
@@ -147,6 +148,7 @@ function resyncFields(pause: PredictionPause, resumedAt?: number): DiagnosticFie
 }
 
 export class GameSession {
+  layoutProfile?: LayoutProfile;
   readonly diagnosticHistory = new SessionHistory();
   private readonly planningCheck =
     typeof location !== 'undefined' &&
@@ -295,6 +297,7 @@ export class GameSession {
   private correctionCount = 0;
   private readonly publications = new SessionPublications(
     {
+      profile: () => this.layoutProfile,
       current: () => ({
         info: this.info,
         state: this.state,
@@ -570,9 +573,10 @@ export class GameSession {
     if (!request) return false;
     this.removalOperation.begin(request, this.accountId);
     this.onNotice('Запрос отправлен. Проверяем и сохраняем…');
-    this.removalOperation.sendIfDue(performance.now(), (value) =>
-      this.room!.send('removeStatic', value),
-    );
+    this.removalOperation.sendIfDue(performance.now(), (value) => {
+      this.layoutProfile?.sent(value);
+      this.room!.send('removeStatic', value);
+    });
     return true;
   }
   placeStatic(
@@ -604,9 +608,10 @@ export class GameSession {
       this.accountId,
     );
     this.onNotice('Запрос отправлен. Проверяем и сохраняем…');
-    this.staticOperation.sendIfDue(performance.now(), (request) =>
-      this.room!.send('placeStatic', request),
-    );
+    this.staticOperation.sendIfDue(performance.now(), (request) => {
+      this.layoutProfile?.sent(request);
+      this.room!.send('placeStatic', request);
+    });
     return true;
   }
   private async preparePhysics(signal: AbortSignal): Promise<void> {
@@ -776,8 +781,10 @@ export class GameSession {
     onMessage<LayoutChanged>('layoutChanged', (change) => {
       const publication = change.publication;
       if (publication.worldEpoch !== this.info.worldEpoch) return;
-      if (publication.layoutRevision >= this.info.layoutRevision)
+      if (publication.layoutRevision >= this.info.layoutRevision) {
+        this.layoutProfile?.received(change);
         this.pendingLayoutAck = publication;
+      }
       void this.changePublication(publication, change).catch((error) => {
         if (
           this.room === room &&
@@ -861,6 +868,7 @@ export class GameSession {
       operation.defer();
       return;
     }
+    this.layoutProfile?.result(result);
     operation.complete();
     if (result.ok) {
       this.onNotice(kind === 'place' ? 'Объект сохранён.' : 'Удаление сохранено.');
@@ -1055,6 +1063,8 @@ export class GameSession {
     }
     this.preparationConfirmed = result.ok || !!room.state.players?.get(room.sessionId);
     if (this.preparationConfirmed) this.voice?.join((request) => room.send('voice', request));
+    const trace = this.layoutProfile?.current(result);
+    if (trace && result.ok && this.plan.reason === 'layout') trace.controlsAt ??= profileNow();
     this.pendingSpawnSound = result.ok && this.plan.reason !== 'reconnect';
     this.savedSpawnPending = false;
     this.plan = undefined;
@@ -1316,6 +1326,8 @@ export class GameSession {
       this.info.mapVersion === this.pendingLayoutAck.mapVersion
     ) {
       const { worldEpoch, layoutRevision, mapVersion } = this.pendingLayoutAck;
+      const trace = this.layoutProfile?.current(this.pendingLayoutAck);
+      if (trace) trace.readyAt ??= profileNow();
       room.send('layoutApplied', { worldEpoch, layoutRevision, mapVersion });
       this.pendingLayoutAck = undefined;
     }
@@ -2150,6 +2162,7 @@ export class GameSession {
     this.itemOperation.reset();
     this.staticOperation.reset();
     this.removalOperation.reset();
+    this.layoutProfile?.reset();
     this.openedStaticActions.clear();
     this.layoutPauseStarted = undefined;
     this.pendingLayoutAck = undefined;

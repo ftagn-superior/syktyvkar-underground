@@ -101,7 +101,11 @@ export class LayoutPreparation {
             this.closed
           )
             return done(new Error('Obsolete publisher result'));
-          done(undefined, { ...reply.value, workerReturnMs: receivedAt - reply.value.completedAt });
+          done(undefined, {
+            ...reply.value,
+            dispatchedAt,
+            workerReturnMs: receivedAt - reply.value.completedAt,
+          });
         };
         this.active = { reject: failed, stagingDirectory };
         timer = setTimeout(
@@ -112,6 +116,7 @@ export class LayoutPreparation {
         worker.once('error', failed);
         worker.once('exit', exited);
         worker.postMessage(job);
+        const dispatchedAt = performance.now();
       });
     } catch (error) {
       if (this.worker === worker) this.worker = undefined;

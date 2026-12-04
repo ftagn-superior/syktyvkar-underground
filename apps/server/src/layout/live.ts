@@ -25,7 +25,7 @@ import { applyPreparedLayoutDelta } from './release.js';
 import { expectedStaticChange, staticChangeIds } from './static-change.js';
 import { resolveStaticPlacement, StaticPlacementRejected } from './placement-pose.js';
 import { LayoutPreparation, LayoutPreparationError } from './preparation.js';
-import type { PreparedLayout } from './preparation-types.js';
+import type { PreparedLayout, WorkerProfile } from './preparation-types.js';
 import type { WorldEncodings } from './encoded.js';
 import {
   hasPlacementGround,
@@ -159,29 +159,43 @@ export class LayoutPublications {
     this.previous = undefined;
   }
 }
+interface StaticEditMetrics extends WorkerProfile {
+  kind: StaticChange['kind'];
+  revision: number;
+  receivedAt: number;
+  checkedAt: number;
+  dispatchedAt: number;
+  committedAt?: number;
+  broadcastAt?: number;
+  slotFreeAt?: number;
+  postWorkerMs: number;
+  maxTickIntervalMs: number;
+  simulationTicks: number;
+  operationId: string;
+  preparationMs: number;
+  writerWaitMs: number;
+  workerBuildMs: number;
+  workerWriteMs: number;
+  workerReturnMs: number;
+  adoptMs: number;
+  cleanupMs?: number;
+  validationMs: number;
+  flushMs: number;
+  commitMs: number;
+  applyMs: number;
+  previousPublicationMs?: number;
+  fileCount: number;
+  bytes: number;
+  pauseStarted: number;
+  pauseMs?: number;
+  clients: Record<string, number>;
+}
 export class LiveStaticPlacement {
   busy = false;
   fatal = false;
-  metrics?: {
-    operationId: string;
-    preparationMs: number;
-    writerWaitMs: number;
-    workerBuildMs: number;
-    workerWriteMs: number;
-    workerReturnMs: number;
-    adoptMs: number;
-    cleanupMs?: number;
-    validationMs: number;
-    flushMs: number;
-    commitMs: number;
-    applyMs: number;
-    previousPublicationMs?: number;
-    fileCount: number;
-    bytes: number;
-    pauseStarted: number;
-    pauseMs?: number;
-    clients: Record<string, number>;
-  };
+  metrics?: StaticEditMetrics;
+  readonly history: StaticEditMetrics[] = [];
+  private tickWindow?: { last: number; maxMs: number; ticks: number };
   private inFlight?: {
     accountId: string;
     operation: StaticChange;
@@ -256,12 +270,14 @@ export class LiveStaticPlacement {
     request: PlaceStaticRequest,
     authorize: () => StaticPlacementError | undefined,
     validateNew: () => StaticPlacementError | undefined = () => undefined,
+    receivedAt = performance.now(),
   ): Promise<PlaceStaticResult> {
     return this.change(
       { kind: 'place', request },
       accountId,
       authorize,
       validateNew,
+      receivedAt,
     ) as Promise<PlaceStaticResult>;
   }
 
@@ -270,8 +286,9 @@ export class LiveStaticPlacement {
     request: RemoveStaticRequest,
     authorize: () => StaticRemovalError | undefined,
     validateNew: () => StaticRemovalError | undefined = () => undefined,
+    receivedAt = performance.now(),
   ): Promise<RemoveStaticResult> {
-    return this.change({ kind: 'remove', request }, accountId, authorize, validateNew);
+    return this.change({ kind: 'remove', request }, accountId, authorize, validateNew, receivedAt);
   }
 
   private change(
@@ -279,6 +296,7 @@ export class LiveStaticPlacement {
     accountId: string,
     authorize: () => StaticRemovalError | undefined,
     validateNew: () => StaticRemovalError | undefined,
+    receivedAt: number,
   ): Promise<RemoveStaticResult> {
     const { request } = operation;
     const fail = (code: StaticRemovalError): RemoveStaticResult => ({
@@ -296,7 +314,10 @@ export class LiveStaticPlacement {
       return auth ? Promise.resolve(fail(auth)) : this.inFlight.promise;
     }
     const ownsSlot = !this.busy;
-    if (ownsSlot) this.busy = true;
+    if (ownsSlot) {
+      this.busy = true;
+      this.tickWindow = { last: receivedAt, maxMs: 0, ticks: 0 };
+    }
     let candidate: Publication | undefined;
     let changedCellIds: string[] = [];
     let applied = false;
@@ -355,6 +376,12 @@ export class LiveStaticPlacement {
         this.transitionOperationId = request.operationId;
         this.transitionStartedAt = performance.now();
         if (this.metrics) this.metrics.applyMs = performance.now() - started;
+        if (this.metrics) {
+          this.metrics.revision = revision;
+          this.metrics.committedAt ??= started;
+          this.history.push(this.metrics);
+          if (this.history.length > 64) this.history.shift();
+        }
         this.changed(request.operationId, changedCellIds);
         this.items.setLayoutPaused(false);
         if (this.metrics) this.metrics.pauseMs = performance.now() - this.metrics.pauseStarted;
@@ -397,6 +424,7 @@ export class LiveStaticPlacement {
         if (await this.layouts.gameRateLimited(accountId)) return fail('RATE_LIMITED');
         return undefined;
       });
+      const checkedAt = performance.now();
       if (initial) return initial;
       if (this.closing || this.items.closing) return fail('WORLD_NOT_READY');
       const current = this.publications.current;
@@ -447,6 +475,7 @@ export class LiveStaticPlacement {
             owner,
           },
         );
+        const returnedAt = performance.now();
         preparedResult = publication;
         changedCellIds = publication.changedCellIds;
         if (!publication.geometryDelta) throw new Error('Missing prepared static geometry');
@@ -485,6 +514,21 @@ export class LiveStaticPlacement {
         compatibilityHash = publication.compatibilityHash;
         this.metrics = {
           operationId: request.operationId,
+          kind: operation.kind,
+          revision: snapshot.revision,
+          receivedAt,
+          checkedAt,
+          dispatchedAt: publication.dispatchedAt,
+          postWorkerMs: performance.now() - returnedAt,
+          simulationTicks: 0,
+          maxTickIntervalMs: 0,
+          stages: publication.stages,
+          mode: publication.mode,
+          fallbackReason: publication.fallbackReason,
+          writtenFiles: publication.writtenFiles,
+          writtenBytes: publication.writtenBytes,
+          linkedFiles: publication.linkedFiles,
+          linkedBytes: publication.linkedBytes,
           preparationMs: performance.now() - preparationStarted,
           workerBuildMs: publication.buildMs,
           workerWriteMs: publication.writeMs,
@@ -645,12 +689,32 @@ export class LiveStaticPlacement {
       )
         this.metrics.pauseMs = performance.now() - this.metrics.pauseStarted;
       if (ownsSlot && !committed) {
+        this.tickWindow = undefined;
         this.busy = false;
         this.inFlight = undefined;
       }
     });
     if (ownsSlot) this.inFlight = { accountId, operation, promise };
     return promise;
+  }
+
+  recordSimulationTick(at: number) {
+    const window = this.tickWindow;
+    if (!window) return;
+    window.maxMs = Math.max(window.maxMs, at - window.last);
+    window.last = at;
+    window.ticks++;
+  }
+  recordBroadcast() {
+    const at = performance.now();
+    const window = this.tickWindow;
+    if (this.metrics && window) {
+      this.metrics.broadcastAt = at;
+      // Intersect physical tick intervals with [request receipt, layoutChanged].
+      this.metrics.maxTickIntervalMs = Math.max(window.maxMs, at - window.last);
+      this.metrics.simulationTicks = window.ticks;
+    }
+    this.tickWindow = undefined;
   }
 
   async finishTransition(): Promise<void> {
@@ -667,6 +731,8 @@ export class LiveStaticPlacement {
       // Cleanup stops serving the previous publication before touching disk. A failed
       // unlink can be retried by the next cleanup/close without locking the editor.
       if (this.transitionOperationId === operationId) {
+        if (this.metrics?.operationId === operationId) this.metrics.slotFreeAt = performance.now();
+        this.tickWindow = undefined;
         this.transitionOperationId = undefined;
         this.busy = false;
         this.inFlight = undefined;

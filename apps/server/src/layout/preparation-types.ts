@@ -1,5 +1,6 @@
 import type { StaticObjectInstance, WorldLayoutSnapshot, WorldManifest } from '@su/contracts';
 
+import type { PublicationStage } from '@su/world-release';
 import type { StaticLayoutGeometryDelta } from './release.js';
 export interface StaticPreparationContext {
   beforeSnapshot: WorldLayoutSnapshot;
@@ -16,7 +17,19 @@ export interface PreparationJob {
   stagingDirectory: string;
   change?: StaticPreparationContext;
 }
-export interface WorkerPreparedLayout {
+export interface WorkerProfile {
+  mode: 'full' | 'incremental';
+  fallbackReason: string | null;
+  stages: Record<
+    PublicationStage | 'baseMs' | 'supportsMs' | 'verifyMs' | 'writeMs' | 'linkMs',
+    number
+  >;
+  writtenFiles: number;
+  writtenBytes: number;
+  linkedFiles: number;
+  linkedBytes: number;
+}
+export interface WorkerPreparedLayout extends WorkerProfile {
   id: string;
   operationId: string;
   worldEpoch: string;
@@ -34,6 +47,8 @@ export interface WorkerPreparedLayout {
   bytes: number;
 }
 export interface PreparedLayout extends WorkerPreparedLayout {
+  /** Main-thread timestamp immediately after the job was posted to the worker. */
+  dispatchedAt: number;
   /** Main-thread message arrival, excluding probe, adoption and directory cleanup. */
   workerReturnMs: number;
 }

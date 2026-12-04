@@ -204,6 +204,7 @@ export class StaticRemoval {
       this.render();
       return;
     }
+    this.session.layoutProfile?.confirm();
     if (this.session.removeStatic(this.selected, this.effect.publication)) {
       this.close();
       this.canvas.focus({ preventScroll: true });

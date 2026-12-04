@@ -10,6 +10,7 @@ import {
   type WorldPublicationInfo,
 } from '@su/contracts';
 import type { WorldState } from '@su/protocol';
+import type { LayoutProfile } from '../diagnostics/layout-profile';
 import type { CellStreamer } from '../streaming/cells';
 import type { VerifiedByteCache } from '../streaming/resources';
 import type { ConnectionState } from './session-connection';
@@ -19,6 +20,7 @@ type PublicationInfo = WorldInfo | WorldPublicationInfo;
 export type LoadedPublication = Awaited<ReturnType<typeof loadWorldPublication>>;
 
 interface PublicationHost {
+  profile?(): LayoutProfile | undefined;
   current(): {
     info: WorldInfo;
     state: ConnectionState;
@@ -192,7 +194,20 @@ export class SessionPublications {
     this.host.describeLiveChange(change.changedCellIds, false);
     let publication: LoadedPublication | undefined;
     try {
-      const loaded = await loadWorldPublication(info, this.cache, signal);
+      const profile = this.host.profile?.();
+      const trace = profile?.current(info, change.operationId);
+      const manifestStarted = trace ? performance.now() : 0;
+      const loaded = await loadWorldPublication(
+        info,
+        this.cache,
+        signal,
+        trace
+          ? () => {
+              trace.manifestMs = performance.now() - manifestStarted;
+            }
+          : undefined,
+      );
+      if (trace) trace.headerMs = performance.now() - manifestStarted - trace.manifestMs!;
       publication = loaded;
       signal.throwIfAborted();
       const current = this.host.current();
@@ -206,17 +221,27 @@ export class SessionPublications {
         changedWorldPublicationCells(current.manifest, publication.manifest),
         true,
       );
-      if (room.state.layoutRevision < info.layoutRevision)
+      if (trace) trace.snapshotWaitMs = 0;
+      if (room.state.layoutRevision < info.layoutRevision) {
+        const waiting = trace ? performance.now() : 0;
         await this.waitForSnapshot(info.layoutRevision, signal);
+        if (trace) trace.snapshotWaitMs = performance.now() - waiting;
+      }
       signal.throwIfAborted();
       const { manifest, resources } = publication;
       const cancel = () => streamer.cancelTransition(signal.reason);
       signal.addEventListener('abort', cancel, { once: true });
       try {
-        await streamer.transition(manifest, resources, () => {
-          this.host.install(loaded, info, 'live');
-          this.host.finishChange(info, false, started);
-        });
+        await streamer.transition(
+          manifest,
+          resources,
+          () => {
+            this.host.install(loaded, info, 'live');
+            this.host.finishChange(info, false, started);
+            if (trace) profile!.swapped(trace);
+          },
+          trace,
+        );
       } finally {
         signal.removeEventListener('abort', cancel);
       }

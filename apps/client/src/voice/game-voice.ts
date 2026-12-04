@@ -58,10 +58,10 @@ export class GameVoice {
         panel.hidden = !snapshot?.ready;
         panel.textContent =
           snapshot?.tracks
-            .map(
-              (t) =>
-                `${t.speaker} · RTT ${t.rttMs?.toFixed(0) ?? '—'} мс · jitter ${t.jitterMs.toFixed(1)} мс · потери ${t.lost}/${t.packets} · ${t.candidate ?? '—'}`,
-            )
+            .map((t) => {
+              const db = t.gain > 0 ? (20 * Math.log10(t.gain)).toFixed(0) : '−∞';
+              return `${t.speaker} · ${t.distance?.toFixed(0) ?? '—'} м · ${db} dB · RTT ${t.rttMs?.toFixed(0) ?? '—'} мс · jitter ${t.jitterMs.toFixed(1)} мс · потери ${t.lost}/${t.packets} · ${t.candidate ?? '—'}`;
+            })
             .join('\n') ?? '';
       }, 1000);
     }

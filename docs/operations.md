@@ -400,21 +400,31 @@ Caddy обслуживает HTTPS и перенаправляет HTTP на HTT
 
 ### Сжатие ресурсов мира
 
-После запуска и публикации планировки Node в фоне готовит Brotli (уровень 5) и gzip в `dist/worlds/<world>/encoded/`. Имя варианта содержит SHA-256 исходных байтов. Сервер пропускает файлы меньше 1 КиБ и варианты с экономией менее 10%. Пока подходящий вариант готовится, запрос получает исходные байты с `Cache-Control: no-cache`. В `/api/diagnostics` поле `worldEncodings` показывает ход подготовки. Сервер удаляет варианты после того, как на них перестают ссылаться обслуживаемые публикации.
+Перед публикацией правки worker записывает исходные байты, Brotli уровня 5 и gzip в `dist/worlds/<world>/store/objects/<первые два знака SHA>/`. Файлы называются `<sha>`, `<sha>.br` и `<sha>.gz`. Корень и изменённые части готовы в обоих кодированиях к моменту `layoutChanged`. Для остальных ресурсов варианты сохраняются при размере исходника от 1 КиБ и экономии не менее 10 %. Пакеты строк для входа сжимаются в фоне. Пока вариант готовится, сервер может выдать исходные байты с `Cache-Control: no-cache`. Состояние очереди видно в `/api/diagnostics` в поле `worldEncodings`.
 
-После выката дождитесь `worldEncodings.working: false`, затем проверьте через публичный URL по одному сжатому GLB и physics pack. Для выбранных файлов `Content-Encoding` должен содержать одно значение `br`, `Vary` — `Accept-Encoding`, а SHA-256 распакованных тел должен совпадать с `files` манифеста. Повторите с `Accept-Encoding: gzip` для проверки запасного варианта.
+После выката проверьте корень и одну часть через публичный URL. Для каждого ответа ожидаются запрошенный `Content-Encoding`, `Vary: Accept-Encoding`, директива `immutable` и совпадение SHA-256 распакованных байтов. Команды рассчитаны на Bash и curl с поддержкой Brotli.
 
-```sh
+```bash
+set -eo pipefail
 origin=https://meta.ftagn.xyz
-manifest=$(curl -fsS "$origin/api/world" | jq -er .manifestUrl)
-# Выберите из files достаточно большой .glb или physics/*.pack.
-file='physics/<sha>.pack'
-curl -fsS "$origin$manifest" | jq -er --arg file "$file" '.files[$file]'
-curl --compressed -fsS -D /dev/stderr -H 'Accept-Encoding: br' \
-  "$origin${manifest%/*}/$file" | sha256sum
+info=$(curl -fsS "$origin/api/world")
+url=$(jq -er .manifestUrl <<<"$info")
+root_sha=$(jq -er .mapVersion <<<"$info")
+part_sha=$(curl -fsS "$origin$url" | jq -er '.cells[0]')
+check_body() {
+  local path=$1 expected=$2 coding=$3 actual
+  actual=$(curl --compressed -fsS -D /dev/stderr -H "Accept-Encoding: $coding" "$origin$path" | sha256sum)
+  test "${actual%% *}" = "$expected"
+}
+for coding in br gzip; do
+  check_body "$url" "$root_sha" "$coding"
+  check_body "${url%/*}/parts/$part_sha.json" "$part_sha" "$coding"
+done
 ```
 
-Для полного отката запустите предыдущую сборку. Каталог `encoded/` можно удалить при остановленном сервере. Текущая сборка подготовит его снова при запуске.
+Для проверки GLB возьмите путь и SHA из `files` части каталога (`parts/<catalog>.json`), для physics pack — из части ячейки. Вызовите `check_body "${url%/*}/$file" "$sha" br` и повторите с gzip для достаточно крупного сжимаемого файла.
+
+Для отката остановите сервер и запустите предыдущую сборку клиента и сервера вместе. Она восстановит своё файловое представление из авторского выпуска и SQL. Версия 29 при следующем запуске заново проверит текущую публикацию и очистит недостижимые объекты.
 
 ## Постоянные аккаунты через Telegram
 

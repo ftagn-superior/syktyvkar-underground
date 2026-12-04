@@ -7,6 +7,10 @@ import { Client } from '@colyseus/sdk';
 import { hudClick } from './helpers/hud.js';
 
 const url = process.env.SU_TEST_URL ?? 'http://127.0.0.1:2567';
+const viewport = {
+  width: Number(process.env.SU_SMOKE_WIDTH ?? 1440),
+  height: Number(process.env.SU_SMOKE_HEIGHT ?? 900),
+};
 const browser = await launchTestBrowser();
 const errors: string[] = [];
 const consoleMessages: { page: number; type: string; text: string }[] = [];
@@ -22,9 +26,7 @@ async function playing(page: Page, timeout = 20_000) {
   );
 }
 try {
-  const contexts = await Promise.all(
-    [0, 1].map(() => browser.newContext({ viewport: { width: 1440, height: 900 } })),
-  );
+  const contexts = await Promise.all([0, 1].map(() => browser.newContext({ viewport })));
   pages = await Promise.all(contexts.map((context) => context.newPage()));
   for (const [index, page] of pages.entries()) {
     page.on('pageerror', (error) => errors.push(error.message));

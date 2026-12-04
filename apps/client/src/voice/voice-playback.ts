@@ -1,6 +1,9 @@
 import type { types as rtc } from 'mediasoup-client';
 import { voiceGain, type Vec3 } from '@su/contracts';
 import type { GameAudio } from '../audio/game-audio';
+import { validPosition } from '../audio/policy';
+import { VoiceGraph, VoiceMeters } from './voice-graph';
+import type { VoiceListenerFrame } from './voice-spatial';
 
 function elementMode() {
   const ios =
@@ -15,9 +18,8 @@ function elementMode() {
 export class VoicePlayback {
   private sink = new Audio();
   private source?: MediaStreamAudioSourceNode;
-  private gain?: GainNode;
-  private analyser?: AnalyserNode;
-  private samples = new Float32Array(1024);
+  private graph?: VoiceGraph;
+  private meters?: VoiceMeters;
   private distance?: number;
   private target = -1;
   private previousPackets = 0;
@@ -37,25 +39,23 @@ export class VoicePlayback {
       const ctx = audio.voiceContext;
       if (!ctx) throw Error('Audio context unavailable');
       this.source = ctx.createMediaStreamSource(stream);
-      this.gain = ctx.createGain();
-      this.gain.gain.value = 0;
-      this.source.connect(this.gain).connect(ctx.destination);
-      if (debug) {
-        this.analyser = ctx.createAnalyser();
-        this.analyser.fftSize = this.samples.length;
-        this.gain.connect(this.analyser);
-      }
+      this.graph = new VoiceGraph(ctx);
+      this.source.connect(this.graph.input);
+      this.graph.output.connect(ctx.destination);
+      if (debug) this.meters = new VoiceMeters(this.graph.output);
     }
     void this.sink.play().catch(() => {});
   }
-  position(a: Vec3 | undefined, b: Vec3 | undefined) {
-    this.distance = a && b ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : undefined;
+  position(a: Vec3 | undefined, b: Vec3 | undefined, frame: VoiceListenerFrame | undefined) {
+    this.distance =
+      validPosition(a) && validPosition(b)
+        ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+        : undefined;
     const gain =
       this.distance === undefined ? 0 : voiceGain(this.distance) * this.audio.voiceVolume;
-    if (gain === this.target) return;
+    if (this.graph) this.graph.update(frame, b, this.delivering ? gain : 0);
+    else if (gain !== this.target) this.sink.volume = gain;
     this.target = gain;
-    if (this.gain) this.gain.gain.setTargetAtTime(gain, this.gain.context.currentTime, 0.05);
-    else this.sink.volume = gain;
   }
   async stats() {
     const report = await this.consumer.getStats();
@@ -77,13 +77,6 @@ export class VoicePlayback {
     if (packets > this.previousPackets) this.observedPacketAt = Date.now();
     this.previousPackets = packets;
     lastPacketAt ||= this.observedPacketAt;
-    let db: number | null = null;
-    if (this.analyser) {
-      this.analyser.getFloatTimeDomainData(this.samples);
-      let energy = 0;
-      for (const sample of this.samples) energy += sample * sample;
-      db = 10 * Math.log10(Math.max(1e-16, energy / this.samples.length));
-    }
     return {
       consumerId: this.consumer.id,
       speaker: this.speaker,
@@ -91,7 +84,15 @@ export class VoicePlayback {
       lost,
       jitterMs: jitter * 1000,
       lastPacketAt,
-      db,
+      db: null,
+      leftDb: null,
+      rightDb: null,
+      leftHz: null,
+      rightHz: null,
+      ...this.meters?.read(),
+      mode: this.graph?.mode ?? ('element' as const),
+      azimuthDeg: this.graph?.azimuthDeg,
+      pannerActive: this.graph?.pannerActive ?? false,
       distance: this.distance,
       gain: this.target,
       delivering: this.delivering,
@@ -100,8 +101,8 @@ export class VoicePlayback {
   close() {
     this.consumer.close();
     this.source?.disconnect();
-    this.gain?.disconnect();
-    this.analyser?.disconnect();
+    this.graph?.close();
+    this.meters?.close();
     this.sink.pause();
     this.sink.srcObject = null;
   }

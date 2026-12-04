@@ -352,6 +352,7 @@ export class StaticPlacement {
       this.session.staticRemovalPending
     )
       return;
+    this.session.layoutProfile?.confirm();
     if (
       this.session.placeStatic(
         { x: this.pose.position.x, z: this.pose.position.z },

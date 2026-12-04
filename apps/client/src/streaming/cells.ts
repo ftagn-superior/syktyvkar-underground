@@ -1,3 +1,4 @@
+import type { TransitionTimings } from '../diagnostics/layout-profile';
 import { abortablePreparation } from './preparation';
 import { GroupGraphics, type FarGroupView } from './groups';
 import { GraphicsCoverage } from './coverage';
@@ -90,6 +91,7 @@ export interface CellGraphics extends GraphicsVisibility {
 }
 type PublicationContext = Readonly<{ manifest: WorldManifest; resources: VerifiedResources }>;
 type Transition = {
+  timings?: TransitionTimings;
   context: PublicationContext;
   changed: Set<string>;
   cells?: Map<string, Cell>;
@@ -232,6 +234,7 @@ export class CellStreamer {
     manifest: WorldManifest,
     resources: VerifiedResources,
     onCommit?: () => void,
+    timings?: TransitionTimings,
   ): Promise<void> {
     if (this.disposed) return Promise.reject(new Error('Cell streamer disposed'));
     if (this.pendingTransition)
@@ -269,6 +272,7 @@ export class CellStreamer {
       changed,
       controller: new AbortController(),
       onCommit,
+      timings,
       resolve,
       reject,
       startedAt: this.clock(),
@@ -489,6 +493,8 @@ export class CellStreamer {
     if (failed?.status === 'rejected') throw failed.reason;
     if (signal.aborted || this.pendingTransition !== transition)
       throw new DOMException('Cancelled', 'AbortError');
+    const cellsDone = transition.timings ? this.clock() : 0;
+    if (transition.timings) transition.timings.cellsMs = cellsDone - transition.startedAt;
     const signatures = new Map<string, string>();
     for (const cell of cells.values())
       for (const item of [...cell.set!.cell.statics, ...cell.set!.cell.buildings]) {
@@ -499,8 +505,14 @@ export class CellStreamer {
         signatures.set(item.entityId, signature);
       }
     // This flag is set only after all asynchronous work; the actual scene swap is synchronous.
+    const groupsStart = transition.timings ? this.clock() : 0;
     if (this.groups.enabled) await this.groups.stage(transition.context, signal);
-    transition.preparationMs = this.clock() - transition.startedAt;
+    const prepared = this.clock();
+    if (transition.timings) {
+      transition.timings.groupsWaitMs = groupsStart - cellsDone;
+      transition.timings.groupsMs = this.groups.enabled ? prepared - groupsStart : 0;
+    }
+    transition.preparationMs = prepared - transition.startedAt;
     this.transitionPrepared = true;
   }
   private transitionPrepared = false;
@@ -646,6 +658,11 @@ export class CellStreamer {
       this.transitionPrepared = false;
       this.pendingTransition = undefined;
       this.refresh();
+      if (transition.timings) {
+        transition.timings.adoptWaitMs =
+          startedAt - (transition.startedAt + transition.preparationMs!);
+        transition.timings.swapMs = this.clock() - startedAt;
+      }
       transition.onCommit?.();
       transition.resolve();
     } catch (error) {

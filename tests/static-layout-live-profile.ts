@@ -1,21 +1,22 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { cpus, platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadEnvFile } from 'node:process';
-import { Client, type Room } from '@colyseus/sdk';
 import type { Page } from 'playwright';
 import {
+  MAX_PLAYERS,
   STATIC_PLACEMENT_ASSET_ID,
   STATIC_PLACEMENT_COOLDOWN_MS,
   type PlaceStaticRequest,
-  type RemoveStaticRequest,
-  type RemoveStaticResult,
+  validateWorldLayoutSnapshot,
+  sampleTerrain,
+  type Vec3,
   type WorldInfo,
 } from '../packages/contracts/src/index.js';
-import type { WorldState } from '../packages/protocol/src/index.js';
 import type { AuthoritativeWorld } from '../packages/simulation/src/server.js';
 import { readAuthoringRelease } from '../apps/server/src/layout/release.js';
 import { StaticPlacementRejected } from '../apps/server/src/layout/placement-pose.js';
@@ -30,13 +31,42 @@ import {
   responseCookie,
 } from './helpers/account-fixture.js';
 import { launchTestBrowser } from './helpers/browser.js';
-import { prepareSdk } from './helpers/prepare.js';
+import { screenMovement } from '../apps/client/src/rendering/camera-controller.js';
+import { buildTerrainPlacementWorld } from './helpers/terrain-placement-world.js';
+import { restoreSavedTerrainLayout } from './helpers/saved-terrain-server.js';
+import {
+  beginEdit,
+  aimPlacement,
+  confirmEdit,
+  project,
+  readBrowserTrace,
+  readRenderedFrames,
+  selectRemoval,
+} from './helpers/static-layout-profile-browser.js';
+import { browserMetrics, summarize } from './helpers/static-layout-profile-metrics.js';
 
 if (existsSync('.env')) loadEnvFile('.env');
-const databaseUrl = process.env.SU_TEST_DATABASE_URL ?? process.env.DATABASE_URL;
-assert.ok(databaseUrl, 'A local test database is required');
+const databaseUrl = process.env.SU_TEST_DATABASE_URL;
+assert.ok(databaseUrl, 'Set SU_TEST_DATABASE_URL to a disposable PostgreSQL database');
+const worldName = process.env.SU_LAYOUT_PROFILE_WORLD ?? 'ring-block';
+assert.ok(worldName === 'terrain' || worldName === 'ring-block');
+const snapshotFile = process.env.SU_LAYOUT_PROFILE_SNAPSHOT;
+assert.ok(
+  !snapshotFile || worldName === 'ring-block',
+  'Saved layouts require a matching ring-block release',
+);
+const network = process.env.SU_LAYOUT_PROFILE_NETWORK ?? 'localhost';
+assert.ok(network === 'localhost' || network === 'cdp');
+const renderer = process.env.SU_LAYOUT_PROFILE_RENDERER ?? 'software';
+assert.ok(renderer === 'software' || renderer === 'default');
+const slowProbe = process.env.SU_LAYOUT_PROFILE_SLOW_CLIENT === '1';
+const readyTimeout = Number(process.env.SU_LAYOUT_PROFILE_READY_TIMEOUT_MS ?? 300_000);
+assert.ok(Number.isInteger(readyTimeout) && readyTimeout > 0);
+const pinned = process.env.SU_LAYOUT_PROFILE_POSITION?.split(',').map(Number);
+assert.ok(!pinned || (pinned.length === 2 && pinned.every(Number.isFinite)));
+
 const count = Number(process.env.SU_LAYOUT_PROFILE_OPERATIONS ?? 30);
-const clientCounts = (process.env.SU_LAYOUT_PROFILE_CLIENTS ?? '2,3').split(',').map(Number);
+const clientCounts = (process.env.SU_LAYOUT_PROFILE_CLIENTS ?? '2').split(',').map(Number);
 const output = process.env.SU_LAYOUT_PROFILE_OUTPUT ?? 'output/static-layout-live-profile';
 const viewport = {
   width: Number(process.env.SU_LAYOUT_PROFILE_VIEWPORT_WIDTH ?? 960),
@@ -44,7 +74,10 @@ const viewport = {
 };
 assert.ok(Object.values(viewport).every((value) => Number.isInteger(value) && value > 0));
 assert.ok(Number.isInteger(count) && count > 0);
-assert.ok(clientCounts.every((value) => value === 2 || value === 3));
+assert.ok(
+  clientCounts.every((value) => Number.isInteger(value) && value >= 2 && value <= MAX_PLAYERS),
+  `Each run needs between two and ${MAX_PLAYERS} browsers`,
+);
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 async function until(predicate: () => boolean | Promise<boolean>, timeout = 30_000) {
   const started = performance.now();
@@ -53,10 +86,6 @@ async function until(predicate: () => boolean | Promise<boolean>, timeout = 30_0
     await wait(10);
   }
 }
-const percentile = (values: number[], p: number) => {
-  const sorted = values.slice().sort((a, b) => a - b);
-  return sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)];
-};
 const profile: any = {
   environment: {
     date: new Date().toISOString(),
@@ -64,40 +93,71 @@ const profile: any = {
     platform: platform(),
     cpu: cpus()[0]?.model,
     logicalCpus: cpus().length,
-    renderer: 'Chromium SwiftShader',
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    dirty: Boolean(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim()),
+    renderer,
+    network,
+    serverTimeOrigin: performance.timeOrigin,
+    variant: process.env.SU_LAYOUT_PROFILE_VARIANT ?? 'baseline',
+    networkConditions:
+      network === 'cdp' ? { latencyMs: 60, downloadMbps: 20, uploadMbps: 20 } : null,
     quality: 'economy',
     viewport,
-    world: 'ring-block',
+    world: worldName,
     server: 'source TS, separate preparation worker',
-    observations:
-      'SDK author; real browser observers. Cooldown excluded. No hardware-GPU FPS claim.',
+    operationsPerKind: count,
+    warmupPairs: 1,
+    slowProbe,
   },
   runs: [],
 };
 await mkdir(output, { recursive: true });
 for (const clients of clientCounts) {
   const directory = await mkdtemp(join(tmpdir(), 'su-layout-profile-'));
-  const worldDirectory = join(directory, 'world');
-  await cp('dist/worlds/ring-block', worldDirectory, { recursive: true });
   const fixture = await createAccountFixture(databaseUrl);
   let app: Awaited<ReturnType<typeof createGameServer>> | undefined;
   let browser: Awaited<ReturnType<typeof launchTestBrowser>> | undefined;
-  let owner: Room<WorldState> | undefined;
   let sampler: ReturnType<typeof setInterval> | undefined;
+  let movement: Promise<void> | undefined;
   let moving = true;
   const errors: string[] = [];
   const pages: Page[] = [];
   const run: any = { clients, operations: [], samples: [], errors };
   profile.runs.push(run);
   try {
+    const city = worldName === 'ring-block';
+    const worldDirectory = city
+      ? join(directory, 'world')
+      : await buildTerrainPlacementWorld(directory, true);
+    if (city)
+      await cp(process.env.SU_LAYOUT_PROFILE_RELEASE ?? 'dist/worlds/ring-block', worldDirectory, {
+        recursive: true,
+        filter: (path) => !path.endsWith('/layouts'),
+      });
+    const release = await readAuthoringRelease(worldDirectory);
+    if (city) assert.equal(release.manifest.worldId, worldName);
+    let restoredVersion: string | undefined;
+    if (snapshotFile) {
+      const bytes = await readFile(snapshotFile);
+      const saved = JSON.parse(bytes.toString('utf8'));
+      validateWorldLayoutSnapshot(saved);
+      restoredVersion = await restoreSavedTerrainLayout(fixture, release, saved);
+      run.savedLayout = {
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+        revision: saved.revision,
+        instances: saved.instances.length,
+        enabled: saved.instances.filter((i) => i.enabled).length,
+      };
+    }
     app = await createGameServer({
       port: 0,
       accounts: fixture,
       worldDirectory,
-      modelCatalogDirectory: 'dist/model-catalogs/ring-block',
+      modelCatalogDirectory: city
+        ? (process.env.SU_LAYOUT_PROFILE_CATALOG ?? 'dist/model-catalogs/ring-block')
+        : undefined,
     });
     fixture.config.publicOrigin = app.url;
-    const release = await readAuthoringRelease(worldDirectory);
     if (process.env.SU_LAYOUT_PROFILE_REQUIRE_TERRAIN === 'true')
       assert.equal(
         release.terrain?.formatVersion,
@@ -114,55 +174,78 @@ for (const clients of clientCounts) {
         }
       : null;
     const discover = (): Promise<WorldInfo> => fetch(app!.url + '/api/world').then((r) => r.json());
-    let info = await discover();
+    const info = await discover();
+    if (restoredVersion) {
+      assert.equal(info.mapVersion, restoredVersion);
+      assert.equal(info.layoutRevision, run.savedLayout.revision);
+    }
+    run.initialPublication = {
+      world: release.manifest.worldId,
+      protocolVersion: info.protocolVersion,
+      assetReleaseVersion: info.assetReleaseVersion,
+      revision: info.layoutRevision,
+      mapVersion: info.mapVersion,
+      source: snapshotFile ? 'saved' : 'authored seed',
+    };
     const cookie = responseCookie(
       (await loginAdminAccount(app.url, `profile-${clients}`, fixture.store)).result,
       'su_session',
     );
-    owner = await new Client(app.url, { headers: { Cookie: cookie } }).joinById<WorldState>(
-      info.roomId,
-      { ...info, accountMode: 'account' },
-    );
-    owner.reconnection.enabled = false;
-    const replies: RemoveStaticResult[] = [];
-    owner.onMessage('staticPlacementResult', (result) => replies.push(result));
-    owner.onMessage('staticRemovalResult', (result) => replies.push(result));
-    for (const name of ['inventory', 'problem', 'resync']) owner.onMessage(name, () => {});
-    prepareSdk(owner);
-    await until(() => !!owner!.state?.players?.has(owner!.sessionId));
     browser = await launchTestBrowser({
+      renderer,
       channel: 'chromium',
       args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
     });
-    const transfers: Array<{ url: string; bytes: number; at: number }> = [];
+    run.chromium = browser.version();
+    const transfers: Array<{ role: string; url: string; bytes: number; at: number }> = [];
     const joins: any[] = [];
-    for (let n = 1; n < clients; n++) {
+    for (let n = 0; n < clients; n++) {
+      const role = n === 0 ? 'author' : `observer-${n}`;
       const context = await browser.newContext({ viewport });
+      if (!n)
+        await context.addCookies([
+          { name: 'su_session', value: cookie.slice('su_session='.length), url: app.url },
+        ]);
       const page = await context.newPage();
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+      if (network === 'cdp') {
+        await cdp.send('Network.enable');
+        await cdp.send('Network.emulateNetworkConditions', {
+          offline: false,
+          latency: 60,
+          downloadThroughput: 20_000_000 / 8,
+          uploadThroughput: 20_000_000 / 8,
+        });
+      }
       pages.push(page);
-      page.setDefaultTimeout(90_000);
+      page.setDefaultTimeout(readyTimeout);
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('response', (response) => {
         if (response.url().includes('/layouts/')) {
           const bytes = Number(response.headers()['content-length'] ?? 0);
-          transfers.push({ url: response.url(), bytes, at: performance.now() });
+          transfers.push({ role, url: response.url(), bytes, at: performance.now() });
         }
       });
       await page.addInitScript(() => localStorage.setItem('su:render-quality:v1', 'economy'));
       const started = performance.now();
       await page.bringToFront();
-      await page.goto(app.url + '/?diagnostics=1');
+      await page.goto(app.url + '/?diagnostics=1&layoutProfile=1');
       await page.waitForFunction(
         () => (window as any).__SU_DEBUG__?.snapshot().streaming?.backgroundReady === true,
+        undefined,
+        { polling: 250 },
       );
       await page.locator('#join:not([disabled])').click();
       await page.waitForFunction(
         () => (window as any).__SU_DEBUG__?.snapshot().connection === 'playing',
       );
-      joins.push({ observer: n, ms: performance.now() - started });
+      joins.push({ role, ms: performance.now() - started });
       await page.waitForTimeout(100);
       await page.waitForFunction(
         () => (window as any).__SU_DEBUG__.snapshot().streaming?.backgroundReady === true,
+        undefined,
+        { polling: 250 },
       );
     }
     run.joins = joins;
@@ -174,16 +257,24 @@ for (const clients of clientCounts) {
         primitives: (window as any).__SU_DEBUG__.buildings().primitives,
       }));
     run.before = await Promise.all(pages.map(snapshot));
-    const observer = pages[0];
+    const author = pages[0],
+      observer = pages[1];
     await observer.bringToFront();
     await observer.locator('#world').focus();
-    const movement = (async () => {
-      const keys = ['d', 'w', 'a', 's'];
-      let phase = 0;
+    run.databaseVersion = (await fixture.pool.query('show server_version')).rows[0].server_version;
+    movement = (async () => {
+      const origin = run.before[1].session.authoritative.position as Vec3;
+      const right = screenMovement(1, 0, run.before[1].rendering.camera.azimuth);
+      let key = 'd';
       while (moving && !observer.isClosed()) {
-        const key = keys[phase++ % keys.length];
+        const player = app!.room.state.players.get(run.before[1].session.sessionId);
+        if (player) {
+          const offset = (player.x - origin.x) * right.moveX + (player.z - origin.z) * right.moveZ;
+          if (offset > 1) key = 'a';
+          if (offset < -1) key = 'd';
+        }
         await observer.keyboard.down(key).catch(() => {});
-        await wait(350);
+        await wait(175);
         await observer.keyboard.up(key).catch(() => {});
       }
     })();
@@ -209,72 +300,169 @@ for (const clients of clientCounts) {
       lastSample = now;
     }, 10);
     const world = (app.room as unknown as { world: AuthoritativeWorld }).world;
-    let position: { x: number; z: number } | undefined;
-    // Keep the edit in the warm spawn neighborhood but away from all protected spawn points.
-    const spawns = world.getSnapshot().players.map((p) => p.position);
-    for (let z = 35; z >= -15 && !position; z -= 3)
-      for (let x = -30; x <= 30; x += 3) {
-        if (spawns.some((p) => Math.hypot(p.x - x, p.z - z) < 12)) continue;
-        const candidate = {
+    const origin = run.before[0].session.authoritative.position as Vec3;
+    const spawns = [
+      ...release.definition.spawnPoints,
+      ...world.getSnapshot().players.map((p) => p.position),
+    ];
+    let target: Vec3 | undefined;
+    const offsets = [5, 8, 11, 14].flatMap((radius) =>
+      [
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1],
+        [1, 1],
+        [-1, 1],
+        [-1, -1],
+        [1, -1],
+      ].map(([dx, dz]) => [dx * radius, dz * radius]),
+    );
+    // At 320x200 either editor panel can cover the bench. Inspect the actual removal HUD
+    // before picking a fixed target for the entire run (outside the timing windows).
+    await beginEdit(author, 'remove');
+    const candidates: [number, number][] = [];
+    for (const [x, z] of pinned
+      ? [pinned]
+      : offsets.map(([dx, dz]) => [Math.round(origin.x) + dx, Math.round(origin.z) + dz])) {
+      const y = release.terrain ? sampleTerrain(release.terrain.grid, x, z)?.height : 0;
+      if (y === undefined) continue;
+      const point = await project(author, { x, y: y + 0.5, z });
+      if (point.visible && point.exposed) candidates.push([x, z]);
+    }
+    await author.keyboard.press('Escape');
+    await author.locator('#static-removal').waitFor({ state: 'hidden' });
+    const aim = async () => {
+      if (target) {
+        assert.ok(
+          await aimPlacement(author, target),
+          'The fixed edit position must remain selectable',
+        );
+        return;
+      }
+      for (const [x, z] of candidates) {
+        if (spawns.some((p) => Math.hypot(p.x - x, p.z - z) < 3)) continue;
+        const request = {
           operationId: randomUUID(),
           position: { x, z },
           yawStep: 0,
           assetId: STATIC_PLACEMENT_ASSET_ID,
         } as PlaceStaticRequest;
         try {
-          const candidateGeometry = profilePlacementGeometry(release, candidate);
-          if (!profilePlacementIsBlocked(world, release, candidateGeometry)) {
-            position = { x, z };
-            break;
+          const geometry = profilePlacementGeometry(release, request);
+          if (profilePlacementIsBlocked(world, release, geometry)) continue;
+          const point = geometry.owner.position;
+          if (
+            !(await Promise.all(pages.map((page) => project(page, point)))).every((p) => p.visible)
+          )
+            continue;
+          if (await aimPlacement(author, point)) {
+            target = point;
+            run.position = point;
+            return;
           }
         } catch (error) {
           if (!(error instanceof StaticPlacementRejected)) throw error;
         }
       }
-    assert.ok(position, 'A free warm-neighborhood position is required');
-    run.position = position;
+      throw new Error('No visible free near-zone position; set SU_LAYOUT_PROFILE_POSITION=x,z');
+    };
     const baseBodies = app.room.diagnostics().bodies;
     run.expectedInstancesCreated = 0;
     run.expectedModelImports = 0;
     let nextAllowed = 0;
+    let placedAt: Vec3;
     const operation = async (kind: 'place' | 'remove', entityId?: string, measured = true) => {
       await wait(Math.max(0, nextAllowed - performance.now()));
       await until(() => !app!.room.diagnostics().staticPlacementBusy);
-      info = await discover();
-      const request = {
-        operationId: randomUUID(),
-        worldEpoch: info.worldEpoch,
-        assetReleaseVersion: info.assetReleaseVersion,
-        expectedLayoutRevision: info.layoutRevision,
-        ...(kind === 'place'
-          ? {
-              position,
-              yawStep: 0,
-              assetId: STATIC_PLACEMENT_ASSET_ID,
-              placementCatalogVersion: info.placementCatalog!.placementCatalogVersion,
-            }
-          : { entityId }),
-      };
-      const begin = performance.now();
+      const revision = app!.room.state.layoutRevision + 1;
+      await beginEdit(author, kind);
+      if (kind === 'place') await aim();
+      else await selectRemoval(author, entityId!, placedAt);
+      await Promise.all(
+        pages.map((page) =>
+          page.evaluate(
+            ({ revision, entityId }) => {
+              (window as any).__SU_DEBUG__.watchLayoutTarget(
+                revision,
+                (id: string) => entityId ?? `placed_${id}`,
+              );
+            },
+            { revision, entityId },
+          ),
+        ),
+      );
       const firstSample = run.samples.length;
       const transferStart = transfers.length;
-      const replyIndex = replies.length;
-      owner!.send(
-        kind === 'place' ? 'placeStatic' : 'removeStatic',
-        request as PlaceStaticRequest | RemoveStaticRequest,
+      const { request, result: reply, sentAt } = await confirmEdit(author, kind, revision);
+      assert.equal(reply.layoutRevision, revision);
+      nextAllowed = performance.now() + STATIC_PLACEMENT_COOLDOWN_MS + 30;
+      const traces = await Promise.all(
+        pages.map((page, n) =>
+          readBrowserTrace(page, request.operationId, revision, kind === 'place', n === 0),
+        ),
       );
-      await until(() => replies.length > replyIndex);
-      const reply = replies[replyIndex];
-      if (!reply.ok) throw new Error(`${kind} failed: ${reply.code}`);
-      const committed = performance.now();
-      nextAllowed = committed + STATIC_PLACEMENT_COOLDOWN_MS + 30;
+      const confirmedAt = traces[0].confirmedAt!;
+      assert.ok(traces.every((trace) => trace.worldEpoch === request.worldEpoch));
+      const end = Math.max(...traces.map((t) => t.readyAt!)) + 1000;
+      // Export frame buffers after the last participant's operation window has closed.
+      await wait(Math.max(0, end - (performance.timeOrigin + performance.now())));
+      const browsers = await Promise.all(
+        pages.map(async (page, n) => {
+          const role = n === 0 ? 'author' : `observer-${n}`;
+          return {
+            role,
+            ...browserMetrics(
+              traces[n],
+              await readRenderedFrames(page, end),
+              sentAt,
+              confirmedAt,
+              role,
+              kind === 'place',
+              measured,
+            ),
+          };
+        }),
+      );
       await until(() => !app!.room.diagnostics().staticPlacementBusy);
-      const completed = performance.now();
-      const metrics = structuredClone(app!.room.diagnostics().staticPlacement)!;
+      const diagnostics = (await fetch(app!.url + '/api/diagnostics').then((r) =>
+        r.json(),
+      )) as ReturnType<NonNullable<typeof app>['room']['diagnostics']>;
+      const metrics = diagnostics.staticPlacementHistory.find(
+        (t) => t.operationId === request.operationId && t.revision === revision,
+      );
+      assert.ok(
+        metrics?.broadcastAt &&
+          metrics.slotFreeAt &&
+          metrics.committedAt &&
+          metrics.pauseMs !== undefined,
+      );
+      const marks = [
+        metrics.receivedAt,
+        metrics.checkedAt,
+        metrics.dispatchedAt,
+        metrics.pauseStarted,
+        metrics.committedAt,
+        metrics.broadcastAt,
+        metrics.slotFreeAt,
+      ];
+      assert.deepEqual(
+        marks,
+        marks.slice().sort((a, b) => a - b),
+        'Server stages follow S0–S9',
+      );
+      assert.deepEqual(
+        new Set(Object.keys(metrics.clients)),
+        new Set(run.before.map((p: any) => p.session.sessionId)),
+        'Every participating browser acknowledged this revision',
+      );
       const preparationSamples = run.samples
         .slice(firstSample)
-        .filter((sample: any) => sample.t < metrics.pauseStarted - started);
-      const observerId = run.before[0].session.sessionId;
+        .filter(
+          (sample: any) =>
+            sample.t >= metrics.receivedAt - started && sample.t < metrics.pauseStarted - started,
+        );
+      const observerId = run.before[1].session.sessionId;
       const positions = preparationSamples
         .map((sample: any) => sample.players.find((player: any) => player.id === observerId))
         .filter(Boolean);
@@ -299,6 +487,7 @@ for (const clients of clientCounts) {
       let geometryVerification: unknown;
       if (kind === 'place') {
         const expected = profilePlacementGeometry(release, request as PlaceStaticRequest);
+        placedAt = expected.owner.position;
         assert.ok(
           Math.abs(persisted.position_y - expected.owner.position.y) < 1e-8,
           'SQL keeps the server-resolved terrain height',
@@ -339,25 +528,50 @@ for (const clients of clientCounts) {
           'Removal releases all owner/support bodies',
         );
       }
+      const values: Record<string, number | null> = {
+        'server.requestToBroadcastMs': metrics.broadcastAt - metrics.receivedAt,
+        'server.requestToCommitMs': metrics.committedAt - metrics.receivedAt,
+        'server.requestToSlotFreeMs': metrics.slotFreeAt - metrics.receivedAt,
+        'server.initialWriterMs': metrics.checkedAt - metrics.receivedAt,
+        'server.snapshotMs': metrics.dispatchedAt - metrics.checkedAt,
+        'server.workerBuildAndWriteMs': metrics.workerBuildMs + metrics.workerWriteMs,
+        'observer.preparationDistanceM': distance,
+      };
+      for (const key of [
+        'preparationMs',
+        'postWorkerMs',
+        'workerBuildMs',
+        'workerWriteMs',
+        'workerReturnMs',
+        'adoptMs',
+        'writerWaitMs',
+        'validationMs',
+        'flushMs',
+        'commitMs',
+        'applyMs',
+        'pauseMs',
+        'cleanupMs',
+        'maxTickIntervalMs',
+        'simulationTicks',
+        'writtenFiles',
+        'linkedFiles',
+        'writtenBytes',
+        'linkedBytes',
+      ] as const)
+        values[`server.${key}`] = metrics[key]!;
+      for (const [key, value] of Object.entries(metrics.stages)) values[`worker.${key}`] = value;
+      for (const { role, values: timings } of browsers)
+        for (const [key, value] of Object.entries(timings)) values[`${role}.${key}`] = value;
       const record = {
         kind,
-        geometryVerification,
         measured,
         operationId: request.operationId,
-        revision: reply.layoutRevision,
-        committedMs: committed - begin,
-        clientReadyMs: Object.fromEntries(
-          Object.entries(metrics.clients).map(([id, delay]) => [
-            id,
-            metrics.pauseStarted + delay - begin,
-          ]),
-        ),
-        browserReadyMs: run.before.map(
-          (observer: any) =>
-            metrics.pauseStarted + metrics.clients[observer.session.sessionId] - begin,
-        ),
-        appliedMs: completed - begin,
+        revision,
+        geometryVerification,
+        appliedMs: metrics.slotFreeAt - metrics.receivedAt,
+        browsers,
         server: metrics,
+        values,
         preparationMotion: {
           ticks: preparationSamples.length
             ? preparationSamples.at(-1).tick - preparationSamples[0].tick
@@ -380,17 +594,20 @@ for (const clients of clientCounts) {
       );
       return reply.entityId;
     };
-    let delayNextManifest = true;
-    await pages.at(-1)!.route('**/layouts/**/manifest.json', async (route) => {
-      if (delayNextManifest) {
-        delayNextManifest = false;
-        await wait(5000);
-      }
-      await route.continue();
-    });
-    const delayedEntity = await operation('place', undefined, false);
-    await pages.at(-1)!.unroute('**/layouts/**/manifest.json');
-    await operation('remove', delayedEntity, false);
+    if (slowProbe) {
+      await pages.at(-1)!.route(
+        '**/layouts/**/manifest.json',
+        async (route) => {
+          await wait(5000);
+          await route.continue();
+        },
+        { times: 1 },
+      );
+    }
+    // Ensure an equally long pre-send control window is available even for the first edit.
+    await wait(slowProbe ? 8500 : 3000);
+    const warmEntity = await operation('place', undefined, false);
+    await operation('remove', warmEntity, false);
     for (let n = 0; n < count; n++) {
       const entity = await operation('place');
       await operation('remove', entity);
@@ -400,40 +617,43 @@ for (const clients of clientCounts) {
     clearInterval(sampler);
     sampler = undefined;
     run.after = await Promise.all(pages.map(snapshot));
-    const slow = run.operations[0];
-    const delayedSamples = run.samples
-      .slice(slow.sampleStart, slow.sampleEnd)
-      .filter((sample: any) => sample.pending > 0 && !sample.paused);
-    const observerId = run.before[0].session.sessionId;
-    const positions = delayedSamples
-      .map((sample: any) => sample.players.find((player: any) => player.id === observerId))
-      .filter(Boolean);
-    let distance = 0;
-    for (let n = 1; n < positions.length; n++)
-      distance += Math.hypot(
-        positions[n].x - positions[n - 1].x,
-        positions[n].z - positions[n - 1].z,
-      );
-    run.slowClient = {
-      delayMs: 5000,
-      appliedMs: slow.appliedMs,
-      pauseMs: slow.server.pauseMs,
-      simulationTicks:
-        Math.max(...delayedSamples.map((sample: any) => sample.tick)) -
-        Math.min(...delayedSamples.map((sample: any) => sample.tick)),
-      healthyObserverDistance: clients === 3 ? distance : null,
-    };
-    assert.ok(
-      run.slowClient.simulationTicks > 200,
-      'Simulation advances while a client is delayed',
-    );
-    if (clients === 3)
+    if (slowProbe) {
+      const slow = run.operations[0];
+      const delayedSamples = run.samples
+        .slice(slow.sampleStart, slow.sampleEnd)
+        .filter((sample: any) => sample.pending > 0 && !sample.paused);
+      const observerId = run.before[1].session.sessionId;
+      const positions = delayedSamples
+        .map((sample: any) => sample.players.find((player: any) => player.id === observerId))
+        .filter(Boolean);
+      let distance = 0;
+      for (let n = 1; n < positions.length; n++)
+        distance += Math.hypot(
+          positions[n].x - positions[n - 1].x,
+          positions[n].z - positions[n - 1].z,
+        );
+      run.slowClient = {
+        delayMs: 5000,
+        appliedMs: slow.appliedMs,
+        pauseMs: slow.server.pauseMs,
+        simulationTicks:
+          Math.max(...delayedSamples.map((sample: any) => sample.tick)) -
+          Math.min(...delayedSamples.map((sample: any) => sample.tick)),
+        healthyObserverDistance: clients > 2 ? distance : null,
+      };
       assert.ok(
-        distance > 0.2,
-        'The healthy browser observer moves while the other client is delayed',
+        run.slowClient.simulationTicks > 200,
+        'Simulation advances while a client is delayed',
       );
+      if (clients > 2)
+        assert.ok(
+          distance > 0.2,
+          'The healthy browser observer moves while the other client is delayed',
+        );
+      assert.ok(slow.appliedMs > 4900, 'Slow manifest held the editor slot');
+    }
     run.instanceChanges = run.after.map((value: any, index: number) => ({
-      observer: index + 1,
+      role: index === 0 ? 'author' : `observer-${index}`,
       modelImports:
         value.lifecycle && value.lifecycle.modelImports - run.before[index].lifecycle.modelImports,
       instancesCreated:
@@ -450,7 +670,7 @@ for (const clients of clientCounts) {
         value.primitives.instancesRemoved - run.before[index].primitives.instancesRemoved,
     }));
     for (const changes of run.instanceChanges) {
-      if (changes.modelImports === undefined) continue;
+      assert.ok(Number.isInteger(changes.modelImports), 'Missing browser model lifecycle counters');
       assert.equal(
         changes.modelImports,
         run.expectedModelImports,
@@ -476,52 +696,12 @@ for (const clients of clientCounts) {
     run.eventLoop = app.room.diagnostics().eventLoop;
     run.summary = Object.fromEntries(
       ['place', 'remove'].map((kind) => {
-        const operations = run.operations.filter(
-          (value: any) => value.kind === kind && value.measured,
-        );
-        return [
-          kind,
-          {
-            count: operations.length,
-            preparationSimulationTicksMin: Math.min(
-              ...operations.map((value: any) => value.preparationMotion.ticks),
-            ),
-            preparationMovingOperations: operations.filter(
-              (value: any) => value.preparationMotion.distance > 0.05,
-            ).length,
-            maximumPreparationEventLoopGapMs: Math.max(
-              ...operations.map((value: any) => value.preparationMotion.maxEventLoopGapMs),
-            ),
-            pauseP95Ms: percentile(
-              operations.map((value: any) => value.server.pauseMs),
-              0.95,
-            ),
-            pauseMaxMs: Math.max(...operations.map((value: any) => value.server.pauseMs)),
-            committedP95Ms: percentile(
-              operations.map((value: any) => value.committedMs),
-              0.95,
-            ),
-            browserReadyP95Ms: percentile(
-              operations.map((value: any) => Math.max(...value.browserReadyMs)),
-              0.95,
-            ),
-            editorSlotIdleP95Ms: percentile(
-              operations.map((value: any) => value.appliedMs),
-              0.95,
-            ),
-            allClientsAppliedP95Ms: percentile(
-              operations.map((value: any) => value.appliedMs),
-              0.95,
-            ),
-          },
-        ];
+        const rows = run.operations.filter((op: any) => op.kind === kind && op.measured);
+        assert.equal(rows.length, count);
+        return [kind, { count: rows.length, ...summarize(rows.map((op: any) => op.values)) }];
       }),
     );
     assert.deepEqual(errors, []);
-    assert.ok(
-      run.operations[0].appliedMs > 4900,
-      'The slow-client probe delayed publication application',
-    );
     for (let n = 0; n < pages.length; n++) {
       assert.equal(
         run.after[n].session.predictionWorlds,
@@ -531,9 +711,23 @@ for (const clients of clientCounts) {
     }
   } catch (error) {
     run.failure = String(error);
+    await pages[0]
+      ?.screenshot({ path: join(output, `clients-${clients}-failure.png`), timeout: 5000 })
+      .catch(() => {});
+
     run.failureDiagnostics = await Promise.all(
       pages.map((page) =>
-        page.evaluate(() => (window as any).__SU_DEBUG__?.snapshot()).catch(() => null),
+        page
+          .evaluate(() => {
+            const debug = (window as any).__SU_DEBUG__;
+            return {
+              session: debug?.snapshot(),
+              edits: debug?.layoutEdits?.()?.slice(-3),
+              placement: debug?.placement(),
+              removal: debug?.removal(),
+            };
+          })
+          .catch(() => null),
       ),
     );
     throw error;
@@ -542,7 +736,7 @@ for (const clients of clientCounts) {
     if (sampler) clearInterval(sampler);
     await writeFile(join(output, `clients-${clients}.json`), JSON.stringify(run, null, 2));
     await writeFile(join(output, 'profile.json'), JSON.stringify(profile, null, 2));
-    await owner?.leave().catch(() => {});
+    await movement;
     await browser?.close();
     await app?.close();
     await fixture.close();

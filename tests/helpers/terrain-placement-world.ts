@@ -1,7 +1,11 @@
+import type { TerrainPrivateDataV2 } from '../../packages/terrain-build/src/private-data.js';
+import { planSupportPlacement } from '../../packages/terrain-build/src/supports.js';
+import { VisualGroupBuilder, visualTemplate } from '../../packages/visual-build/src/index.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   STATIC_PLACEMENT_ASSET_ID,
+  createWorldGrid,
   sampleTerrain,
   type TerrainGrid,
 } from '../../packages/contracts/src/index.js';
@@ -10,6 +14,7 @@ import {
   writeWorldPublication,
   writeAuthoringMetadata,
   jsonBytes,
+  hash,
   type CompiledWorldAsset,
 } from '../../packages/world-release/src/index.js';
 import { compileGeneratedAsset } from '../../packages/terrain-build/src/assets.js';
@@ -23,8 +28,15 @@ import {
 import { buildStaticPlacementWorld } from './static-placement-world.js';
 
 /** A real sloped release, explicit model placement policy and one derived entrance ramp. */
-export async function buildTerrainPlacementWorld(directory: string) {
-  const plain = await readAuthoringRelease(await buildStaticPlacementWorld(directory));
+export async function buildTerrainPlacementWorld(
+  directory: string,
+  profileGraphics = false,
+  cellSize?: number,
+) {
+  const plain = await readAuthoringRelease(
+    await buildStaticPlacementWorld(directory, profileGraphics ? 'two-level' : 'detail-only'),
+  );
+
   const grid: TerrainGrid = {
     formatVersion: 1,
     origin: { x: -20, z: -20 },
@@ -47,13 +59,11 @@ export async function buildTerrainPlacementWorld(directory: string) {
       parts: await readFile(join(plain.directory, descriptor.partsFile)),
     };
   const groundId = 'placement-terrain';
-  assets[groundId] = compileGeneratedAsset(
-    groundId,
-    generateTerrainTile(groundId, grid, rectangle(0, 0, 40, 40), []),
-  );
+  const ground = generateTerrainTile(groundId, grid, rectangle(0, 0, 40, 40), []);
+  assets[groundId] = compileGeneratedAsset(groundId, ground);
   const asset = assets[STATIC_PLACEMENT_ASSET_ID];
   const { min, max } = asset.bounds;
-  const terrain = {
+  const terrain: TerrainPrivateDataV2 = {
     formatVersion: 2,
     generatorVersion: 'terrain-build/2',
     worldId: plain.definition.worldId,
@@ -99,12 +109,22 @@ export async function buildTerrainPlacementWorld(directory: string) {
     ],
     placementGroundIds: [groundId],
   };
+  const seedBench = {
+    entityId: 'profile-seed-bench',
+    assetId: STATIC_PLACEMENT_ASSET_ID,
+    position: { x: 2, y: 0, z: 2 },
+    rotation: { x: 0, y: 0, z: 0, w: 1 },
+  };
+  if (profileGraphics)
+    seedBench.position.y = planSupportPlacement(grid, terrain.supports[0], seedBench).minimumY;
   const world = {
     ...plain.definition,
     entities: [],
     initialItems: [],
     buildingAssets: { ...plain.definition.buildingAssets, [groundId]: assets[groundId].physics },
     buildings: [
+      // Keep the shared bench model resident across measured edit pairs, as in the city.
+      ...(profileGraphics ? [seedBench] : []),
       {
         entityId: groundId,
         assetId: groundId,
@@ -117,13 +137,23 @@ export async function buildTerrainPlacementWorld(directory: string) {
       y: sampleTerrain(grid, p.x, p.z)!.height,
     })),
   };
-  const publication = createWorldPublication(world, plain.manifest.grid, assets, {
+  const visual = plain.visual && {
+    ...plain.visual,
+    templates: { ...plain.visual.templates, [groundId]: visualTemplate('ground', ground.parts) },
+  };
+  const visualBytes = visual && jsonBytes(visual);
+  const cellGrid = cellSize ? createWorldGrid(world.bounds, cellSize) : plain.manifest.grid;
+  const publication = createWorldPublication(world, cellGrid, assets, {
+    graphics:
+      visual && visualBytes
+        ? new VisualGroupBuilder().build(world, cellGrid, visual, hash(visualBytes))
+        : undefined,
     physicsPacks: true,
   });
   const output = join(directory, 'terrain-world');
   await writeWorldPublication(publication, output);
   const bytes = jsonBytes(terrain);
-  await writeAuthoringMetadata(world, publication.manifest, [groundId], output, bytes);
+  await writeAuthoringMetadata(world, publication.manifest, [groundId], output, bytes, visualBytes);
   const metadata = (await readAuthoringRelease(output)).metadata;
   const catalog = createWorldModelCatalog(
     await readWorldModelSources(join(directory, 'source/catalog.json')),

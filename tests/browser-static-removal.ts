@@ -6,7 +6,7 @@ import type { Page } from 'playwright';
 import { createGameServer } from './helpers/game-server.js';
 import { createAccountFixture, setAccountAdmin } from './helpers/account-fixture.js';
 import { buildStaticRemovalWorld, REMOVAL_SEED_OBJECTS } from './helpers/static-removal-world.js';
-import { launchTestBrowser } from './helpers/browser.js';
+import { launchTestBrowser, missingFixtureBusNetwork } from './helpers/browser.js';
 import { openChat } from './helpers/hud.js';
 
 if (!process.env.SU_TEST_DATABASE_URL)
@@ -36,7 +36,8 @@ async function command(page: Page, text = '/vilievna') {
   }
   await openChat(page);
   await page.locator('#chat-input').fill(text);
-  await page.locator('#chat-send:not([disabled])').click();
+  await page.locator('#chat-send:not([disabled])').waitFor({ state: 'visible' });
+  await page.locator('#chat-input').press('Enter');
 }
 async function pointAt(
   page: Page,
@@ -95,7 +96,8 @@ try {
     await page.addInitScript(() => localStorage.setItem('su:render-quality:v1', 'economy'));
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
+      if (missingFixtureBusNetwork(message, app!.url)) return;
+      if (message.type() === 'error') errors.push(message.location().url + ' ' + message.text());
     });
     page.on('framenavigated', (frame) => {
       if (frame === page.mainFrame()) navigations++;

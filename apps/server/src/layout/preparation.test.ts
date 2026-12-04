@@ -67,6 +67,20 @@ describe('background layout publisher', () => {
         expect(result.manifest).toEqual(expected.publication.manifest);
         expect(result.layoutHash).toBe(expected.hash);
         expect(result.fileCount).toBe(expected.publication.payloads.size + 1);
+        expect(result).toMatchObject({
+          mode: 'full',
+          fallbackReason: null,
+          writtenFiles: result.fileCount,
+          writtenBytes: result.bytes,
+          linkedFiles: 0,
+          linkedBytes: 0,
+        });
+        expect(result.stages.writeMs).toBe(result.writeMs);
+        expect(Object.values(result.stages).reduce((a, b) => a + b, 0)).toBeCloseTo(
+          result.buildMs + result.writeMs,
+          6,
+        );
+
         expect(await readdir(result.stagingDirectory)).toContain('manifest.json');
         await rm(result.stagingDirectory, { recursive: true, force: true });
       }

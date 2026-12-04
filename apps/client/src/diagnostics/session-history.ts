@@ -365,7 +365,7 @@ const F = Object.fromEntries(FRAME_COLUMNS.map((name, i) => [name, i])) as Recor
 const STRIDE = FRAME_COLUMNS.length + 1,
   STARTED = FRAME_COLUMNS.length;
 
-class Ring<T> {
+export class Ring<T> {
   private readonly values: T[] = [];
   total = 0;
   constructor(readonly limit: number) {}

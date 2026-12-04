@@ -133,6 +133,7 @@ export class VisualGroupBuilder {
     source: VisualSource,
     sourceVersion = hash(jsonBytes(source)),
     derived: Record<string, VisualTemplate> = {},
+    change?: { base: PreparedGraphics; ids: ReadonlySet<string> },
   ): PreparedGraphics {
     if (source.worldId !== world.worldId || source.policyVersion !== GRAPHICS_POLICY_VERSION)
       throw new Error('Visual source identity');
@@ -146,7 +147,38 @@ export class VisualGroupBuilder {
       payloads = new Map<string, Uint8Array>(),
       next = new Map<string, CachedGroup>();
     this.statistics = { built: 0, reused: 0 };
-    for (const membership of graphicsMembership(world, grid)) {
+    let membersWorld = world;
+    if (change) {
+      if (change.base.graphics.sourceVersion !== sourceVersion)
+        throw new Error('Changed graphics source');
+      const moved = world.buildings.filter((i) => change.ids.has(i.entityId));
+      const affected = new Set(
+        graphicsMembership({ ...world, buildings: moved }, grid).map((g) => g.groupId),
+      );
+      for (const group of change.base.graphics.groups)
+        if (group.memberIds.some((id) => change.ids.has(id))) affected.add(group.groupId);
+      const rebuild = new Set(change.ids);
+      for (const group of change.base.graphics.groups) {
+        if (affected.has(group.groupId)) {
+          for (const id of group.memberIds) rebuild.add(id);
+          continue;
+        }
+        groups.push(group);
+        for (const resource of group.far.resources) {
+          for (const path of [resource.modelFile, resource.partsFile]) {
+            const bytes = change.base.payloads.get(path);
+            if (!bytes) throw new Error('Incomplete graphics base');
+            payloads.set(path, bytes);
+          }
+        }
+        this.statistics.reused++;
+      }
+      membersWorld = {
+        ...world,
+        buildings: world.buildings.filter((i) => rebuild.has(i.entityId)),
+      };
+    }
+    for (const membership of graphicsMembership(membersWorld, grid)) {
       const members = membership.memberIds.map((id) => instances.get(id)!);
       const dependencies = hash(
         jsonBytes({
@@ -294,7 +326,8 @@ export class VisualGroupBuilder {
       groups.push(cached.group);
       for (const [path, bytes] of cached.payloads) payloads.set(path, bytes);
     }
-    validateGraphicsCoverage(world, grid, groups);
+    if (change) groups.sort((a, b) => (a.groupId < b.groupId ? -1 : a.groupId > b.groupId ? 1 : 0));
+    else validateGraphicsCoverage(world, grid, groups);
     this.cache = next;
     return {
       graphics: { sourceVersion, policyVersion: GRAPHICS_POLICY_VERSION, groups },

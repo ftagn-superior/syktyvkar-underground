@@ -115,9 +115,19 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('terrain live placement and r
       await until(() => player.placements.length === 2 && player.removals.length === 2);
       expect(player.placements[1]).toEqual(player.placements[0]);
       expect(player.removals[1]).toEqual(player.removals[0]);
+      const last = await fetch(app!.url + '/api/world').then((r) => r.json());
+      expect(app!.room.diagnostics().staticPlacementHistory.map((op) => op.mode)).toEqual([
+        'full',
+        'incremental',
+      ]);
       await Promise.all(rooms.splice(0).map((room) => room.leave()));
       await app!.close();
       info = await start();
+      expect([info.layoutRevision, info.layoutHash, info.mapVersion]).toEqual([
+        last.layoutRevision,
+        last.layoutHash,
+        last.mapVersion,
+      ]);
       const restored = await connect();
       restored.room.send('placeStatic', request);
       restored.room.send('removeStatic', removal);

@@ -215,11 +215,13 @@ export class LiveStaticPlacement {
     private changed: (operationId: string, changedCellIds: readonly string[]) => void,
     private neutral: () => void,
     readonly catalog?: ServerPlacementCatalog,
+    layoutPreparationTimeoutMs?: number,
   ) {
     this.layouts = new StaticLayoutStore(items.store.ownership, publications.prepared.release);
     this.preparation = new LayoutPreparation(
       publications.prepared.release.directory,
       publications.prepared.release.metadata.assetReleaseVersion,
+      layoutPreparationTimeoutMs,
     );
   }
   /** Prime the reusable publisher before clients compete for CPU during the first edit. */

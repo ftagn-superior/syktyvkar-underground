@@ -55,6 +55,7 @@ export interface GameServerOptions {
   clientDirectory?: string;
   reconnectSeconds?: number;
   prepareTimeoutMs?: number;
+  layoutPreparationTimeoutMs?: number;
   itemCreationEnabled?: boolean;
   testDiagnostics?: boolean;
   accounts?: { config: AccountConfig; store: AccountStore; provider?: LoginProvider };
@@ -308,6 +309,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
     placementCatalog,
     reconnectSeconds: options.reconnectSeconds,
     prepareTimeoutMs: options.prepareTimeoutMs,
+    layoutPreparationTimeoutMs: options.layoutPreparationTimeoutMs,
     busNetwork,
     itemCreationEnabled,
     testDiagnostics: options.testDiagnostics,

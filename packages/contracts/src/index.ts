@@ -63,6 +63,7 @@ export {
   type ReadVerifiedBytes,
   simulationProjection,
   worldManifestIdentity,
+  worldManifestCheckCount,
   worldPublicationBaseIdentity,
   changedWorldPublicationCells,
 } from './world-bundle.js';

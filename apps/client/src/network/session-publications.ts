@@ -3,6 +3,7 @@ import {
   canonicalJson,
   changedWorldPublicationCells,
   worldPublicationBaseIdentity,
+  worldManifestCheckCount,
   type LayoutChanged,
   type WorldHeader,
   type WorldInfo,
@@ -196,14 +197,19 @@ export class SessionPublications {
     try {
       const profile = this.host.profile?.();
       const trace = profile?.current(info, change.operationId);
+      const checks = worldManifestCheckCount();
       const manifestStarted = trace ? performance.now() : 0;
+      if (trace && trace.receivedAt !== undefined) {
+        trace.updateToManifestStartMs = performance.timeOrigin + manifestStarted - trace.receivedAt;
+      }
       const loaded = await loadWorldPublication(
         info,
         this.cache,
         signal,
         trace
-          ? () => {
+          ? (details) => {
               trace.manifestMs = performance.now() - manifestStarted;
+              Object.assign(trace, details);
             }
           : undefined,
       );
@@ -211,16 +217,22 @@ export class SessionPublications {
       publication = loaded;
       signal.throwIfAborted();
       const current = this.host.current();
-      if (
+      const baseStarted = trace ? performance.now() : 0;
+      const incompatible =
         canonicalJson(publication.definition) !== canonicalJson(current.definition) ||
         canonicalJson(worldPublicationBaseIdentity(publication.manifest)) !==
-          canonicalJson(worldPublicationBaseIdentity(current.manifest))
-      )
-        return this.startFullChange(info);
-      this.host.describeLiveChange(
-        changedWorldPublicationCells(current.manifest, publication.manifest),
-        true,
-      );
+          canonicalJson(worldPublicationBaseIdentity(current.manifest));
+      const baseDone = trace ? performance.now() : 0;
+      if (incompatible) return this.startFullChange(info);
+      const changedCells = changedWorldPublicationCells(current.manifest, publication.manifest);
+      const changedDone = trace ? performance.now() : 0;
+      this.host.describeLiveChange(changedCells, true);
+      const describeDone = trace ? performance.now() : 0;
+      if (trace) {
+        trace.baseIdentityCheckMs = baseDone - baseStarted;
+        trace.changedCellsDescribeMs = changedDone - baseDone;
+        trace.describeLiveChangeMs = describeDone - changedDone;
+      }
       if (trace) trace.snapshotWaitMs = 0;
       if (room.state.layoutRevision < info.layoutRevision) {
         const waiting = trace ? performance.now() : 0;
@@ -238,7 +250,10 @@ export class SessionPublications {
           () => {
             this.host.install(loaded, info, 'live');
             this.host.finishChange(info, false, started);
-            if (trace) profile!.swapped(trace);
+            if (trace) {
+              trace.fullManifestChecks = worldManifestCheckCount() - checks;
+              profile!.swapped(trace);
+            }
           },
           trace,
         );

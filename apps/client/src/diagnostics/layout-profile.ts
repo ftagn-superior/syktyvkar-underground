@@ -8,9 +8,31 @@ import type {
 import { Ring } from './session-history';
 
 export type TransitionTimings = {
+  updateToManifestStartMs?: number;
+  fullManifestChecks?: number;
+  publicationOverheadMs?: number;
   manifestMs?: number;
+  manifestResponseMs?: number;
+  manifestBodyReadMs?: number;
+  manifestJsonParseMs?: number;
+  manifestValidateMs?: number;
+  manifestSha256Ms?: number;
+  manifestShaCanonicalMs?: number;
+  manifestShaDigestMs?: number;
+  manifestTransferBytes?: number;
+  manifestEncodedBytes?: number;
+  manifestDecodedBytes?: number;
+  manifestContentLengthBytes?: number;
+  manifestContentEncoding?: string;
   headerMs?: number;
+  baseIdentityCheckMs?: number;
+  changedCellsDescribeMs?: number;
+  describeLiveChangeMs?: number;
   snapshotWaitMs?: number;
+  transitionBaseIdentityMs?: number;
+  changedCellsTransitionMs?: number;
+  transitionSetupMs?: number;
+  changedCellsMs?: number;
   cellsMs?: number;
   groupsWaitMs?: number;
   groupsMs?: number;

@@ -241,12 +241,15 @@ export class CellStreamer {
       return Promise.reject(new Error('Publication transition already active'));
     if (resources.manifest !== manifest)
       return Promise.reject(new Error('Resource context mismatch'));
+    const transitionCallAt = timings ? this.clock() : 0;
     if (
       canonicalJson(worldPublicationBaseIdentity(manifest)) !==
       canonicalJson(worldPublicationBaseIdentity(this.manifest))
     )
       return Promise.reject(new Error('Incompatible live publication'));
+    const baseCheckedAt = timings ? this.clock() : 0;
     const changed = new Set(changedWorldPublicationCells(this.manifest, manifest));
+    const diffDoneAt = timings ? this.clock() : 0;
     this.generation++;
     this.preparationSlots.clear();
     // Every async continuation captures its immutable context and generation. Old partial
@@ -267,6 +270,18 @@ export class CellStreamer {
       resolve = yes;
       reject = no;
     });
+    const startedAt = this.clock();
+    if (timings) {
+      const receivedAt = (timings as { receivedAt?: number }).receivedAt;
+      if (receivedAt !== undefined)
+        timings.publicationOverheadMs =
+          performance.timeOrigin + startedAt - receivedAt - (timings.snapshotWaitMs ?? 0);
+      timings.transitionBaseIdentityMs = baseCheckedAt - transitionCallAt;
+      timings.changedCellsTransitionMs = diffDoneAt - baseCheckedAt;
+      timings.transitionSetupMs = startedAt - transitionCallAt;
+      timings.changedCellsMs =
+        (timings.changedCellsDescribeMs ?? 0) + timings.changedCellsTransitionMs;
+    }
     const transition: Transition = {
       context: Object.freeze({ manifest, resources }),
       changed,
@@ -275,7 +290,7 @@ export class CellStreamer {
       timings,
       resolve,
       reject,
-      startedAt: this.clock(),
+      startedAt,
     };
     this.transitionPrepared = false;
     this.pendingTransition = transition;

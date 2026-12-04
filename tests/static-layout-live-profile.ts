@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { checkModelImports } from './helpers/static-layout-imports.js';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -19,6 +21,7 @@ import {
 } from '../packages/contracts/src/index.js';
 import type { AuthoritativeWorld } from '../packages/simulation/src/server.js';
 import { readAuthoringRelease } from '../apps/server/src/layout/release.js';
+import { DEFAULT_LAYOUT_PREPARATION_TIMEOUT_MS } from '../apps/server/src/layout/preparation.js';
 import { StaticPlacementRejected } from '../apps/server/src/layout/placement-pose.js';
 import {
   profilePlacementGeometry,
@@ -60,6 +63,15 @@ assert.ok(network === 'localhost' || network === 'cdp');
 const renderer = process.env.SU_LAYOUT_PROFILE_RENDERER ?? 'software';
 assert.ok(renderer === 'software' || renderer === 'default');
 const slowProbe = process.env.SU_LAYOUT_PROFILE_SLOW_CLIENT === '1';
+const layoutPreparationTimeoutMs = Number(
+  process.env.SU_LAYOUT_PROFILE_WORKER_TIMEOUT_MS ?? DEFAULT_LAYOUT_PREPARATION_TIMEOUT_MS,
+);
+assert.ok(
+  Number.isInteger(layoutPreparationTimeoutMs) &&
+    layoutPreparationTimeoutMs > 0 &&
+    layoutPreparationTimeoutMs <= 2_147_483_647,
+  'SU_LAYOUT_PROFILE_WORKER_TIMEOUT_MS must be a positive 32-bit timer duration in milliseconds',
+);
 const readyTimeout = Number(process.env.SU_LAYOUT_PROFILE_READY_TIMEOUT_MS ?? 300_000);
 assert.ok(Number.isInteger(readyTimeout) && readyTimeout > 0);
 const pinned = process.env.SU_LAYOUT_PROFILE_POSITION?.split(',').map(Number);
@@ -106,12 +118,26 @@ const profile: any = {
     world: worldName,
     server: 'source TS, separate preparation worker',
     operationsPerKind: count,
+    layoutPreparationTimeoutMs,
     warmupPairs: 1,
     slowProbe,
   },
   runs: [],
 };
 await mkdir(output, { recursive: true });
+process.on('exit', (exitCode) => {
+  writeFileSync(
+    join(output, 'result.json'),
+    JSON.stringify(
+      {
+        exitCode,
+        runs: profile.runs.map(({ clients, assertions }: any) => ({ clients, assertions })),
+      },
+      null,
+      2,
+    ),
+  );
+});
 for (const clients of clientCounts) {
   const directory = await mkdtemp(join(tmpdir(), 'su-layout-profile-'));
   const fixture = await createAccountFixture(databaseUrl);
@@ -122,7 +148,13 @@ for (const clients of clientCounts) {
   let moving = true;
   const errors: string[] = [];
   const pages: Page[] = [];
-  const run: any = { clients, operations: [], samples: [], errors };
+  const run: any = {
+    clients,
+    operations: [],
+    samples: [],
+    assertions: { glbImports: 'not-evaluated', scenario: 'not-evaluated' },
+    errors,
+  };
   profile.runs.push(run);
   try {
     const city = worldName === 'ring-block';
@@ -132,7 +164,7 @@ for (const clients of clientCounts) {
     if (city)
       await cp(process.env.SU_LAYOUT_PROFILE_RELEASE ?? 'dist/worlds/ring-block', worldDirectory, {
         recursive: true,
-        filter: (path) => !path.endsWith('/layouts'),
+        filter: (path) => !/[\\/](layouts|encoded)$/.test(path),
       });
     const release = await readAuthoringRelease(worldDirectory);
     if (city) assert.equal(release.manifest.worldId, worldName);
@@ -151,6 +183,7 @@ for (const clients of clientCounts) {
     }
     app = await createGameServer({
       port: 0,
+      layoutPreparationTimeoutMs,
       accounts: fixture,
       worldDirectory,
       modelCatalogDirectory: city
@@ -175,8 +208,10 @@ for (const clients of clientCounts) {
       : null;
     const discover = (): Promise<WorldInfo> => fetch(app!.url + '/api/world').then((r) => r.json());
     const info = await discover();
+    const store = (await fetch(app.url + '/api/diagnostics').then((r) => r.json())).store;
+    const legacyMapVersion = store?.legacyMapVersion ?? info.mapVersion;
     if (restoredVersion) {
-      assert.equal(info.mapVersion, restoredVersion);
+      assert.equal(legacyMapVersion, restoredVersion);
       assert.equal(info.layoutRevision, run.savedLayout.revision);
     }
     run.initialPublication = {
@@ -185,6 +220,9 @@ for (const clients of clientCounts) {
       assetReleaseVersion: info.assetReleaseVersion,
       revision: info.layoutRevision,
       mapVersion: info.mapVersion,
+      layoutHash: info.layoutHash,
+      legacyMapVersion,
+      store,
       source: snapshotFile ? 'saved' : 'authored seed',
     };
     const cookie = responseCookie(
@@ -197,7 +235,13 @@ for (const clients of clientCounts) {
       args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding'],
     });
     run.chromium = browser.version();
-    const transfers: Array<{ role: string; url: string; bytes: number; at: number }> = [];
+    const transfers: Array<{
+      role: string;
+      url: string;
+      bytes: number;
+      contentEncoding: string;
+      at: number;
+    }> = [];
     const joins: any[] = [];
     for (let n = 0; n < clients; n++) {
       const role = n === 0 ? 'author' : `observer-${n}`;
@@ -222,15 +266,35 @@ for (const clients of clientCounts) {
       page.setDefaultTimeout(readyTimeout);
       page.on('pageerror', (error) => errors.push(error.message));
       page.on('response', (response) => {
-        if (response.url().includes('/layouts/')) {
-          const bytes = Number(response.headers()['content-length'] ?? 0);
-          transfers.push({ role, url: response.url(), bytes, at: performance.now() });
+        if (/\/worlds\/[^/]+\/(layouts|p)\//.test(response.url())) {
+          const headers = response.headers();
+          const bytes = Number(headers['content-length'] ?? 0);
+          const row = {
+            role,
+            url: response.url(),
+            bytes,
+            contentEncoding: headers['content-encoding'] ?? 'identity',
+            at: performance.now(),
+          };
+          transfers.push(row);
+          void response
+            .request()
+            .sizes()
+            .then((sizes) => {
+              row.bytes = sizes.responseBodySize || bytes;
+            })
+            .catch(() => {});
         }
       });
       await page.addInitScript(() => localStorage.setItem('su:render-quality:v1', 'economy'));
       const started = performance.now();
       await page.bringToFront();
-      await page.goto(app.url + '/?diagnostics=1&layoutProfile=1');
+      await page.addInitScript(() => performance.setResourceTimingBufferSize(60000));
+      await page.goto(
+        app.url +
+          '/?diagnostics=1&layoutProfile=1' +
+          (process.env.SU_LAYOUT_PROFILE_VERIFY_MANIFEST === '1' ? '&verifyManifest=1' : ''),
+      );
       await page.waitForFunction(
         () => (window as any).__SU_DEBUG__?.snapshot().streaming?.backgroundReady === true,
         undefined,
@@ -369,7 +433,15 @@ for (const clients of clientCounts) {
     };
     const baseBodies = app.room.diagnostics().bodies;
     run.expectedInstancesCreated = 0;
-    run.expectedModelImports = 0;
+    const modelState = (page: Page) =>
+      page.evaluate(() => {
+        const { lifecycle, assets } = (window as any).__SU_DEBUG__.buildings();
+        return {
+          imports: lifecycle.modelImports as number,
+          models: assets.filter((a: any) => a.loads) as { assetId: string; version: string }[],
+        };
+      });
+    const expectedImports = pages.map(() => 0);
     let nextAllowed = 0;
     let placedAt: Vec3;
     const operation = async (kind: 'place' | 'remove', entityId?: string, measured = true) => {
@@ -392,6 +464,7 @@ for (const clients of clientCounts) {
           ),
         ),
       );
+      const held = await Promise.all(pages.map(modelState));
       const firstSample = run.samples.length;
       const transferStart = transfers.length;
       const { request, result: reply, sentAt } = await confirmEdit(author, kind, revision);
@@ -484,6 +557,7 @@ for (const clients of clientCounts) {
         )
       ).rows[0];
       assert.ok(persisted, 'The owner is persisted');
+      let requiredIds: string[] = [];
       let geometryVerification: unknown;
       if (kind === 'place') {
         const expected = profilePlacementGeometry(release, request as PlaceStaticRequest);
@@ -510,7 +584,7 @@ for (const clients of clientCounts) {
           'Exactly the owner and support bodies were added',
         );
         run.expectedInstancesCreated += expected.geometry.length;
-        run.expectedModelImports += expected.geometry.length - 1;
+        requiredIds = expected.geometry.map((g) => g.instance.assetId);
         geometryVerification = {
           ownerY: persisted.position_y,
           activeIds: expected.geometry.map((item) => item.instance.entityId),
@@ -528,6 +602,23 @@ for (const clients of clientCounts) {
           'Removal releases all owner/support bodies',
         );
       }
+      const after = await Promise.all(pages.map(modelState));
+      const glbImports = after.map((state, index) => {
+        const heldModelVersions = held[index].models.map((m) => m.version);
+        const required = requiredIds.map((id) => {
+          const model = state.models.find((m) => m.assetId === id);
+          assert.ok(model, 'Expected visible owner/support GLB: ' + id);
+          return model.version;
+        });
+        const actual = state.imports - held[index].imports;
+        try {
+          expectedImports[index] += checkModelImports(heldModelVersions, required, actual);
+        } catch (error) {
+          run.assertions.glbImports = 'fail';
+          throw error;
+        }
+        return { heldModelVersions, required, actual };
+      });
       const values: Record<string, number | null> = {
         'server.requestToBroadcastMs': metrics.broadcastAt - metrics.receivedAt,
         'server.requestToCommitMs': metrics.committedAt - metrics.receivedAt,
@@ -562,11 +653,55 @@ for (const clients of clientCounts) {
       for (const [key, value] of Object.entries(metrics.stages)) values[`worker.${key}`] = value;
       for (const { role, values: timings } of browsers)
         for (const [key, value] of Object.entries(timings)) values[`${role}.${key}`] = value;
+      const resources = await Promise.all(
+        pages.map((page, n) =>
+          page
+            .evaluate(
+              ({ start, end }) =>
+                (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+                  .filter(
+                    (r) =>
+                      performance.timeOrigin + r.startTime >= start &&
+                      performance.timeOrigin + r.startTime <= end &&
+                      r.name.includes('/worlds/'),
+                  )
+                  .map((r) => ({
+                    url: r.name,
+                    encoded: r.encodedBodySize,
+                    decoded: r.decodedBodySize,
+                  })),
+              { start: traces[n].receivedAt!, end: traces[n].firstFrameAt! },
+            )
+            .then((rows) => {
+              const role = browsers[n].role;
+              const items = rows.map((r) => ({
+                ...r,
+                encoded:
+                  transfers.slice(transferStart).find((t) => t.role === role && t.url === r.url)
+                    ?.bytes ?? r.encoded,
+                encoded:
+                  transfers.slice(transferStart).find((t) => t.role === role && t.url === r.url)
+                    ?.bytes ?? r.encoded,
+                contentEncoding: transfers
+                  .slice(transferStart)
+                  .find((t) => t.role === role && t.url === r.url)?.contentEncoding,
+              }));
+              const manifest = items.filter((r) =>
+                /\/(manifest\.json|parts\/[a-f0-9]{64}\.(?:json|pack))$/.test(r.url),
+              );
+              values[role + '.manifestWireBytes'] = manifest.reduce((sum, r) => sum + r.encoded, 0);
+              values[role + '.operationWireBytes'] = items.reduce((sum, r) => sum + r.encoded, 0);
+              return { role, items };
+            }),
+        ),
+      );
       const record = {
+        resources,
         kind,
         measured,
         operationId: request.operationId,
         revision,
+        glbImports,
         geometryVerification,
         appliedMs: metrics.slotFreeAt - metrics.receivedAt,
         browsers,
@@ -596,7 +731,7 @@ for (const clients of clientCounts) {
     };
     if (slowProbe) {
       await pages.at(-1)!.route(
-        '**/layouts/**/manifest.json',
+        '**/worlds/**/manifest.json',
         async (route) => {
           await wait(5000);
           await route.continue();
@@ -669,13 +804,10 @@ for (const clients of clientCounts) {
         value.primitives &&
         value.primitives.instancesRemoved - run.before[index].primitives.instancesRemoved,
     }));
-    for (const changes of run.instanceChanges) {
+    for (const [index, changes] of run.instanceChanges.entries()) {
       assert.ok(Number.isInteger(changes.modelImports), 'Missing browser model lifecycle counters');
-      assert.equal(
-        changes.modelImports,
-        run.expectedModelImports,
-        'Only new generated support models are imported',
-      );
+      if (changes.modelImports !== expectedImports[index]) run.assertions.glbImports = 'fail';
+      assert.equal(changes.modelImports, expectedImports[index], 'Per-operation imports reconcile');
       assert.equal(
         changes.instancesCreated,
         run.expectedInstancesCreated,
@@ -693,6 +825,7 @@ for (const clients of clientCounts) {
       );
       assert.equal(changes.primitivesRemoved, 0, 'Unchanged ground primitives keep their holds');
     }
+    run.assertions.glbImports = 'pass';
     run.eventLoop = app.room.diagnostics().eventLoop;
     run.summary = Object.fromEntries(
       ['place', 'remove'].map((kind) => {
@@ -709,7 +842,9 @@ for (const clients of clientCounts) {
         'Live operations preserve the prediction world',
       );
     }
+    run.assertions.scenario = 'pass';
   } catch (error) {
+    run.assertions.scenario = 'fail';
     run.failure = String(error);
     await pages[0]
       ?.screenshot({ path: join(output, `clients-${clients}-failure.png`), timeout: 5000 })

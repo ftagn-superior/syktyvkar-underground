@@ -44,6 +44,17 @@ type Voice = {
 /** Client presentation only: no audio callbacks belong in prediction or server physics replay. */
 export class GameAudio {
   private engine?: AudioEngineV2;
+  private context?: AudioContext;
+  get voiceContext() {
+    return this.context;
+  }
+  get voiceListener() {
+    return this.listener;
+  }
+  get voiceVolume() {
+    const s = this.currentSettings;
+    return this.active && !s.muted ? s.voiceVolume * s.volume : 0;
+  }
   private worldBus?: AudioBus;
   private uiBus?: AudioBus;
   private voices: Voice[] = [];
@@ -226,7 +237,9 @@ export class GameAudio {
   }
 
   private async prepare(): Promise<void> {
+    this.context = typeof AudioContext === 'undefined' ? undefined : new AudioContext();
     const engine = await CreateAudioEngineAsync({
+      audioContext: this.context,
       listenerEnabled: true,
       listenerAutoUpdate: false,
       disableDefaultUI: true,

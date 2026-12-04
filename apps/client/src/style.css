@@ -49,3 +49,13 @@ button {
 .touch-stick {
   touch-action: none;
 }
+
+.player-label.talking::after {
+  content: '🎙';
+  margin-inline-start: .3em;
+}
+#voice-debug {
+  white-space: pre-wrap;
+  pointer-events: none;
+  font-size: .75rem;
+}

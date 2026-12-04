@@ -44,6 +44,7 @@ export interface PlayerSession {
   actions: ActionLedger;
   activities: PlayerActivities;
   auth?: AuthenticatedAccount;
+  voiceModerationRevision?: number;
   cancelReconnect?: () => void;
   initialSpawn: InitialSpawn;
   transport: object;

@@ -31,6 +31,8 @@ export type ChatCommand =
   | { kind: 'weather'; actions: WeatherAction[] }
   | { kind: 'staticPlacement' }
   | { kind: 'staticRemoval' }
+  | { kind: 'mute'; target: string }
+  | { kind: 'unmute'; target: string }
   | { kind: 'help'; focus?: string }
   /**
    * `target` — имя игрока без `@`, по умолчанию отправитель. Без `percent` только сообщает
@@ -171,6 +173,21 @@ const COMMANDS: readonly ChatCommandDefinition[] = [
       return { kind: 'weather', actions };
     },
   },
+  ...(['mute', 'unmute'] as const).map((kind): ChatCommandDefinition => ({
+    name: kind,
+    category: 'Игроки',
+    access: 'admin',
+    summary:
+      kind === 'mute' ? 'Запретить игроку передавать голос.' : 'Разрешить игроку передавать голос.',
+    args: [{ ...PLAYER_ARGUMENT, optional: false, help: 'Имя игрока в мире, например @Имя' }],
+    examples: ['/' + kind + ' @Игрок'],
+    build({ args }) {
+      const split = splitTarget(args);
+      if (typeof split === 'string') return split;
+      if (!split.target || split.rest.length) return 'Укажите одного игрока через @Имя.';
+      return { kind, target: split.target };
+    },
+  })),
   {
     name: 'speed',
     category: 'Игроки',

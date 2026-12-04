@@ -14,7 +14,8 @@ import type { WorldPublicationInfo } from './static-placement.js';
 // (`PlayerSchema.speedPercent`) on top of v24 bus travel, LOD/HLOD and catalog versions.
 // v26 updates bus travel requests to explicit platform/direction selection.
 // v27 replicates the monotonic room clock start phase (`WorldState.dayStartPhaseMs`).
-export const PROTOCOL_VERSION = 27;
+// v28 replicates the server-authorized microphone indicator.
+export const PROTOCOL_VERSION = 28;
 export const PATCH_RATE = 20;
 export const MAX_PLAYERS = 8;
 export const INTEREST_RADII = { enter: 500, leave: 800 } as const;

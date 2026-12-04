@@ -37,6 +37,11 @@ export class KeyboardInput {
     onAnimations?: () => void,
     onPlacementRotate?: (axis: 'x' | 'y' | 'z', direction: -1 | 1) => void,
     private readonly modal: () => boolean = () => false,
+    private readonly voice?: {
+      key(down: boolean): void;
+      stop(release?: boolean): void;
+      focusText(): void;
+    },
   ) {
     const options = { signal: this.controller.signal };
     window.addEventListener(
@@ -45,6 +50,11 @@ export class KeyboardInput {
         if (event.defaultPrevented || !this.enabled || event.repeat || this.modal()) return;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         if (isTextInput(event.target)) return;
+        if (event.code === 'KeyC') {
+          event.preventDefault();
+          this.voice?.key(true);
+          return;
+        }
         if (this.placementMode) {
           const rotation = placementRotations[event.code];
           if (rotation) {
@@ -87,6 +97,7 @@ export class KeyboardInput {
     window.addEventListener(
       'keyup',
       (event) => {
+        if (event.code === 'KeyC') this.voice?.key(false);
         this.held.delete(event.code);
         if (event.code === 'KeyQ' || event.code === 'KeyE') this.publishRotation();
       },
@@ -96,7 +107,14 @@ export class KeyboardInput {
       this.clear();
       onRelease();
     };
-    window.addEventListener('blur', clear, options);
+    window.addEventListener(
+      'blur',
+      () => {
+        this.voice?.stop();
+        clear();
+      },
+      options,
+    );
     window.addEventListener(
       'focusin',
       (event) => {
@@ -105,15 +123,20 @@ export class KeyboardInput {
           event.target instanceof HTMLTextAreaElement ||
           event.target instanceof HTMLSelectElement ||
           (event.target instanceof HTMLElement && event.target.isContentEditable)
-        )
+        ) {
+          this.voice?.focusText();
           clear();
+        }
       },
       options,
     );
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (document.hidden) clear();
+        if (document.hidden) {
+          this.voice?.stop(true);
+          clear();
+        }
       },
       options,
     );
@@ -139,11 +162,13 @@ export class KeyboardInput {
       sprint: this.held.has('ShiftLeft') || this.held.has('ShiftRight'),
     };
   }
+  // Movement is reset when panels open. A latched microphone has its own focus policy.
   clear(): void {
     this.held.clear();
     this.publishRotation();
   }
   setEnabled(enabled: boolean): void {
+    if (this.enabled && !enabled) this.voice?.stop();
     this.enabled = enabled;
     this.clear();
   }

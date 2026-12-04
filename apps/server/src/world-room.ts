@@ -27,6 +27,8 @@ import {
 } from '@colyseus/core';
 import {
   BUS_STOP_SERVER_RANGE,
+  type VoiceAccess,
+  type VoiceRequest,
   busPlatformById,
   busTripsFrom,
   parseBusTravelRequest,
@@ -88,9 +90,14 @@ import { WorldWeatherControl } from './gameplay/world-weather.js';
 import { PlayerActivities, cancelAnimation } from './gameplay/player-activities.js';
 import type { PlayerSession as Session, ClientAction } from './room/session.js';
 
+import type { VoiceMedia } from './voice/media.js';
+import { VoiceRoom } from './voice/voice-room.js';
+import { publishDenial } from './voice/policy.js';
+
 const MAX_CONSECUTIVE_TICK_FAILURES = 3;
 
 export interface WorldRoomOptions {
+  media: VoiceMedia;
   catalogVersions: ContentCatalogVersions;
   layouts?: LayoutPublications;
   placementCatalog?: ServerPlacementCatalog;
@@ -127,6 +134,10 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
   private world!: AuthoritativeWorld;
   private projection!: WorldProjection;
   private interest!: DynamicInterest;
+  private voice!: VoiceRoom;
+  private media!: VoiceMedia;
+  private readonly voiceSelectionTime = new DurationMetric();
+  private moderationWrites = new Map<string, Promise<void>>();
   private manifest!: WorldManifest;
   private definition!: WorldDefinition;
   private busNetwork?: BusNetwork;
@@ -185,6 +196,21 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     this.definition = options.definition;
     this.busNetwork = options.busNetwork;
     this.interest = new DynamicInterest(options.manifest.grid);
+    this.media = options.media;
+    this.voice = new VoiceRoom(this.media, {
+      player: (id) => {
+        const session = this.sessions.get(id);
+        return session?.connected && !session.plan ? this.state.players.get(id) : undefined;
+      },
+      visible: (listener, speaker) => this.interest.isVisible(listener, speaker),
+      access: (id) => this.voiceAccess(id),
+      send: (id, event) => this.clients.getById(id)?.send('voice', event),
+      active: (id, active) => {
+        const player = this.state.players.get(id);
+        if (player) player.voiceActive = active;
+      },
+    });
+    this.media.onUnavailable = () => this.voice.close(true);
     this.testDiagnostics = options.testDiagnostics ?? false;
     this.loopDelay.enable();
     this.reconnectSeconds = options.reconnectSeconds ?? RECONNECT_SECONDS;
@@ -249,6 +275,27 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         .initialize()
         .catch((error) => console.warn('Static publisher warmup failed', error));
     }
+    this.onMessage('voice', (client, value: unknown) => {
+      if (
+        !value ||
+        typeof value !== 'object' ||
+        !('reqId' in value) ||
+        !Number.isSafeInteger(value.reqId)
+      )
+        return;
+      const request = value as VoiceRequest;
+      if (this.sessions.get(client.sessionId)?.transport !== client) return;
+      void this.voice.request(client.sessionId, request).then(
+        (answer) => client.send('voice', { ...answer, reqId: request.reqId }),
+        (error) => {
+          const code =
+            error instanceof Error && /^[A-Z_]{1,32}$/.test(error.message)
+              ? error.message
+              : 'INVALID_INPUT';
+          client.send('voice', { type: 'error', reqId: request.reqId, code });
+        },
+      );
+    });
     this.onMessage('placeStatic', (client, request: unknown) => {
       void this.placeStatic(client, request);
     });
@@ -498,6 +545,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     const { plan } = decision;
     if (request.reason === 'spawn') session.initialSpawn.position = { ...plan.message.position };
     session.plan = plan;
+    this.voice.prepareArea(client.sessionId);
     this.inputs.get(client.sessionId).clear();
     this.world.setInput(session.entityId, NEUTRAL_INPUT);
     client.send('prepareArea', plan.message);
@@ -884,6 +932,9 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     const start = performance.now();
     this.interest.refresh();
     this.selectionTime.record(performance.now() - start);
+    const voiceStart = performance.now();
+    if (this.media.available) this.voice.refresh();
+    this.voiceSelectionTime.record(performance.now() - voiceStart);
     if (this.testDiagnostics) {
       this.publications.push({
         tick: this.state.serverTick,
@@ -1151,6 +1202,41 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     });
   }
 
+  private voiceAccess(id: string): VoiceAccess {
+    if (!this.media.available)
+      return { available: false, canPublish: false, reason: 'VOICE_UNAVAILABLE' };
+    const session = this.sessions.get(id);
+    const reason = publishDenial(
+      session,
+      this.state.players.has(id),
+      !!(session?.auth && this.accounts?.wasRevoked(session.auth.authSessionId)),
+    );
+    return { available: true, canPublish: !reason, ...(reason ? { reason } : {}) };
+  }
+
+  private async setMuted(accountId: string, muted: boolean) {
+    // Preserve command order across asynchronous writes and a player's reconnection.
+    const next = (this.moderationWrites.get(accountId) ?? Promise.resolve())
+      .catch(() => {})
+      .then(async () => {
+        if (!this.accounts) throw Error('STORAGE_UNAVAILABLE');
+        await this.accounts.store.setVoiceMuted(accountId, muted);
+        const id = this.accountPlayers.get(accountId);
+        const target = id ? this.sessions.get(id) : undefined;
+        if (id && target?.auth) {
+          target.voiceModerationRevision = (target.voiceModerationRevision ?? 0) + 1;
+          target.auth.voiceMuted = muted;
+          this.voice.permissionsChanged(id);
+        }
+      });
+    this.moderationWrites.set(accountId, next);
+    try {
+      await next;
+    } finally {
+      if (this.moderationWrites.get(accountId) === next) this.moderationWrites.delete(accountId);
+    }
+  }
+
   private adminAccess(session?: Session): 'AUTH_REQUIRED' | 'ADMIN_REQUIRED' | undefined {
     if (
       !session?.auth ||
@@ -1194,6 +1280,27 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         requestId,
         ...this.weather.command(command.actions, Date.now()),
       });
+    if (command.kind === 'mute' || command.kind === 'unmute') {
+      const found = this.findPlayer(command.target);
+      if (typeof found === 'string') return fail('INVALID_INPUT', found);
+      const target = found[1],
+        muted = command.kind === 'mute';
+      if (!target.auth)
+        return fail('INVALID_INPUT', `${target.name} играет гостем — гости не передают голос.`);
+      try {
+        await this.setMuted(target.auth.accountId, muted);
+      } catch {
+        return fail('STORAGE_UNAVAILABLE', 'Не удалось сохранить запрет передачи голоса.');
+      }
+      return this.finishAction(client, session, {
+        requestId,
+        ok: true,
+        retryAfterMs: 0,
+        message: muted
+          ? `Игрок ${target.name} больше не может передавать голос.`
+          : `Игроку ${target.name} снова разрешена передача голоса.`,
+      });
+    }
     if (command.kind === 'speed') return this.speedCommand(client, session, requestId, command);
     if (command.kind === 'giveList') {
       const types = Object.keys(this.items.store.definition.itemCatalog.types).sort();
@@ -1316,6 +1423,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     this.layoutTransition?.pending.delete(client.sessionId);
     this.finishLayoutTransition();
     session.connected = false;
+    this.voice.leave(client.sessionId);
     this.interest.drop(client.sessionId);
     this.completePlan(undefined, session, false, 'WORLD_NOT_READY');
     this.world.setInput(session.entityId, NEUTRAL_INPUT);
@@ -1357,6 +1465,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     // The framework calls onLeave with this transport if authentication rejects it.
     session.transport = client;
     if (session.auth) {
+      const moderationRevision = session.voiceModerationRevision;
       let restored: AuthenticatedAccount | undefined;
       try {
         restored = await this.accounts?.store.sessionById(session.auth.authSessionId);
@@ -1371,6 +1480,8 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       )
         throw new ServerError(401, 'AUTH_REQUIRED');
       session.auth.isAdmin = restored.isAdmin;
+      if (session.voiceModerationRevision === moderationRevision)
+        session.auth.voiceMuted = restored.voiceMuted;
     }
     if (
       this.stopping ||
@@ -1413,6 +1524,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     if (player) cancelAnimation(player, this.state.serverTick);
     this.completePlan(undefined, session, false, 'WORLD_NOT_READY');
     this.interest.drop(client.sessionId);
+    this.voice.forget(client.sessionId);
     this.projection.removePlayer(client.sessionId);
     this.world.removePlayer(session.entityId);
     this.sessions.delete(client.sessionId);
@@ -1424,6 +1536,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     for (const [sessionId, session] of this.sessions) {
       if (session.auth?.authSessionId !== authSessionId) continue;
       this.captureDisconnect(session);
+      this.voice.leave(sessionId);
       session.auth.expiresAt = 0;
       session.connected = false;
       const player = this.state.players.get(sessionId);
@@ -1699,6 +1812,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     // Stop gameplay before all final captures, retaining item ownership until
     // the independent position writer has finished its durable saves.
     this.stopping = true;
+    this.voice?.close();
     this.layoutTransition = undefined;
     this.shutdown = (async () => {
       const errors: unknown[] = [];
@@ -1815,6 +1929,11 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         : {}),
       resyncs: this.resyncs,
       interest: this.interest.diagnostics(),
+      voice: {
+        enabled: this.media.config.enabled,
+        ...this.voice.diagnostics(),
+        voiceSelectionTime: this.voiceSelectionTime.snapshot(),
+      },
       preparing: [...this.sessions.values()].filter((session) => session.plan).length,
       disposed: this.disposed,
       items: this.state.items.size,

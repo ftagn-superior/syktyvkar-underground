@@ -3,8 +3,10 @@ import { loadEnvironment, readAccountConfig, readDatabaseUrl } from './config.js
 import { AccountStore } from './accounts/store.js';
 import { createDatabasePool } from './database.js';
 import { ReactionReleaseError } from './reactions/release.js';
+import { readVoiceConfig } from './voice/config.js';
 
 loadEnvironment();
+const voice = readVoiceConfig();
 const config = readAccountConfig();
 const pool = createDatabasePool(readDatabaseUrl());
 const port = Number(process.env.PORT ?? 2567);
@@ -18,6 +20,7 @@ try {
   app = await createGameServer({
     port,
     pool,
+    voice,
     host: process.env.HOST ?? '127.0.0.1',
     worldDirectory: `dist/worlds/${world}`,
     ...(config && pool ? { accounts: { config, store: new AccountStore(pool) } } : {}),

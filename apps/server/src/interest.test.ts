@@ -36,6 +36,28 @@ function fixture() {
   return { state, own, remote, crate, client, interest, decode };
 }
 describe('authoritative dynamic interest', () => {
+  it('uses the encoded view for voice even when a nearby entity still has a world position', () => {
+    const f = fixture();
+    try {
+      f.remote.x = 3;
+      f.remote.voiceActive = true;
+      f.interest.upsert(f.remote);
+      f.interest.refresh();
+      expect(f.interest.isVisible('self', 'remote')).toBe(true);
+      expect(f.decode().players.get('other')?.voiceActive).toBe(true);
+      f.interest.remove('remote');
+      expect(f.state.players.get('other')?.x).toBe(3);
+      expect(f.interest.isVisible('self', 'remote')).toBe(false);
+      expect(f.decode().players.has('other')).toBe(false);
+      f.interest.upsert(f.remote);
+      f.interest.refresh();
+      expect(f.interest.isVisible('self', 'remote')).toBe(true);
+      f.interest.drop('self');
+      expect(f.interest.isVisible('self', 'remote')).toBe(false);
+    } finally {
+      f.interest.clear();
+    }
+  });
   it('uses exact inclusive 500/800m thresholds and fresh hysteresis after reconnect', () => {
     const f = fixture();
     try {

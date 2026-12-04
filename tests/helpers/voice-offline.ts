@@ -16,11 +16,11 @@ function point(degrees: number, distance: number) {
   return { x: distance * Math.sin(rad), y: 0, z: -distance * Math.cos(rad) };
 }
 function signal(ctx: OfflineAudioContext, frequency: number, inputs: number) {
-  const b = ctx.createBuffer(inputs, ctx.length, rate);
+  const b = ctx.createBuffer(inputs, ctx.length, ctx.sampleRate);
   const a = b.getChannelData(0);
   if (frequency) {
     for (let i = 0; i < a.length; i++)
-      a[i] = Math.sin((2 * Math.PI * frequency * i) / rate) * 10 ** (-1 / 20);
+      a[i] = Math.sin((2 * Math.PI * frequency * i) / ctx.sampleRate) * 10 ** (-1 / 20);
   } else fillPinkNoise(a);
   if (inputs === 2) b.copyToChannel(a, 1);
   return b;
@@ -33,8 +33,9 @@ async function render(
   mode: 'spatial' | 'dry' | 'main' = 'spatial',
   distance = 1.2,
   inputs = 1,
+  sampleRate = rate,
 ) {
-  const ctx = new OfflineAudioContext(channels, (frequency ? 1 : 5) * rate, rate);
+  const ctx = new OfflineAudioContext(channels, (frequency ? 1 : 5) * sampleRate, sampleRate);
   ctx.destination.channelCount = channels;
   const source = ctx.createBufferSource();
   source.buffer = signal(ctx, frequency, inputs);
@@ -53,7 +54,9 @@ async function render(
   }
   source.start();
   const result = await ctx.startRendering();
-  return Array.from({ length: channels }, (_, i) => result.getChannelData(i).subarray(rate / 2));
+  return Array.from({ length: channels }, (_, i) =>
+    result.getChannelData(i).subarray(sampleRate / 2),
+  );
 }
 
 function lag(dry: Float32Array, wet: Float32Array) {
@@ -80,6 +83,8 @@ export async function acoustics() {
   const dry = (await render(0, 2, 0, 'main'))[0];
   const front = (await render(0, 2))[0];
   const dualMono = (await render(0, 2, 0, 'spatial', 1.2, 2))[0];
+  const [wet44100] = await render(0, 2, 0, 'spatial', 1.2, 1, 44100);
+  const [dry44100] = await render(0, 2, 0, 'main', 1.2, 1, 44100);
   const rows = [];
   for (let azimuth = 0; azimuth < 360; azimuth += 45) {
     const stereo = await render(azimuth, 2);
@@ -109,6 +114,7 @@ export async function acoustics() {
   return {
     rows,
     dualMonoDb: db(power(dualMono) / power(front)),
+    front44100: db(power(wet44100) / power(dry44100)),
     range,
     sidePeaks,
     monoOff: db(power(monoOff) / power(mainMono)),

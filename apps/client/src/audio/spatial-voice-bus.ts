@@ -15,7 +15,7 @@ export function createSpatialVoiceBus(
   const input = new GainNode(ctx, { gain: 0.5 });
   // The native frontal HRTF rolls off bass. A common shelf preserves the level of both
   // full-band and Opus-filtered pink noise without altering interaural level differences.
-  const bass = new BiquadFilterNode(ctx, { type: 'lowshelf', frequency: 90, gain: 8 });
+  const bass = new BiquadFilterNode(ctx, { type: 'lowshelf', frequency: 60, gain: 14 });
   const normalTreble = 0;
   const treble = new BiquadFilterNode(ctx, {
     type: 'highshelf',

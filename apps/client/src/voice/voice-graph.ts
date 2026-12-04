@@ -4,7 +4,7 @@ import { voiceDirection, type Hemisphere, type VoiceListenerFrame } from './voic
 const TAU = 0.05;
 const MIX_SETTLED = 10 * TAU;
 // Front calibration with the common bass shelf, before and after Opus.
-export const HRTF_GAIN = 1;
+const HRTF_GAIN = 0.9;
 
 export function createVoicePanner(ctx: BaseAudioContext) {
   return new PannerNode(ctx, {

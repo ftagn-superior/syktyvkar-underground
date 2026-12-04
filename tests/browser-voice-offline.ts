@@ -38,6 +38,7 @@ for (const type of [chromium, firefox]) {
     };
     const front = audio.rows[0];
     check(Math.abs(front.stereo) <= 1, 'front calibration');
+    check(Math.abs(audio.front44100) <= 1, 'front calibration at 44.1 kHz');
     check(Math.abs(audio.dualMonoDb) <= 0.01, 'identical stereo input channels');
     check(
       audio.rows.every((r) => Math.abs(r.stereo - front.stereo) <= 3),

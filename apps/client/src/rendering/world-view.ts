@@ -569,6 +569,32 @@ export class WorldView {
   get cameraAngle(): number {
     return this.firstPerson ? orbitFromYaw(this.yaw) : this.cameraOrbit.angle;
   }
+  setDiagnosticCamera({
+    angle,
+    pitch,
+    firstPerson,
+  }: {
+    angle?: number;
+    pitch?: number;
+    firstPerson?: boolean;
+  }) {
+    if (firstPerson !== undefined) this.setFirstPerson(firstPerson);
+    if (angle !== undefined && Number.isFinite(angle)) {
+      if (this.firstPerson) this.yaw = yawFromOrbit(angle);
+      else {
+        this.cameraOrbit.setAngle(angle);
+        this.camera.alpha = this.cameraOrbit.angle;
+      }
+    }
+    if (pitch !== undefined && Number.isFinite(pitch)) {
+      const elevation = Math.max(
+        -FIRST_PERSON.pitchLimit,
+        Math.min(FIRST_PERSON.pitchLimit, pitch),
+      );
+      if (this.firstPerson) this.pitch = elevation;
+      else this.camera.beta = Math.PI / 2 - elevation;
+    }
+  }
   private get activeCamera(): Camera {
     return this.firstPerson ? this.eyeCamera : this.camera;
   }

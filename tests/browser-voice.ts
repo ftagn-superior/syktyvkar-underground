@@ -17,6 +17,7 @@ import {
   setAccountAdmin,
 } from './helpers/account-fixture.js';
 import { checkVoiceRange } from './browser-voice-range.js';
+import { checkVoiceSpatial } from './browser-voice-spatial.js';
 import { createGameServer } from './helpers/game-server.js';
 import { prepareSdk } from './helpers/prepare.js';
 import { hudClick, openChat } from './helpers/hud.js';
@@ -118,7 +119,7 @@ async function closePhase() {
   await app?.close();
   app = undefined;
 }
-async function main() {
+async function checkExistingVoice() {
   await makeTone(tone);
   app = await createGameServer({
     port: 0,
@@ -487,6 +488,44 @@ async function main() {
     await page(app.url, listener.cookie),
     await page(app.url),
     metric,
+  );
+}
+async function main() {
+  if (!process.argv.includes('--spatial-only')) {
+    await checkExistingVoice();
+    await closePhase();
+  }
+  app = await createGameServer({
+    port: 0,
+    accounts: fixture,
+    voice: await enabledVoice(),
+    testDiagnostics: true,
+    worldDirectory: 'dist/worlds/streaming-lab',
+  });
+  const { url, room } = app;
+  fixture.config.publicOrigin = url;
+  async function addSpeaker(frequency: number) {
+    const wav = join(temp, frequency + '.wav');
+    await makeTone(wav, frequency);
+    const browser = await launchVoiceBrowser(engine, wav);
+    browsers.push(browser);
+    const user = await account(url, 'Голос' + frequency);
+    return participant(browser, url, user.cookie, undefined, {
+      microphoneWav: engine === 'firefox' ? wav : undefined,
+      rawMicrophone: engine === 'chromium',
+    });
+  }
+  await makeTone(tone);
+  const listenerBrowser = await launchVoiceBrowser(engine, tone);
+  browsers.push(listenerBrowser);
+  const addListener = (settings: Parameters<typeof participant>[4]) =>
+    participant(listenerBrowser, url, undefined, undefined, settings);
+  await checkVoiceSpatial(
+    room,
+    await addListener({ outputProbe: true }),
+    await addSpeaker(300),
+    addSpeaker,
+    addListener,
   );
   assert.deepEqual(pageErrors, [], 'uncaught browser errors');
   assert.deepEqual(missed, [], 'latency thresholds');

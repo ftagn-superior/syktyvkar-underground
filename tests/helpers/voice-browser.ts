@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { fillPinkNoise } from './voice-signal';
 import { firefox, type Page, type Browser } from 'playwright';
 import { launchTestBrowser } from './browser.js';
 import { openChat, hudClick } from './hud.js';
@@ -32,7 +33,7 @@ export async function until<T>(
     clearTimeout(timer!);
   }
 }
-export async function makeTone(path: string) {
+export async function makeTone(path: string, frequency = 440) {
   const rate = 48000,
     samples = rate * 2,
     wav = Buffer.alloc(44 + samples * 2);
@@ -48,8 +49,13 @@ export async function makeTone(path: string) {
   wav.writeUInt16LE(16, 34);
   wav.write('data', 36);
   wav.writeUInt32LE(samples * 2, 40);
+  const noise = frequency === 0 ? new Float32Array(samples) : undefined;
+  if (noise) fillPinkNoise(noise);
   for (let i = 0; i < samples; i++)
-    wav.writeInt16LE(Math.round(10000 * Math.sin((i * 2 * Math.PI * 440) / rate)), 44 + 2 * i);
+    wav.writeInt16LE(
+      Math.round(noise ? 32767 * noise[i] : 10000 * Math.sin((i * 2 * Math.PI * frequency) / rate)),
+      44 + 2 * i,
+    );
   await writeFile(path, wav);
 }
 export function launchVoiceBrowser(engine: string, tone: string) {
@@ -84,20 +90,144 @@ export async function participant(
   url: string,
   cookie?: string,
   beforeJoin?: () => Promise<void>,
+  fixture: {
+    microphoneWav?: string;
+    playback?: 'element';
+    noEngine?: boolean;
+    noPanner?: boolean;
+    outputProbe?: boolean;
+    rawMicrophone?: boolean;
+  } = {},
 ) {
   const context = await browser.newContext({ viewport: { width: 720, height: 540 } });
   if (browser.browserType().name() === 'firefox')
     await context.grantPermissions(['local-network-access'], { origin: url });
   if (cookie) await context.addCookies([{ name: 'su_session', value: cookie.split('=')[1], url }]);
-  await context.addInitScript(() => {
-    localStorage.setItem('su:render-quality:v1', 'economy');
-    const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    (window as any).micCalls = 0;
-    navigator.mediaDevices.getUserMedia = (options) => {
-      (window as any).micCalls++;
-      return capture(options);
-    };
-  });
+  const wav = fixture.microphoneWav
+    ? (await readFile(fixture.microphoneWav)).toString('base64')
+    : undefined;
+  await context.addInitScript(
+    ({ wav, playback, noEngine, noPanner, outputProbe, rawMicrophone }) => {
+      localStorage.setItem('su:render-quality:v1', 'economy');
+      if (playback) {
+        localStorage.setItem('su.voice.playback', playback);
+        const play = HTMLMediaElement.prototype.play;
+        (window as any).voiceElements = [];
+        HTMLMediaElement.prototype.play = function () {
+          if (this.srcObject && !this.muted) (window as any).voiceElements.push(this);
+          return play.call(this);
+        };
+      }
+      if (outputProbe) {
+        // Isolate voice at the destination, including teleports and settings clicks.
+        // This is also a v1 preference record predating spatialVoice.
+        localStorage.setItem('su.audio.v1', JSON.stringify({ worldVolume: 0, uiVolume: 0 }));
+        const createSource = AudioContext.prototype.createMediaStreamSource;
+        let dryReference: AnalyserNode | undefined;
+        AudioContext.prototype.createMediaStreamSource = function (stream) {
+          const source = createSource.call(this, stream);
+          dryReference ??= new AnalyserNode(this, {
+            fftSize: 4096,
+            channelCount: 1,
+            channelCountMode: 'explicit',
+          });
+          source.connect(dryReference);
+          return source;
+        };
+        (window as any).voiceReference = () => {
+          if (!dryReference) return 0;
+          const a = new Float32Array(dryReference.fftSize);
+          dryReference.getFloatTimeDomainData(a);
+          return a.reduce((s, v) => s + v * v, 0) / a.length;
+        };
+        const connect = AudioNode.prototype.connect;
+        let sum: GainNode | undefined;
+        AudioNode.prototype.connect = function (target: any, ...args: any[]): any {
+          const result = (connect as any).call(this, target, ...args);
+          if (target !== this.context.destination) return result;
+          if (!sum) {
+            const ctx = this.context;
+            sum = new GainNode(ctx, { channelCount: 2, channelCountMode: 'explicit' });
+            const split = ctx.createChannelSplitter(2);
+            sum.connect(split);
+            const ears = [0, 1].map((i) => {
+              const ear = new AnalyserNode(ctx, { fftSize: 4096, smoothingTimeConstant: 0 });
+              split.connect(ear, i);
+              return ear;
+            });
+            (window as any).voiceOutput = (hz: number | 'treble' | 'power') =>
+              ears.map((ear) => {
+                if (hz === 'power') {
+                  const samples = new Float32Array(ear.fftSize);
+                  ear.getFloatTimeDomainData(samples);
+                  return samples.reduce((sum, v) => sum + v * v, 0) / samples.length;
+                }
+                const bins = new Float32Array(ear.frequencyBinCount);
+                ear.getFloatFrequencyData(bins);
+                if (hz === 'treble')
+                  return Math.max(
+                    ...bins.subarray(Math.ceil((8000 * ear.fftSize) / ctx.sampleRate)),
+                  );
+                const bin = Math.round((hz * ear.fftSize) / ctx.sampleRate);
+                return Math.max(bins[bin - 1], bins[bin], bins[bin + 1]);
+              });
+          }
+          (connect as any).call(this, sum);
+          return result;
+        };
+      }
+      if (noEngine) {
+        // Fail Babylon's actual native bus creation; the voice context and media source still work.
+        const NativeGain = window.GainNode;
+        window.GainNode = new Proxy(NativeGain, {
+          construct() {
+            window.GainNode = NativeGain;
+            throw Error('test: native audio engine unavailable');
+          },
+        });
+      }
+      if (noPanner) {
+        (window as any).failedVoicePanners = 0;
+        window.PannerNode = new Proxy(PannerNode, {
+          construct(target, args) {
+            if (args[1]?.panningModel === 'HRTF') {
+              (window as any).failedVoicePanners++;
+              throw Error('test: HRTF unavailable');
+            }
+            return Reflect.construct(target, args);
+          },
+        });
+      }
+      const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      (window as any).micCalls = 0;
+      navigator.mediaDevices.getUserMedia = async (options) => {
+        (window as any).micCalls++;
+        // Firefox's fake microphone cannot play a WAV. Send a continuous test tone over real Opus.
+        if (wav) {
+          const ctx = new AudioContext();
+          await ctx.resume();
+          const dest = new MediaStreamAudioDestinationNode(ctx, { channelCount: 1 });
+          const bytes = Uint8Array.from(atob(wav), (c) => c.charCodeAt(0));
+          const buffer = await ctx.decodeAudioData(bytes.buffer);
+          const tone = new AudioBufferSourceNode(ctx, { buffer, loop: true });
+          tone.connect(dest);
+          tone.start();
+          return dest.stream;
+        }
+        if (rawMicrophone)
+          return capture({
+            audio: {
+              channelCount: 1,
+              autoGainControl: false,
+              echoCancellation: false,
+              noiseSuppression: false,
+            },
+          });
+        return capture(options);
+      };
+    },
+    { ...fixture, wav },
+  );
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.on('pageerror', (error) => {

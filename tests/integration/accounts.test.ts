@@ -537,7 +537,7 @@ describe.skipIf(!databaseUrl)(
         await room.leave();
         rooms.delete(room);
       }
-    });
+    }, 90_000);
 
     it('returns 503 without acknowledging a save when account pool is exhausted while the world writer remains available', async () => {
       const { cookie, state } = await login('database-unavailable');

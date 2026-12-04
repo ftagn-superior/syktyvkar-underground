@@ -107,6 +107,7 @@ export interface WorldRoomOptions {
   manifest: WorldManifest;
   reconnectSeconds?: number;
   prepareTimeoutMs?: number;
+  layoutPreparationTimeoutMs?: number;
   accounts?: AccountHttp;
   pool: Pool;
   testDiagnostics?: boolean;
@@ -269,6 +270,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         (operationId, changedCellIds) => this.layoutChanged(operationId, changedCellIds),
         () => this.neutralAll(),
         options.placementCatalog,
+        options.layoutPreparationTimeoutMs,
       );
       // Warmup is optional: failure leaves the ordinary bounded retry path available.
       await this.staticPlacement

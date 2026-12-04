@@ -12,6 +12,8 @@ import type {
   StaticPreparationContext,
 } from './preparation-types.js';
 
+export const DEFAULT_LAYOUT_PREPARATION_TIMEOUT_MS = 15_000;
+
 export class LayoutPreparationError extends Error {
   constructor(
     readonly code: 'CONTENT_LIMIT' | 'STORAGE_UNAVAILABLE' | 'COMMAND_DISABLED',
@@ -28,7 +30,7 @@ export class LayoutPreparation {
   constructor(
     readonly releaseDirectory: string,
     readonly assetReleaseVersion: string,
-    readonly timeoutMs = 15_000,
+    readonly timeoutMs = DEFAULT_LAYOUT_PREPARATION_TIMEOUT_MS,
   ) {}
 
   async prepare(

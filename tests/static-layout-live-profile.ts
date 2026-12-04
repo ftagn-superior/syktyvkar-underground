@@ -48,7 +48,11 @@ import {
   readRenderedFrames,
   selectRemoval,
 } from './helpers/static-layout-profile-browser.js';
-import { browserMetrics, summarize } from './helpers/static-layout-profile-metrics.js';
+import {
+  browserMetrics,
+  encodedResponseBytes,
+  summarize,
+} from './helpers/static-layout-profile-metrics.js';
 
 if (existsSync('.env')) loadEnvFile('.env');
 const databaseUrl = process.env.SU_TEST_DATABASE_URL;
@@ -95,11 +99,11 @@ assert.ok(
   `Each run needs between two and ${MAX_PLAYERS} browsers`,
 );
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-async function until(predicate: () => boolean | Promise<boolean>, timeout = 30_000) {
+async function until(predicate: () => boolean | Promise<boolean>, timeout = 30_000, pollMs = 10) {
   const started = performance.now();
   while (!(await predicate())) {
     assert.ok(performance.now() - started < timeout, 'Live profile operation timed out');
-    await wait(10);
+    await wait(pollMs);
   }
 }
 const profile: any = {
@@ -289,6 +293,7 @@ for (const clients of clientCounts) {
           !(await fetch(app!.url + '/api/diagnostics').then((r) => r.json())).worldEncodings
             .working,
         readyTimeout,
+        250,
       );
       run.assertions.scenario = 'pass';
       continue;
@@ -358,7 +363,7 @@ for (const clients of clientCounts) {
             .request()
             .sizes()
             .then((sizes) => {
-              row.bytes = sizes.responseBodySize || bytes;
+              row.bytes = encodedResponseBytes(sizes.responseBodySize, bytes);
             })
             .catch(() => {});
           operationResponses?.set(row, { response, sized });

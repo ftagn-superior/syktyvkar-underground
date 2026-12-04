@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import type { LayoutEditTrace } from '../../apps/client/src/diagnostics/layout-profile.js';
 
+/** Chromium may report a negative body size on a cached response. */
+export function encodedResponseBytes(reported: number, contentLength: number) {
+  return reported > 0 ? reported : contentLength;
+}
+
 export function percentile(values: number[], p: number) {
   assert.ok(values.length && values.every(Number.isFinite), 'Expected finite samples');
   const sorted = values.slice().sort((a, b) => a - b);

@@ -19,6 +19,7 @@ import {
 } from '../packages/contracts/src/index.js';
 import type { AuthoritativeWorld } from '../packages/simulation/src/server.js';
 import { readAuthoringRelease } from '../apps/server/src/layout/release.js';
+import { DEFAULT_LAYOUT_PREPARATION_TIMEOUT_MS } from '../apps/server/src/layout/preparation.js';
 import { StaticPlacementRejected } from '../apps/server/src/layout/placement-pose.js';
 import {
   profilePlacementGeometry,
@@ -60,6 +61,15 @@ assert.ok(network === 'localhost' || network === 'cdp');
 const renderer = process.env.SU_LAYOUT_PROFILE_RENDERER ?? 'software';
 assert.ok(renderer === 'software' || renderer === 'default');
 const slowProbe = process.env.SU_LAYOUT_PROFILE_SLOW_CLIENT === '1';
+const layoutPreparationTimeoutMs = Number(
+  process.env.SU_LAYOUT_PROFILE_WORKER_TIMEOUT_MS ?? DEFAULT_LAYOUT_PREPARATION_TIMEOUT_MS,
+);
+assert.ok(
+  Number.isInteger(layoutPreparationTimeoutMs) &&
+    layoutPreparationTimeoutMs > 0 &&
+    layoutPreparationTimeoutMs <= 2_147_483_647,
+  'SU_LAYOUT_PROFILE_WORKER_TIMEOUT_MS must be a positive 32-bit timer duration in milliseconds',
+);
 const readyTimeout = Number(process.env.SU_LAYOUT_PROFILE_READY_TIMEOUT_MS ?? 300_000);
 assert.ok(Number.isInteger(readyTimeout) && readyTimeout > 0);
 const pinned = process.env.SU_LAYOUT_PROFILE_POSITION?.split(',').map(Number);
@@ -106,6 +116,7 @@ const profile: any = {
     world: worldName,
     server: 'source TS, separate preparation worker',
     operationsPerKind: count,
+    layoutPreparationTimeoutMs,
     warmupPairs: 1,
     slowProbe,
   },
@@ -151,6 +162,7 @@ for (const clients of clientCounts) {
     }
     app = await createGameServer({
       port: 0,
+      layoutPreparationTimeoutMs,
       accounts: fixture,
       worldDirectory,
       modelCatalogDirectory: city

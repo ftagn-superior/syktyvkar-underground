@@ -3,8 +3,8 @@ import { voiceDirection, type Hemisphere, type VoiceListenerFrame } from './voic
 
 const TAU = 0.05;
 const MIX_SETTLED = 10 * TAU;
-// Front pink noise at 48 kHz, calibrated against the dry graph on Chromium and Firefox.
-export const HRTF_GAIN = 1.27;
+// Front calibration with the common bass shelf, before and after Opus.
+export const HRTF_GAIN = 1;
 
 export function createVoicePanner(ctx: BaseAudioContext) {
   return new PannerNode(ctx, {

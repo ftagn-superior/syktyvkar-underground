@@ -361,35 +361,32 @@ export class GameAudio {
 
   private reconcileContext(): void {
     const engine = this.engine;
-    if (!engine && this.prepareFailed && this.context && !this.disposed) {
-      // Voice still uses the native context when Babylon preparation fails.
-      if (this.active && this.unlockRequested && this.context.state === 'suspended')
-        void this.context.resume().catch(() => {});
-      if (!this.active && this.context.state === 'running')
-        void this.context.suspend().catch(() => {});
-      return;
-    }
-    if (this.disposed || !engine || this.contextTransition || engine.state === 'closed') return;
+    // Keep the dry voice context usable if Babylon preparation failed.
+    const native = this.prepareFailed ? this.context : undefined;
+    const output = engine ?? native;
+    if (this.disposed || !output || this.contextTransition || output.state === 'closed') return;
     const active = this.active;
     if (active) {
       // Babylon 9.35 caches resumeAsync's promise until statechange -> running.
       // Calling it while already running leaves a fulfilled cache, preventing the
       // next real resume after suspend. Ordinary movement keydowns must be no-ops.
-      if (engine.state === 'running') {
+      if (output.state === 'running') {
         this.unlockedOnce = true;
         return;
       }
       if (!this.unlockRequested && !this.unlockedOnce) return;
-    } else if (engine.state === 'suspended') return;
+    } else if (output.state === 'suspended') return;
 
     // A delayed pause must finish before focus returning may resume, and vice versa.
     // Mute and voice disposal are immediate; this only orders native context work.
-    const transition = active ? engine.unlockAsync() : engine.pauseAsync();
+    const transition = active
+      ? (engine?.unlockAsync() ?? native!.resume())
+      : (engine?.pauseAsync() ?? native!.suspend());
     this.contextTransition = transition;
     void transition
       .then(
         () => {
-          if (engine.state === 'running') this.unlockedOnce = true;
+          if (output.state === 'running') this.unlockedOnce = true;
         },
         () => {
           this.errors++;

@@ -13,16 +13,17 @@ export function createSpatialVoiceBus(
       excess <= 0 ? x : Math.sign(x) * (knee + (1 - knee) * Math.tanh(excess / (1 - knee)));
   }
   const input = new GainNode(ctx, { gain: 0.5 });
-  // A single mild shelf keeps the mono fold-down within 3 dB on pink noise without
-  // normalizing individual directions or changing interaural level differences.
-  const normalTreble = -1;
+  // The native frontal HRTF rolls off bass. A common shelf preserves the level of both
+  // full-band and Opus-filtered pink noise without altering interaural level differences.
+  const bass = new BiquadFilterNode(ctx, { type: 'lowshelf', frequency: 90, gain: 8 });
+  const normalTreble = 0;
   const treble = new BiquadFilterNode(ctx, {
     type: 'highshelf',
     frequency: 4000,
     gain: normalTreble,
   });
   const limiter = new WaveShaperNode(ctx, { curve });
-  input.connect(treble).connect(limiter).connect(destination);
+  input.connect(bass).connect(treble).connect(limiter).connect(destination);
   return {
     input,
     // Native HRTF delay changes can produce a short high-frequency impulse even when
@@ -39,6 +40,7 @@ export function createSpatialVoiceBus(
     },
     close() {
       input.disconnect();
+      bass.disconnect();
       treble.disconnect();
       limiter.disconnect();
     },

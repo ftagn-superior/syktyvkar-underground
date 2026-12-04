@@ -470,6 +470,7 @@ export class LiveStaticPlacement {
           request.operationId,
           this.epoch,
           {
+            baseDirectory: current.directory,
             beforeSnapshot: before,
             beforeManifest: current.manifest,
             owner,

@@ -3,6 +3,7 @@ import type { StaticObjectInstance, WorldLayoutSnapshot, WorldManifest } from '@
 import type { PublicationStage } from '@su/world-release';
 import type { StaticLayoutGeometryDelta } from './release.js';
 export interface StaticPreparationContext {
+  baseDirectory?: string;
   beforeSnapshot: WorldLayoutSnapshot;
   beforeManifest: WorldManifest;
   owner: StaticObjectInstance;
@@ -16,6 +17,8 @@ export interface PreparationJob {
   snapshot: WorldLayoutSnapshot;
   stagingDirectory: string;
   change?: StaticPreparationContext;
+  baseDirectory?: string;
+  beforeMapVersion?: string;
 }
 export interface WorkerProfile {
   mode: 'full' | 'incremental';

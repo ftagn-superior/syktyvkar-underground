@@ -1,4 +1,5 @@
-import { copyFile, link, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { copyFile, link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { WorldManifest } from '@su/contracts';
 import { hash, type WorldPublication } from './publication.js';
@@ -107,16 +108,26 @@ export async function writeWorldPublication(
   }
   if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 16)
     throw new Error('Publication write concurrency must be between 1 and 16');
+  const suffix = '.' + randomUUID() + '.tmp';
+  const replace = async (file: string, bytes: string | Uint8Array) => {
+    const tmp = file + suffix;
+    try {
+      await writeFile(tmp, bytes);
+      await rename(tmp, file);
+    } catch (error) {
+      await rm(tmp, { force: true });
+      throw error;
+    }
+  };
   await mkdir(directory, { recursive: true });
   await drain([...publication.payloads], concurrency, async ([p, bytes]) => {
     const file = resolve(directory, p);
     await mkdir(dirname(file), { recursive: true });
-    const tmp = file + '.tmp';
-    await writeFile(tmp, bytes);
-    await rename(tmp, file);
+    await replace(file, bytes);
   });
-  const tmp = resolve(directory, '.manifest.tmp');
-  await writeFile(tmp, JSON.stringify(publication.manifest, null, 2) + '\n');
-  await rename(tmp, resolve(directory, 'manifest.json'));
+  await replace(
+    resolve(directory, 'manifest.json'),
+    JSON.stringify(publication.manifest, null, 2) + '\n',
+  );
   return publication.manifest;
 }

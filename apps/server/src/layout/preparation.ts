@@ -74,6 +74,8 @@ export class LayoutPreparation {
       assetReleaseVersion: this.assetReleaseVersion,
       snapshot,
       stagingDirectory,
+      baseDirectory: change?.baseDirectory,
+      beforeMapVersion: change?.beforeManifest.mapVersion,
       change,
     };
     try {

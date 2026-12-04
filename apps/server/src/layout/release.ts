@@ -5,6 +5,7 @@ import {
   type VisualSource,
   type PreparedGraphics,
 } from '@su/visual-build';
+import { isDeepStrictEqual } from 'node:util';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
@@ -20,7 +21,8 @@ import {
 } from '@su/contracts';
 import {
   authoringMetadata,
-  createWorldPublication,
+  PublicationState,
+  type WorldPublication,
   WorldPublicationContentLimitError,
   hash,
   PRIVATE_TERRAIN_MAX_BYTES,
@@ -134,8 +136,14 @@ export function terrainSupportId(worldId: string, ownerId: string, role: string)
   return `support-${hash(canonicalJson({ worldId, ownerId, role }))}`;
 }
 /** Offline callers re-read source files, while a worker can pin one verified release. */
-export function createLayoutPublication(release: AuthoringRelease, snapshot: WorldLayoutSnapshot) {
-  return prepareLayoutPublication(release, snapshot, () => readCompiledLayoutAssets(release));
+export async function createLayoutPublication(
+  release: AuthoringRelease,
+  snapshot: WorldLayoutSnapshot,
+) {
+  const { world, publication, hash } = await prepareLayoutPublication(release, snapshot, () =>
+    readCompiledLayoutAssets(release),
+  );
+  return { world, publication, hash };
 }
 type StageCheckpoint = (stage: PublicationStage | 'supportsMs') => void;
 type CachedSupport = {
@@ -143,6 +151,15 @@ type CachedSupport = {
   rule: NonNullable<ReturnType<typeof selectSupportRule>>;
   assets: { compiled: CompiledWorldAsset; visual: ReturnType<typeof visualTemplate> }[];
 };
+export interface PublishedLayout {
+  snapshot: WorldLayoutSnapshot;
+  world: WorldDefinition;
+  hash: string;
+  state: PublicationState;
+  publication: WorldPublication;
+  visualDerived: Record<string, ReturnType<typeof visualTemplate>>;
+}
+type LiveChange = { base: PublishedLayout; owner: StaticObjectInstance; ids: ReadonlySet<string> };
 export function createReleaseLayoutPublisher(
   release: AuthoringRelease,
   graphics?: PreparedGraphics,
@@ -151,7 +168,7 @@ export function createReleaseLayoutPublisher(
   const graphicsBuilder = new VisualGroupBuilder();
   if (graphics) graphicsBuilder.seed(graphics.graphics, graphics.payloads);
   const supportCache = new Map<string, CachedSupport>();
-  return (snapshot: WorldLayoutSnapshot, onStage?: StageCheckpoint) =>
+  return (snapshot: WorldLayoutSnapshot, onStage?: StageCheckpoint, change?: LiveChange) =>
     prepareLayoutPublication(
       release,
       snapshot,
@@ -159,6 +176,7 @@ export function createReleaseLayoutPublisher(
       graphicsBuilder,
       supportCache,
       onStage,
+      change,
     );
 }
 async function prepareLayoutPublication(
@@ -168,7 +186,8 @@ async function prepareLayoutPublication(
   graphicsBuilder = new VisualGroupBuilder(),
   supportCache = new Map<string, CachedSupport>(),
   onStage?: StageCheckpoint,
-) {
+  change?: LiveChange,
+): Promise<PublishedLayout> {
   if (
     snapshot.formatVersion !== 1 ||
     !Array.isArray(snapshot.instances) ||
@@ -185,11 +204,23 @@ async function prepareLayoutPublication(
     ...release.definition.entities.map((i) => i.entityId),
   ]);
   const ids = new Set<string>();
+  const prior = change && new Map(change.base.snapshot.instances.map((i) => [i.entityId, i]));
+  const edited = change?.owner.entityId;
+  // A reused map may have the same visible geometry but different disabled rows.
+  // Only the validated records of this exact base may skip placement validation.
+  if (change && snapshot.revision !== change.base.snapshot.revision + 1)
+    throw new Error('Incremental snapshot revision mismatch');
   const editableAssets = new Set(editableStaticAssetIds(release));
   for (const instance of snapshot.instances) {
     if (reserved.has(instance.entityId) || ids.has(instance.entityId))
       throw new Error(`Reserved/duplicate static ID: ${instance.entityId}`);
     ids.add(instance.entityId);
+    if (prior && instance.entityId !== edited) {
+      if (!isDeepStrictEqual(prior.get(instance.entityId), instance))
+        throw new Error('Unlisted snapshot change: ' + instance.entityId);
+      prior.delete(instance.entityId);
+      continue;
+    }
     if (
       !Number.isSafeInteger(instance.instanceRevision) ||
       instance.instanceRevision < 1 ||
@@ -207,45 +238,58 @@ async function prepareLayoutPublication(
     if (!editableAssets.has(instance.assetId))
       throw new Error(`Unknown static asset: ${instance.assetId}`);
   }
+  if (prior) {
+    prior.delete(edited!);
+    if (prior.size) throw new Error('Unlisted snapshot removal');
+  }
   if (
     snapshot.worldId !== release.definition.worldId ||
     snapshot.assetReleaseVersion !== release.metadata.assetReleaseVersion
   )
     throw new Error('Layout belongs to a different world or asset release');
-  const instances = snapshot.instances.map(({ instanceRevision: _r, enabled: _e, ...i }) => i);
+  const ownersToBuild = change
+    ? snapshot.instances.filter((i) => i.entityId === edited)
+    : snapshot.instances;
+  const instances = ownersToBuild.map(({ instanceRevision: _r, enabled: _e, ...i }) => i);
   // Disabled records must still have valid references, transforms and containing world bounds.
-  if (
-    release.definition.buildings.filter((i) => reserved.has(i.entityId)).length + instances.length >
-    10_000
-  )
+  if (release.metadata.fixedInstanceIds.length + snapshot.instances.length > 10_000)
     throw new WorldPublicationContentLimitError('world building references');
+  const retained = change
+    ? change.base.world.buildings.filter((i) => !change.ids.has(i.entityId))
+    : release.definition.buildings.filter((i) => reserved.has(i.entityId));
   validateWorldBuildingPlacements({
     ...release.definition,
-    buildings: [
-      ...release.definition.buildings.filter((i) => reserved.has(i.entityId)),
-      ...instances,
-    ],
+    buildings: change ? instances : [...retained, ...instances],
   });
   onStage?.('validateMs');
   const world = {
     ...release.definition,
-    buildingAssets: { ...release.definition.buildingAssets },
-    buildings: [
-      ...release.definition.buildings.filter((i) => reserved.has(i.entityId)),
-      ...instances.filter((_, index) => snapshot.instances[index].enabled),
-    ],
+    buildingAssets: { ...(change?.base.world.buildingAssets ?? release.definition.buildingAssets) },
+    buildings: [...retained, ...instances.filter((_, n) => ownersToBuild[n].enabled)],
   };
-  const assets = { ...(await compiledAssets()) };
+  const assets = { ...(change?.base.state.compiled ?? (await compiledAssets())) };
   onStage?.('assetsMs');
-  const visualDerived: Record<string, ReturnType<typeof visualTemplate>> = {};
-  const generatedSupports: Record<string, { ownerId: string; role: string }> = {};
+  const visualDerived: PublishedLayout['visualDerived'] = { ...change?.base.visualDerived };
+  const generatedSupports: NonNullable<WorldPublication['manifest']['generatedSupports']> = {
+    ...change?.base.publication.manifest.generatedSupports,
+  };
+  if (change) {
+    if (generatedSupports[edited!]) throw new Error('Reserved generated owner ID');
+    for (const id of change.ids) {
+      if (generatedSupports[id]?.ownerId !== edited) continue;
+      delete generatedSupports[id];
+      delete assets[id];
+      delete world.buildingAssets[id];
+      delete visualDerived[id];
+    }
+  }
   const nextSupportCache = new Map<string, CachedSupport>();
   // Start from the immutable authored release every time. Dynamic supports are
   // never source buildings, DB rows or editable catalog entries, so disabling,
   // deleting or changing a model cannot retain an earlier generated resource.
   if (release.terrain?.formatVersion === 2) {
     const usedIds = new Set([...reserved, ...ids, ...Object.keys(assets)]);
-    const owners = snapshot.instances
+    const owners = ownersToBuild
       .filter((instance) => instance.enabled)
       .slice()
       .sort((a, b) => (a.entityId < b.entityId ? -1 : a.entityId > b.entityId ? 1 : 0));
@@ -321,20 +365,45 @@ async function prepareLayoutPublication(
         release.visual,
         release.metadata.visual!.sha256,
         visualDerived,
+        change?.base.publication.manifest.graphics
+          ? {
+              ids: change.ids,
+              base: {
+                graphics: change.base.publication.manifest.graphics,
+                payloads: change.base.publication.payloads,
+              },
+            }
+          : undefined,
       )
     : undefined;
   onStage?.('graphicsMs');
-  const publication = createWorldPublication(world, release.manifest.grid, assets, {
+  const options = {
     onStage,
     physicsPacks,
     graphics,
-    ...(Object.keys(generatedSupports).length ? { generatedSupports } : {}),
-  });
+    ...(Object.keys(generatedSupports).length
+      ? {
+          generatedSupports: change
+            ? Object.fromEntries(
+                Object.entries(generatedSupports).sort(([, a], [, b]) =>
+                  a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0,
+                ),
+              )
+            : generatedSupports,
+        }
+      : {}),
+  };
+  const state = change
+    ? change.base.state.applyChange(world, assets, change.ids, options)
+    : PublicationState.build(world, release.manifest.grid, assets, options);
   supportCache.clear();
   for (const [id, value] of nextSupportCache) supportCache.set(id, value);
   return {
     world,
-    publication,
+    snapshot,
+    state,
+    visualDerived,
+    publication: state.publication,
     hash: layoutHash(snapshot),
   };
 }

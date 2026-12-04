@@ -7,12 +7,14 @@ export type AudioSettings = {
   volume: number;
   worldVolume: number;
   uiVolume: number;
+  voiceVolume: number;
 };
 export const DEFAULT_AUDIO_SETTINGS: Readonly<AudioSettings> = {
   muted: false,
   volume: 0.7,
   worldVolume: 0.8,
   uiVolume: 0.8,
+  voiceVolume: 0.8,
 };
 export const MAX_WORLD_VOICES = 16;
 export const MAX_UI_VOICES = 4;
@@ -75,6 +77,7 @@ export function sanitizeSettings(
     muted: typeof input.muted === 'boolean' ? input.muted : previous.muted,
     volume: clampUnit(input.volume, previous.volume),
     worldVolume: clampUnit(input.worldVolume, previous.worldVolume),
+    voiceVolume: clampUnit(input.voiceVolume, previous.voiceVolume),
     uiVolume: clampUnit(input.uiVolume, previous.uiVolume),
   };
 }

@@ -52,6 +52,7 @@ export function buildRoomFrame(
       color: player.color,
       skinId: resolveAvatarSkinId(player.skinId),
       connected: player.connected,
+      voiceActive: player.voiceActive,
       motionRevision,
       motionEnabled: false,
     };

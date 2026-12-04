@@ -48,10 +48,17 @@ describe('audio policies', () => {
         volume: 1,
         worldVolume: 0,
         uiVolume: 0.8,
+        voiceVolume: 0.8,
         muted: false,
       },
     );
-    const previous = { volume: 0.4, worldVolume: 0.3, uiVolume: 0.2, muted: true };
+    const previous = {
+      volume: 0.4,
+      worldVolume: 0.3,
+      uiVolume: 0.2,
+      voiceVolume: 0.6,
+      muted: true,
+    };
     expect(sanitizeSettings({ muted: false }, previous)).toEqual({ ...previous, muted: false });
     expect(sanitizeSettings(null, previous)).toEqual(previous);
   });

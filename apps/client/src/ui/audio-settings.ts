@@ -9,6 +9,7 @@ export class AudioSettings {
     ['audio-volume', 'volume'],
     ['audio-world-volume', 'worldVolume'],
     ['audio-ui-volume', 'uiVolume'],
+    ['audio-voice-volume', 'voiceVolume'],
   ] as const;
 
   constructor(private readonly audio: GameAudio) {

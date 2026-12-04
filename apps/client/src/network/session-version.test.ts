@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import type { WorldInfo } from '@su/contracts';
 import { CLIENT_CATALOG_VERSIONS } from '../presentation/catalog-versions';
 
-// v27 adds the room clock phase after v26's explicit bus platforms/directions.
+// v28 adds the replicated microphone indicator to the v27 world state.
 // Earlier releases stop before resource loads or reservation.
 const { reserve, legacy } = vi.hoisted(() => ({ reserve: vi.fn(), legacy: { protocol: 16 } }));
 vi.mock('@su/contracts', async (original) => ({
@@ -23,8 +23,8 @@ import { GameSession } from './session';
 
 const current: WorldInfo = {
   roomId: 'new-room',
-  worldEpoch: 'server-clock-27',
-  protocolVersion: 27,
+  worldEpoch: 'server-voice-28',
+  protocolVersion: 28,
   catalogVersions: { ...CLIENT_CATALOG_VERSIONS },
   assetReleaseVersion: 'a'.repeat(64),
   layoutRevision: 2,
@@ -41,7 +41,7 @@ let onNotice: Mock<(message: string) => void>;
 let fetchWorld: ReturnType<typeof vi.fn>;
 beforeEach(async () => {
   const actual = await vi.importActual<typeof import('@su/contracts')>('@su/contracts');
-  expect(actual.PROTOCOL_VERSION).toBe(27);
+  expect(actual.PROTOCOL_VERSION).toBe(28);
   reserve.mockClear();
   vi.stubGlobal('location', new URL('http://localhost/'));
   vi.stubGlobal('document', { hidden: false });
@@ -62,39 +62,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe.each([16, 26])(
-  'legacy v%i tab discovering protocol v27',
-  (version) => {
-    beforeEach(() => {
-      legacy.protocol = version;
-    });
-    it('requires reload before initial manifest/catalog download or room reservation', async () => {
-      await expect(instance.load()).rejects.toThrow('VERSION_MISMATCH');
-      expect(instance.reloadRequired).toBe(true);
-      expect(fetchWorld).toHaveBeenCalledTimes(1);
-      expect(fetchWorld.mock.calls[0][0]).toBe('/api/world');
-      expect(reserve).not.toHaveBeenCalled();
-    });
-    it('requires reload on discovery refresh even when map geometry is unchanged', async () => {
-      instance.info = { ...current, protocolVersion: version };
-      instance.state = 'ready';
-      await expect(instance.refreshPublication()).rejects.toThrow('VERSION_MISMATCH');
-      expect(instance.reloadRequired).toBe(true);
-      expect(fetchWorld).toHaveBeenCalledTimes(1);
-      expect(reserve).not.toHaveBeenCalled();
-    });
-    it('stops recovery after the new server epoch and tells the legacy player to reload', async () => {
-      instance.info = { ...current, protocolVersion: version, worldEpoch: `old-${version}` };
-      instance.state = 'reconnecting';
-      (instance as unknown as { connection: { beginRecovery(): void } }).connection.beginRecovery();
-      await vi.waitFor(() => expect(instance.state).toBe('ready'));
-      expect(instance.reloadRequired).toBe(true);
-      expect(onState).toHaveBeenLastCalledWith('ready', undefined);
-      expect(onNotice).toHaveBeenCalledWith(expect.stringContaining('Перезагрузите страницу'));
-      expect(reserve).not.toHaveBeenCalled();
-    });
-  },
-);
+describe.each([16, 26, 27])('legacy v%i tab discovering protocol v28', (version) => {
+  beforeEach(() => {
+    legacy.protocol = version;
+  });
+  it('requires reload before initial manifest/catalog download or room reservation', async () => {
+    await expect(instance.load()).rejects.toThrow('VERSION_MISMATCH');
+    expect(instance.reloadRequired).toBe(true);
+    expect(fetchWorld).toHaveBeenCalledTimes(1);
+    expect(fetchWorld.mock.calls[0][0]).toBe('/api/world');
+    expect(reserve).not.toHaveBeenCalled();
+  });
+  it('requires reload on discovery refresh even when map geometry is unchanged', async () => {
+    instance.info = { ...current, protocolVersion: version };
+    instance.state = 'ready';
+    await expect(instance.refreshPublication()).rejects.toThrow('VERSION_MISMATCH');
+    expect(instance.reloadRequired).toBe(true);
+    expect(fetchWorld).toHaveBeenCalledTimes(1);
+    expect(reserve).not.toHaveBeenCalled();
+  });
+  it('stops recovery after the new server epoch and tells the legacy player to reload', async () => {
+    instance.info = { ...current, protocolVersion: version, worldEpoch: `old-${version}` };
+    instance.state = 'reconnecting';
+    (instance as unknown as { connection: { beginRecovery(): void } }).connection.beginRecovery();
+    await vi.waitFor(() => expect(instance.state).toBe('ready'));
+    expect(instance.reloadRequired).toBe(true);
+    expect(onState).toHaveBeenLastCalledWith('ready', undefined);
+    expect(onNotice).toHaveBeenCalledWith(expect.stringContaining('Перезагрузите страницу'));
+    expect(reserve).not.toHaveBeenCalled();
+  });
+});
 
 describe.each([
   { name: 'missing map', versions: undefined },

@@ -18,6 +18,7 @@ interface Appearance {
   name?: string;
   color?: string;
   connected?: boolean;
+  voiceActive?: boolean;
   reaction?: DisplayReaction;
   chat?: DisplayChat;
 }

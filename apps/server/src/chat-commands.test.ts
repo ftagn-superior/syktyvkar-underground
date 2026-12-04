@@ -148,6 +148,13 @@ describe('chat commands', () => {
       expect(admin(text)).toMatchObject({ kind: 'invalid' });
   });
 
+  it.each(['mute', 'unmute'])('restricts /%s to admins and requires one player', (kind) => {
+    expect(admin('/' + kind + ' @"Гость 2"')).toEqual({ kind, target: 'Гость 2' });
+    expect(admin('/' + kind)).toMatchObject({ code: 'INVALID_INPUT' });
+    expect(parseChatCommand('/' + kind + ' @Игрок', 'player')).toMatchObject({
+      code: 'UNKNOWN_COMMAND',
+    });
+  });
   it('parses /speed targets and multipliers as integer percent', () => {
     expect(admin('/speed')).toEqual({ kind: 'speed' });
     expect(admin('/speed --set 2')).toEqual({ kind: 'speed', percent: 200 });
@@ -260,6 +267,8 @@ describe('chat commands', () => {
     expect(help.commands.map((command) => command.name)).toEqual([
       'time',
       'weather',
+      'mute',
+      'unmute',
       'speed',
       'give',
       'place',

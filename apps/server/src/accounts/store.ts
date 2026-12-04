@@ -15,12 +15,14 @@ export interface Identity {
 }
 export interface AuthenticatedAccount extends AccountView {
   isAdmin: boolean;
+  voiceMuted: boolean;
   authSessionId: string;
   expiresAt: number;
 }
 interface AccountRow {
   account_id: string;
   is_admin: boolean;
+  voice_muted: boolean;
   display_name: string;
   color_id: PlayerProfile['colorId'];
   skin_id: string;
@@ -31,6 +33,7 @@ interface AccountRow {
 const projection = (row: AccountRow): AuthenticatedAccount => ({
   accountId: row.account_id,
   isAdmin: row.is_admin,
+  voiceMuted: row.voice_muted,
   authSessionId: row.session_id,
   expiresAt: row.expires_at.getTime(),
   profile: {
@@ -86,7 +89,7 @@ export class AccountStore {
         [sessionId, accountId, hashToken(token), new Date(Date.now() + SESSION_LIFETIME_MS)],
       );
       const result = await client.query<AccountRow>(
-        `SELECT p.*,a.is_admin,s.id AS session_id,s.expires_at FROM player_profiles p
+        `SELECT p.*,a.is_admin,a.voice_muted,s.id AS session_id,s.expires_at FROM player_profiles p
         JOIN accounts a ON a.id=p.account_id
         JOIN auth_sessions s ON s.account_id=p.account_id WHERE s.id=$1`,
         [sessionId],
@@ -105,12 +108,19 @@ export class AccountStore {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return;
     return this.findSession('s.token_hash', hashToken(token));
   }
+  async setVoiceMuted(accountId: string, muted: boolean): Promise<void> {
+    const result = await this.pool.query('UPDATE accounts SET voice_muted=$2 WHERE id=$1', [
+      accountId,
+      muted,
+    ]);
+    if (!result.rowCount) throw Error('Account no longer exists');
+  }
   async sessionById(id: string): Promise<AuthenticatedAccount | undefined> {
     return this.findSession('s.id', id);
   }
   private async findSession(column: 's.id' | 's.token_hash', value: string) {
     const result = await this.pool.query<AccountRow>(
-      `SELECT p.*,a.is_admin,s.id AS session_id,s.expires_at FROM auth_sessions s
+      `SELECT p.*,a.is_admin,a.voice_muted,s.id AS session_id,s.expires_at FROM auth_sessions s
       JOIN accounts a ON a.id=s.account_id
       JOIN player_profiles p ON p.account_id=s.account_id
       WHERE ${column}=$1 AND s.revoked_at IS NULL AND s.expires_at>now()`,

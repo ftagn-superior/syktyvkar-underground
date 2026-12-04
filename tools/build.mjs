@@ -35,7 +35,7 @@ await bundle({
     __SU_REACTION_CATALOG_VERSION__: JSON.stringify(reactions.version),
     __SU_BUILD_INFO__: JSON.stringify(buildIdentity()),
   },
-  external: ['bufferutil', 'utf-8-validate', 'msgpackr-extract'],
+  external: ['bufferutil', 'utf-8-validate', 'msgpackr-extract', 'mediasoup'],
   banner: {
     js: "import { createRequire as createBundleRequire } from 'node:module'; const require = createBundleRequire(import.meta.url);",
   },

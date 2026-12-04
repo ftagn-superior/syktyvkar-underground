@@ -49,6 +49,7 @@ describe('audio policies', () => {
         worldVolume: 0,
         uiVolume: 0.8,
         voiceVolume: 0.8,
+        spatialVoice: true,
         muted: false,
       },
     );
@@ -57,6 +58,7 @@ describe('audio policies', () => {
       worldVolume: 0.3,
       uiVolume: 0.2,
       voiceVolume: 0.6,
+      spatialVoice: false,
       muted: true,
     };
     expect(sanitizeSettings({ muted: false }, previous)).toEqual({ ...previous, muted: false });

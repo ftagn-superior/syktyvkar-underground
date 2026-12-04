@@ -8,6 +8,7 @@ export type AudioSettings = {
   worldVolume: number;
   uiVolume: number;
   voiceVolume: number;
+  spatialVoice: boolean;
 };
 export const DEFAULT_AUDIO_SETTINGS: Readonly<AudioSettings> = {
   muted: false,
@@ -15,6 +16,7 @@ export const DEFAULT_AUDIO_SETTINGS: Readonly<AudioSettings> = {
   worldVolume: 0.8,
   uiVolume: 0.8,
   voiceVolume: 0.8,
+  spatialVoice: true,
 };
 export const MAX_WORLD_VOICES = 16;
 export const MAX_UI_VOICES = 4;
@@ -78,6 +80,8 @@ export function sanitizeSettings(
     volume: clampUnit(input.volume, previous.volume),
     worldVolume: clampUnit(input.worldVolume, previous.worldVolume),
     voiceVolume: clampUnit(input.voiceVolume, previous.voiceVolume),
+    spatialVoice:
+      typeof input.spatialVoice === 'boolean' ? input.spatialVoice : previous.spatialVoice,
     uiVolume: clampUnit(input.uiVolume, previous.uiVolume),
   };
 }

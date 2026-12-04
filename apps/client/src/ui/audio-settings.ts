@@ -2,6 +2,7 @@ import type { GameAudio } from '../audio/game-audio';
 
 export class AudioSettings {
   private readonly controller = new AbortController();
+  private readonly spatial = document.getElementById('audio-spatial-voice') as HTMLInputElement;
   private readonly buttons = ['audio-toggle', 'audio-lobby-toggle'].map(
     (id) => document.getElementById(id) as HTMLButtonElement,
   );
@@ -14,6 +15,15 @@ export class AudioSettings {
 
   constructor(private readonly audio: GameAudio) {
     const options = { signal: this.controller.signal };
+    this.spatial.addEventListener(
+      'change',
+      () => {
+        audio.updateSettings({ spatialVoice: this.spatial.checked });
+        audio.unlock();
+        this.render();
+      },
+      options,
+    );
     for (const button of this.buttons)
       button.addEventListener(
         'click',
@@ -46,6 +56,7 @@ export class AudioSettings {
 
   private render(): void {
     const settings = this.audio.settings;
+    this.spatial.checked = settings.spatialVoice;
     for (const button of this.buttons) {
       button.textContent = settings.muted ? 'Звук выключен' : 'Звук включён';
       button.setAttribute('aria-pressed', String(!settings.muted));

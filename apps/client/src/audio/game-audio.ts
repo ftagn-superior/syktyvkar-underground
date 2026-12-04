@@ -51,6 +51,14 @@ export class GameAudio {
   get voiceListener() {
     return this.listener;
   }
+  voiceSpatial() {
+    if (!this.listenerApplied || !this.listener || !this.engine || this.prepareFailed) return;
+    return {
+      listener: this.listener,
+      cameraAngle: this.cameraAngle,
+      ramp: this.context?.listener.positionX ? this.engine.parameterRampDuration : 0,
+    };
+  }
   get voiceVolume() {
     const s = this.currentSettings;
     return this.active && !s.muted ? s.voiceVolume * s.volume : 0;
@@ -60,6 +68,8 @@ export class GameAudio {
   private voices: Voice[] = [];
   private currentSettings: AudioSettings = { ...DEFAULT_AUDIO_SETTINGS };
   private listener?: Vec3;
+  private listenerApplied = false;
+  private prepareFailed = false;
   private cameraAngle = Math.PI / 4;
   private active = true;
   private disposed = false;
@@ -85,6 +95,8 @@ export class GameAudio {
       /* Storage can be unavailable; sound preferences remain session-local. */
     }
     void this.prepare().catch(() => {
+      this.prepareFailed = true;
+      this.reconcileContext();
       this.errors++;
       this.ready = true;
     });
@@ -130,6 +142,7 @@ export class GameAudio {
     if (!validPosition(position)) {
       if (this.listener) this.stopWorld();
       this.listener = undefined;
+      this.listenerApplied = false;
       return;
     }
     this.listener = { ...position };
@@ -338,6 +351,14 @@ export class GameAudio {
 
   private reconcileContext(): void {
     const engine = this.engine;
+    if (!engine && this.prepareFailed && this.context && !this.disposed) {
+      // Voice still uses the native context when Babylon preparation fails.
+      if (this.active && this.unlockRequested && this.context.state === 'suspended')
+        void this.context.resume().catch(() => {});
+      if (!this.active && this.context.state === 'running')
+        void this.context.suspend().catch(() => {});
+      return;
+    }
     if (this.disposed || !engine || this.contextTransition || engine.state === 'closed') return;
     const active = this.active;
     if (active) {
@@ -450,10 +471,12 @@ export class GameAudio {
   }
 
   private updateListener(): void {
+    this.listenerApplied = false;
     if (!this.engine || !this.listener) return;
     this.engine.listener.position.set(this.listener.x, this.listener.y, this.listener.z);
     this.engine.listener.rotation.set(0, listenerYaw(this.cameraAngle), 0);
     this.engine.listener.update();
+    this.listenerApplied = true;
   }
 
   private applyVolume(): void {

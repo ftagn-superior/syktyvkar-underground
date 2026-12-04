@@ -232,7 +232,7 @@ for (const clients of clientCounts) {
     }
     if (city && release.manifest.graphics)
       assert.equal(run.coldWorker?.ok, true, 'Cold worker warmup');
-    run.postgres = (await fixture.pool.query('SHOW server_version')).rows[0].server_version;
+    run.databaseVersion = (await fixture.pool.query('SHOW server_version')).rows[0].server_version;
     fixture.config.publicOrigin = app.url;
     if (process.env.SU_LAYOUT_PROFILE_REQUIRE_TERRAIN === 'true')
       assert.equal(
@@ -385,7 +385,7 @@ for (const clients of clientCounts) {
       });
       if (joinOnly) {
         joins.at(-1).renderer = await page.evaluate(
-          () => (window as any).__SU_DEBUG__.snapshot().rendering?.renderer,
+          () => (window as any).__SU_DEBUG__.report().rendering.renderer,
         );
         await context.close();
         pages.pop();
@@ -418,7 +418,6 @@ for (const clients of clientCounts) {
       observer = pages[1];
     await observer.bringToFront();
     await observer.locator('#world').focus();
-    run.databaseVersion = (await fixture.pool.query('show server_version')).rows[0].server_version;
     movement = (async () => {
       const origin = run.before[1].session.authoritative.position as Vec3;
       const right = screenMovement(1, 0, run.before[1].rendering.camera.azimuth);
@@ -760,6 +759,7 @@ for (const clients of clientCounts) {
                   )
                   .map((r) => ({
                     url: r.name,
+                    transferSize: r.transferSize,
                     encoded: r.encodedBodySize,
                     decoded: r.decodedBodySize,
                   })),
@@ -779,8 +779,12 @@ for (const clients of clientCounts) {
               const manifest = items.filter((r) =>
                 /\/(manifest\.json|parts\/[a-f0-9]{64}\.(?:json|pack))$/.test(r.url),
               );
-              values[role + '.manifestWireBytes'] = manifest.reduce((sum, r) => sum + r.encoded, 0);
-              values[role + '.operationWireBytes'] = items.reduce((sum, r) => sum + r.encoded, 0);
+              // A memory/disk cache hit still has a representation size in Resource Timing.
+              const wireBytes = (rows: typeof items) =>
+                rows.reduce((sum, r) => sum + (r.transferSize === 0 ? 0 : r.encoded), 0);
+              values[role + '.manifestBodyBytes'] = manifest.reduce((sum, r) => sum + r.encoded, 0);
+              values[role + '.manifestWireBytes'] = wireBytes(manifest);
+              values[role + '.operationWireBytes'] = wireBytes(items);
               return { role, items };
             }),
         ),
@@ -801,7 +805,11 @@ for (const clients of clientCounts) {
             const responses = client.items.filter((r) =>
               /\/(manifest\.json|parts\/[a-f0-9]{64}\.json)$/.test(r.url),
             );
-            assert.ok(responses.length > 0);
+            assert.equal(
+              new Set(responses.map((r) => r.url)).size,
+              1 + (metrics as typeof metrics & { changedParts: number }).changedParts,
+              'The transfer window includes the root and every changed part',
+            );
             assert.ok(
               responses.every((r) => ['br', 'gzip'].includes(r.contentEncoding ?? '')),
               'Compression available at notification',

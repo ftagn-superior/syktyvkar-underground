@@ -41,19 +41,21 @@ export function expectedStaticChange(
       );
   }
   const allowed = new Set([owner.entityId, ...derived]);
-  const protectedWorld = ({
-    buildings,
-    buildingAssets: _assets,
-    ...header
-  }: typeof candidate.world) => ({
-    ...header,
+  const protectedWorld = ({ buildings, buildingAssets: _assets, ...header }: WorldDefinition) => ({
+    header,
     buildings: buildings
-      .filter((b) => !allowed.has(b.entityId))
+      .filter((i) => !allowed.has(i.entityId))
       .sort((a, b) => a.entityId.localeCompare(b.entityId)),
   });
+  const priorWorld = protectedWorld(before.definition),
+    nextWorld = protectedWorld(candidate.world);
   if (
-    canonicalJson(protectedWorld(before.definition)) !==
-    canonicalJson(protectedWorld(candidate.world))
+    canonicalJson(priorWorld.header) !== canonicalJson(nextWorld.header) ||
+    priorWorld.buildings.length !== nextWorld.buildings.length ||
+    priorWorld.buildings.some((building, index) => {
+      const nextBuilding = nextWorld.buildings[index];
+      return building !== nextBuilding && canonicalJson(building) !== canonicalJson(nextBuilding);
+    })
   )
     return false;
   const next = candidate.publication.manifest;

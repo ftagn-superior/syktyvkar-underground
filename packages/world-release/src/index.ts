@@ -1,6 +1,14 @@
 export * from './model-catalog.js';
 export * from './static-asset-remap.js';
-export * from './publication.js';
+export {
+  hash,
+  jsonBytes,
+  WorldPublicationContentLimitError,
+  type WorldPublication,
+  type WorldPublicationOptions,
+  type PublicationStage,
+  type CompiledWorldAsset,
+} from './publication.js';
 export { PublicationState, createWorldPublication } from './incremental.js';
 import { mkdir, writeFile, rename, readFile, readdir, unlink, rmdir } from 'node:fs/promises';
 import { resolve } from 'node:path';

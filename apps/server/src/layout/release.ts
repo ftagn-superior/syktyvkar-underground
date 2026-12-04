@@ -159,7 +159,12 @@ export interface PublishedLayout {
   publication: WorldPublication;
   visualDerived: Record<string, ReturnType<typeof visualTemplate>>;
 }
-type LiveChange = { base: PublishedLayout; owner: StaticObjectInstance; ids: ReadonlySet<string> };
+type LiveChange = {
+  base: PublishedLayout;
+  owner: StaticObjectInstance;
+  ids: ReadonlySet<string>;
+  reuse?: PublishedLayout;
+};
 export function createReleaseLayoutPublisher(
   release: AuthoringRelease,
   graphics?: PreparedGraphics,
@@ -262,6 +267,16 @@ async function prepareLayoutPublication(
     buildings: change ? instances : [...retained, ...instances],
   });
   onStage?.('validateMs');
+  const nextHash = layoutHash(snapshot);
+  onStage?.('manifestMs');
+  const reuse = change?.reuse;
+  if (reuse?.hash === nextHash) {
+    // layoutHash includes the sealed release and every active pose. Disabled
+    // records were validated above and must not reserve a generated ID either.
+    if (Object.keys(reuse.publication.manifest.generatedSupports ?? {}).some((id) => ids.has(id)))
+      throw new Error('Reserved/duplicate terrain support ID');
+    return { ...reuse, snapshot };
+  }
   const world = {
     ...release.definition,
     buildingAssets: { ...(change?.base.world.buildingAssets ?? release.definition.buildingAssets) },
@@ -404,7 +419,7 @@ async function prepareLayoutPublication(
     state,
     visualDerived,
     publication: state.publication,
-    hash: layoutHash(snapshot),
+    hash: nextHash,
   };
 }
 
@@ -453,6 +468,7 @@ export function applyPreparedLayoutDelta(
   current: WorldDefinition,
   delta: StaticLayoutGeometryDelta,
 ): WorldDefinition {
+  const priorBuildings = new Map(current.buildings.map((i) => [i.entityId, i]));
   const fixed = new Set(release.metadata.fixedInstanceIds);
   const owners = new Set(snapshot.instances.map((i) => i.entityId));
   const removed = new Set(delta.removedIds);
@@ -475,7 +491,17 @@ export function applyPreparedLayoutDelta(
       ...release.definition.buildings.filter((i) => fixed.has(i.entityId)),
       ...snapshot.instances
         .filter((i) => i.enabled)
-        .map(({ instanceRevision: _r, enabled: _e, ...i }) => i),
+        .map(({ instanceRevision: _r, enabled: _e, ...instance }) => {
+          const prior = priorBuildings.get(instance.entityId);
+          // Keep the validated object only when *every* own field matches this snapshot.
+          // A changed pose or sourceRef still reaches the independent static-change guard.
+          const keys = Object.keys(instance) as (keyof BuildingInstance)[];
+          return prior &&
+            keys.length === Object.keys(prior).length &&
+            keys.every((key) => Object.hasOwn(prior, key) && prior[key] === instance[key])
+            ? prior
+            : instance;
+        }),
       ...derived,
     ].sort((a, b) => a.entityId.localeCompare(b.entityId)),
   };

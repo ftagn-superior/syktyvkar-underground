@@ -90,7 +90,10 @@ export function checkWorldLimits(world: WorldDefinition) {
     throw new WorldPublicationContentLimitError('world building references');
   if (world.entities.length > 1000)
     throw new WorldPublicationContentLimitError('world static primitives');
-  if (new Set([...world.entities, ...world.buildings].map((i) => i.entityId)).size > 16_384)
+  if (
+    world.entities.length + world.buildings.length > 16_384 &&
+    new Set([...world.entities, ...world.buildings].map((i) => i.entityId)).size > 16_384
+  )
     throw new WorldPublicationContentLimitError('unique static instances');
 }
 export function buildingCells(world: WorldDefinition, grid: WorldGrid, item: BuildingInstance) {

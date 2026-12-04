@@ -124,6 +124,11 @@ export class LayoutWorker {
       before = await publish(change.beforeSnapshot);
     if (change && before?.publication.manifest.mapVersion !== change.beforeManifest.mapVersion)
       unexpectedChange();
+    // A remove often returns to the preceding visible layout. It can supply verified
+    // publication bytes, but it never determines which snapshot is committed.
+    const reuse = [this.committed, this.candidate].find(
+      (entry): entry is PublishedLayout => !!entry && entry !== before && 'state' in entry,
+    );
     this.committed = before;
     this.candidate = undefined;
     checkpoint('baseMs');
@@ -134,7 +139,7 @@ export class LayoutWorker {
         job.snapshot,
         checkpoint,
         incremental && before && 'state' in before && change && ids
-          ? { base: before, owner: change.owner, ids }
+          ? { base: before, owner: change.owner, ids, reuse }
           : undefined,
       );
       checkpoint('manifestMs');

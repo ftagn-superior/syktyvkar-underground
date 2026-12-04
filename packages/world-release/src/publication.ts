@@ -53,6 +53,8 @@ export interface WorldPublication {
 export type PublicationStage =
   'validateMs' | 'assetsMs' | 'cellsMs' | 'packsMs' | 'graphicsMs' | 'manifestMs';
 export interface WorldPublicationOptions {
+  /** The live worker validates parts and assigns the root hash after assembly. */
+  partitioned?: boolean;
   /** Optional elapsed-time checkpoints; never included in the publication. */
   onStage?: (stage: PublicationStage) => void;
   /** Explicit transport opt-in; old authored publications remain byte-identical by default. */
@@ -267,7 +269,9 @@ export function assembleManifest(
       ? { generatedSupports: options.generatedSupports }
       : {}),
   };
-  manifest.mapVersion = hash(canonicalJson(worldManifestIdentity(manifest)));
-  validateWorldManifest(manifest);
+  if (!options.partitioned) {
+    manifest.mapVersion = hash(canonicalJson(worldManifestIdentity(manifest)));
+    validateWorldManifest(manifest);
+  }
   return manifest;
 }

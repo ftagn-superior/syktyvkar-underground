@@ -175,3 +175,7 @@ export async function writeAuthoringMetadata(
   await writeFile(temporary, JSON.stringify(metadata, null, 2) + '\n');
   await rename(temporary, resolve(directory, 'authoring.json'));
 }
+
+export * from './partition.js';
+export * from './store.js';
+export * from './store-publication.js';

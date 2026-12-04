@@ -1,0 +1,17 @@
+{
+  "name": "@su/voice-spike",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@su/contracts": "workspace:*",
+    "mediasoup": "3.32.2",
+    "mediasoup-client": "3.26.0",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2",
+    "esbuild": "0.28.2",
+    "playwright": "1.65.0"
+  }
+}

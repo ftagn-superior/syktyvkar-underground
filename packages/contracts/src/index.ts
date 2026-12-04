@@ -9,6 +9,7 @@ export * from './avatars.js';
 export * from './animations.js';
 export * from './animation-validation.js';
 export * from './sounds.js';
+export * from './voice.js';
 export * from './world-layout-patch.js';
 export * from './simulation.js';
 export * from './world-types.js';

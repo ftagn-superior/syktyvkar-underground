@@ -3,6 +3,7 @@ packages:
   - packages/*
   - tools/world-build
   - tools/load-test
+  - tools/voice-spike
 minimumReleaseAgeExclude:
   - '@colyseus/core@0.18.28'
   - '@colyseus/schema@5.0.47'
@@ -12,4 +13,5 @@ minimumReleaseAgeExclude:
   - prettier@3.10.0
 allowBuilds:
   esbuild: true
+  mediasoup: true
   msgpackr-extract: false

@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../packages/contracts/src/index.js';
 import assert from 'node:assert/strict';
 import { cp, mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -127,9 +128,10 @@ try {
   ];
   header.initialItems[0].position.x = -1;
   await writeFile(source, JSON.stringify(header));
-  const manifest = await buildWorld(source, join(temporary, 'world'));
+  await buildWorld(source, join(temporary, 'world'));
   app = await createGameServer({ port: 0, worldDirectory: join(temporary, 'world') });
   const info = await fetch(app.url + '/api/world').then((r) => r.json());
+  const manifest = await loadPublicationFromHttp(app.url + info.manifestUrl);
   const publicationPath = new URL('.', new URL(info.manifestUrl, app.url)).pathname;
   const profile = { name: 'rtt100-jitter20', rttMs: 100, jitterMs: 20 };
   relay = await createDelayRelay(new URL(app.url), profile);

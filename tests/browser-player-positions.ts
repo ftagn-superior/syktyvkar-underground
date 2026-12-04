@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../packages/contracts/src/index.js';
 import assert from 'node:assert/strict';
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -8,7 +9,6 @@ import {
   STATIC_PLACEMENT_ASSET_ID,
   worldNeighborhood,
   type Vec3,
-  type WorldManifest,
 } from '../packages/contracts/src/index.js';
 import { DATABASE_SCHEMA_VERSION } from '../apps/server/src/migrations.js';
 import { physicsFixture } from '../packages/simulation/src/test-fixture.js';
@@ -406,9 +406,7 @@ try {
   await secondContext.close();
 
   const info = await (await fetch(`${app.url}/api/world`)).json();
-  const manifest = (await (
-    await fetch(new URL(info.manifestUrl, app.url))
-  ).json()) as WorldManifest;
+  const manifest = await loadPublicationFromHttp(new URL(info.manifestUrl, app.url));
   const savedCells = worldNeighborhood(manifest.bounds, manifest.grid, moved);
   const startCells = worldNeighborhood(manifest.bounds, manifest.grid, startPosition);
   assert.ok(

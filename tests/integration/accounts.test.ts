@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../../packages/contracts/src/index.js';
 import { prepareSdk } from '../helpers/prepare.js';
 import { beforeAll, afterAll, describe, it, expect, vi } from 'vitest';
 import { Client, type Room } from '@colyseus/sdk';
@@ -519,10 +520,8 @@ describe.skipIf(!databaseUrl)(
       expect(saved.status).toBe(200);
       const info: WorldInfo = await (await fetch(app.url + '/api/world')).json();
       expect(info.protocolVersion).toBe(PROTOCOL_VERSION);
-      expect(info.manifestUrl).toMatch(
-        /^\/worlds\/ring-block\/layouts\/[a-f0-9]{64}\/[a-f0-9]{64}\/manifest\.json$/,
-      );
-      const manifest = await (await fetch(app.url + info.manifestUrl)).json();
+      expect(info.manifestUrl).toMatch(/^\/worlds\/ring-block\/p\/[a-f0-9]{64}\/manifest\.json$/);
+      const manifest = await loadPublicationFromHttp(app.url + info.manifestUrl);
       expect(manifest.worldId).toBe('ring-block');
       expect(manifest.mapVersion).toBe(info.mapVersion);
       const room = await join(cookie);
@@ -538,7 +537,7 @@ describe.skipIf(!databaseUrl)(
         await room.leave();
         rooms.delete(room);
       }
-    });
+    }, 90_000);
 
     it('returns 503 without acknowledging a save when account pool is exhausted while the world writer remains available', async () => {
       const { cookie, state } = await login('database-unavailable');

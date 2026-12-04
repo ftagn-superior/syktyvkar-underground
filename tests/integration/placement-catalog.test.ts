@@ -1,3 +1,4 @@
+import { partitionPublication, ContentStore } from '../../packages/world-release/src/index.js';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -106,7 +107,11 @@ describe('verified server placement catalog', () => {
       release,
       definition: release.definition,
       manifest: release.manifest,
-      directory: worldDirectory,
+      assembled: partitionPublication({ manifest: release.manifest, payloads: new Map() })
+        .assembled,
+      store: new ContentStore(join(worldDirectory, 'store')),
+      variants: [],
+      startup: { legacyMapVersion: release.manifest.mapVersion, writtenObjects: 0, fillMs: 0 },
       snapshot,
       layoutHash: 'a'.repeat(64),
     } as ConstructorParameters<typeof LayoutPublications>[0];

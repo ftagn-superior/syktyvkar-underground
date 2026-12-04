@@ -1,3 +1,4 @@
+import { storeLayoutPublication } from '../../apps/server/src/layout/prepare.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -50,8 +51,7 @@ describe('live single-box publication guard', () => {
     const prepared = {
       release,
       definition: publication.world,
-      manifest: publication.publication.manifest,
-      directory: release.directory,
+      ...(await storeLayoutPublication(release.directory, publication.publication)),
       snapshot,
       layoutHash: publication.hash,
     } as ConstructorParameters<typeof LayoutPublications>[0];
@@ -187,16 +187,15 @@ describe('live single-box publication guard', () => {
       ...args
     ) {
       const candidate = await prepareLayout.apply(this, args);
-      const file = Object.values(candidate.manifest.assets)[0].modelFile!;
-      candidate.manifest.files[file] = 'f'.repeat(64);
+      candidate.root.catalog = 'f'.repeat(64);
       return candidate;
     });
     expect(await f.live.place('account', f.request, () => undefined)).toMatchObject({
       ok: false,
-      code: 'COMMAND_DISABLED',
+      code: 'STORAGE_UNAVAILABLE',
     });
     expect(f.runtime.layoutPaused).toBe(false);
-    expect(f.write).not.toHaveBeenCalled();
+    expect(f.activate).not.toHaveBeenCalled();
     expect(f.commit).not.toHaveBeenCalled();
     expect(f.world.prepareStaticReplacement).not.toHaveBeenCalled();
   });
@@ -208,16 +207,17 @@ describe('live single-box publication guard', () => {
       ...args
     ) {
       const candidate = await prepareLayout.apply(this, args);
-      candidate.manifest.generatedSupports = {
-        [f.request.assetId]: { ownerId: 'unrelated-owner', role: 'foundation' },
+      candidate.changedParts[0].part.supports[f.request.assetId] = {
+        ownerId: 'unrelated-owner',
+        role: 'foundation',
       };
       return candidate;
     });
     expect(await f.live.place('account', f.request, () => undefined)).toMatchObject({
       ok: false,
-      code: 'COMMAND_DISABLED',
+      code: 'STORAGE_UNAVAILABLE',
     });
-    expect(f.write).not.toHaveBeenCalled();
+    expect(f.activate).not.toHaveBeenCalled();
     expect(f.commit).not.toHaveBeenCalled();
     expect(f.activate).not.toHaveBeenCalled();
   });

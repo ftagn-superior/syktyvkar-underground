@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../packages/contracts/src/index.js';
 import { launchTestBrowser } from './helpers/browser.js';
 import assert from 'node:assert/strict';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -42,7 +43,7 @@ try {
   app = await createGameServer({ port: 0, worldDirectory: output });
   const info = await fetch(`${app.url}/api/world`).then((response) => response.json());
   const manifestUrl = new URL(info.manifestUrl, app.url);
-  const manifest: WorldManifest = await fetch(manifestUrl).then((response) => response.json());
+  const manifest: WorldManifest = await loadPublicationFromHttp(manifestUrl);
   const graphicsFiles = new Set(
     manifest.cells.flatMap(
       (cell) =>

@@ -86,7 +86,7 @@ export function validateBuildingBounds(
     `building ${instance.entityId} outside containing bounds`,
   );
 }
-function resourcePath(value: unknown): asserts value is string {
+export function resourcePath(value: unknown): asserts value is string {
   requireValue(
     typeof value === 'string' &&
       value.length <= 240 &&
@@ -316,7 +316,10 @@ export function validateBuildingParts(value: unknown): BuildingParts {
   }
   return value as BuildingParts;
 }
+let fullManifestChecks = 0;
+export const worldManifestCheckCount = () => fullManifestChecks;
 export function validateWorldManifest(value: unknown): WorldManifest {
+  fullManifestChecks++;
   requireValue(
     object(value) &&
       value.formatVersion === WORLD_FORMAT_VERSION &&
@@ -452,6 +455,7 @@ function publicationAssetIdentity(manifest: WorldManifest, id: string) {
 }
 /** Authored static dependencies stay immutable; registered owner-local supports may change. */
 export function worldPublicationBaseIdentity(manifest: WorldManifest) {
+  fullManifestChecks++;
   return {
     formatVersion: manifest.formatVersion,
     worldId: manifest.worldId,
@@ -477,6 +481,7 @@ export function changedWorldPublicationCells(
   previous: WorldManifest,
   next: WorldManifest,
 ): string[] {
+  fullManifestChecks++;
   const oldCells = new Map(previous.cells.map((cell) => [cell.cellId, cell]));
   const nextCells = new Map(next.cells.map((cell) => [cell.cellId, cell]));
   return [...new Set([...oldCells.keys(), ...nextCells.keys()])]
@@ -586,6 +591,10 @@ const trustedCells = new WeakMap<WorldManifest, ReadonlyMap<string, WorldCellMan
  */
 export function trustWorldManifest(manifest: WorldManifest): WorldManifest {
   validateWorldManifest(manifest);
+  return registerAssembledManifest(manifest);
+}
+/** Only call after structural and cross-part validation of an immutable publication. */
+export function registerAssembledManifest(manifest: WorldManifest): WorldManifest {
   trustedCells.set(manifest, new Map(manifest.cells.map((cell) => [cell.cellId, cell])));
   return manifest;
 }

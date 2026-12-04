@@ -423,7 +423,7 @@ async function runGame() {
       layoutRevision: info.layoutRevision,
     };
     assert.equal(
-      info.mapVersion,
+      (await fetch(app.url + '/api/diagnostics').then((r) => r.json())).store.legacyMapVersion,
       published.manifest.mapVersion,
       'Game serves the exact exported static publication',
     );

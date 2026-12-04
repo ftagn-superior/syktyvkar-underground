@@ -41,23 +41,7 @@ export function expectedStaticChange(
       );
   }
   const allowed = new Set([owner.entityId, ...derived]);
-  const protectedWorld = ({ buildings, buildingAssets: _assets, ...header }: WorldDefinition) => ({
-    header,
-    buildings: buildings
-      .filter((i) => !allowed.has(i.entityId))
-      .sort((a, b) => a.entityId.localeCompare(b.entityId)),
-  });
-  const priorWorld = protectedWorld(before.definition),
-    nextWorld = protectedWorld(candidate.world);
-  if (
-    canonicalJson(priorWorld.header) !== canonicalJson(nextWorld.header) ||
-    priorWorld.buildings.length !== nextWorld.buildings.length ||
-    priorWorld.buildings.some((building, index) => {
-      const nextBuilding = nextWorld.buildings[index];
-      return building !== nextBuilding && canonicalJson(building) !== canonicalJson(nextBuilding);
-    })
-  )
-    return false;
+  if (!expectedStaticWorldChange(before.definition, candidate.world, allowed)) return false;
   const next = candidate.publication.manifest;
   if (
     canonicalJson(
@@ -129,4 +113,40 @@ export function expectedStaticChange(
       if (file && before.manifest.files[file] !== next.files[file]) return false;
   }
   return before.manifest.files[before.manifest.worldFile] === next.files[next.worldFile];
+}
+
+export function expectedStaticWorldChange(
+  before: WorldDefinition,
+  after: WorldDefinition,
+  allowed: ReadonlySet<string>,
+) {
+  const protectedWorld = ({ buildings, buildingAssets: _assets, ...header }: WorldDefinition) => ({
+    header,
+    buildings: buildings
+      .filter((i) => !allowed.has(i.entityId))
+      .sort((a, b) => a.entityId.localeCompare(b.entityId)),
+  });
+  const priorWorld = protectedWorld(before),
+    nextWorld = protectedWorld(after);
+  if (
+    canonicalJson(priorWorld.header) !== canonicalJson(nextWorld.header) ||
+    priorWorld.buildings.length !== nextWorld.buildings.length ||
+    priorWorld.buildings.some((building, index) => {
+      const nextBuilding = nextWorld.buildings[index];
+      return building !== nextBuilding && canonicalJson(building) !== canonicalJson(nextBuilding);
+    })
+  )
+    return false;
+  for (const id of new Set([
+    ...Object.keys(before.buildingAssets),
+    ...Object.keys(after.buildingAssets),
+  ])) {
+    if (
+      !allowed.has(id) &&
+      before.buildingAssets[id] !== after.buildingAssets[id] &&
+      canonicalJson(before.buildingAssets[id]) !== canonicalJson(after.buildingAssets[id])
+    )
+      return false;
+  }
+  return true;
 }

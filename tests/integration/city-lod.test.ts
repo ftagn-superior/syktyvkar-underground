@@ -26,10 +26,13 @@ import {
 import { TERRAIN_GENERATOR_VERSION_V2 } from '../../packages/terrain-build/src/private-data.js';
 import { buildWorld } from '../../tools/world-build/src/index.js';
 import { createDatabaseFixture } from '../helpers/database-fixture.js';
-import { prepareLayoutWorld } from '../../apps/server/src/layout/prepare.js';
+import {
+  prepareLayoutWorld,
+  storeLayoutPublication,
+} from '../../apps/server/src/layout/prepare.js';
 import { WorldOwnership } from '../../apps/server/src/world-ownership.js';
 import { worldCompatibility } from '../../apps/server/src/items/store.js';
-import { readCachedPublication } from '../../apps/server/src/layout/cached-publication.js';
+import { readStoredPublication } from '../../apps/server/src/layout/stored-publication.js';
 let directory: string;
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'su-city-lod-'));
@@ -121,22 +124,21 @@ describe('current layout graphics', () => {
     for (const [id, support] of Object.entries(before.publication.manifest.generatedSupports!))
       if (support.ownerId !== owner.entityId)
         expect(after.world.buildingAssets[id]).toBe(before.world.buildingAssets[id]);
-    const active = join(dir, 'layouts', release.metadata.assetReleaseVersion, before.hash);
-    await writeWorldPublication(before.publication, active);
-    const cached = await readCachedPublication(release, snapshot, before.publication.manifest);
+    const stored = await storeLayoutPublication(release.directory, before.publication);
+    const cached = await readStoredPublication(stored.store, stored.assembled.rootSha);
     expect(cached!.world).toEqual(before.world);
     const seeded = createReleaseLayoutPublisher(release, {
-      graphics: cached!.publication.manifest.graphics!,
-      payloads: cached!.publication.payloads,
+      graphics: cached.assembled.manifest.graphics!,
+      payloads: cached.payloads,
     });
     expect((await seeded(nextSnapshot)).publication.manifest).toEqual(after.publication.manifest);
     const file = before.publication.manifest.graphics!.groups[0].far.resources[0].modelFile;
     const corrupt = Uint8Array.from(before.publication.payloads.get(file)!);
     corrupt[0] ^= 1;
-    await writeFile(join(active, file), corrupt);
-    await expect(
-      readCachedPublication(release, snapshot, before.publication.manifest),
-    ).rejects.toThrow('Cached resource hash');
+    await writeFile(stored.store.objectPath(before.publication.manifest.files[file]), corrupt);
+    await expect(readStoredPublication(stored.store, stored.assembled.rootSha)).rejects.toThrow(
+      'Corrupt stored object',
+    );
     expect(
       expectedStaticChange(
         release,

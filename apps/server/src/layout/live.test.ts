@@ -1,3 +1,4 @@
+import { hash } from '@su/world-release';
 import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +8,7 @@ import {
   STATIC_PLACEMENT_ASSET_ID,
   type PlaceStaticRequest,
 } from '@su/contracts';
-import { writeWorldPublication } from '@su/world-release';
+import { storeLayoutPublication } from './prepare.js';
 import { createAuthoritativeWorld } from '@su/simulation/server';
 import { buildStaticPlacementWorld } from '../../../../tests/helpers/static-placement-world.js';
 import { ItemRuntime } from '../items/runtime.js';
@@ -44,17 +45,10 @@ async function fixture() {
     instances: release.seed,
   };
   const publication = await createLayoutPublication(release, snapshot);
-  const publicationDirectory = join(
-    worldDirectory,
-    'layouts',
-    release.metadata.assetReleaseVersion,
-    publication.hash,
-  );
-  await writeWorldPublication(publication.publication, publicationDirectory, 8);
+  const stored = await storeLayoutPublication(worldDirectory, publication.publication);
   const publications = new LayoutPublications({
     definition: publication.world,
-    manifest: publication.publication.manifest,
-    directory: publicationDirectory,
+    ...stored,
     snapshot,
     layoutHash: publication.hash,
     release,
@@ -151,7 +145,7 @@ describe('live layout phases', () => {
     expect(publications.current.definition.buildings).toHaveLength(0);
     await live.finishTransition();
   }, 20_000);
-  it('defers redundant staging cleanup until clients have applied the publication', async () => {
+  it('retains old objects until clients have applied a repeated publication', async () => {
     const { live, publications, request } = await fixture();
     const prepare = vi.spyOn(LayoutPreparation.prototype, 'prepare');
     await expect(live.place('account', request, () => undefined)).resolves.toMatchObject({
@@ -172,16 +166,19 @@ describe('live layout phases', () => {
       ),
     ).resolves.toMatchObject({ ok: true });
     const prepared = await prepare.mock.results.at(-1)!.value;
-    await expect(access(prepared.stagingDirectory)).resolves.toBeUndefined();
-    expect(publications.current.directory).toBe(publications.prepared.directory);
+    const store = publications.prepared.store;
+    const previous = store.objectPath(publications.previous!.assembled.rootSha);
+    const current = store.objectPath(prepared.rootSha);
+    await expect(access(previous)).resolves.toBeUndefined();
+    expect(prepared.rootSha).toBe(publications.prepared.assembled.rootSha);
     expect(live.metrics!.workerReturnMs).toBeGreaterThanOrEqual(0);
     expect(live.metrics!.adoptMs).toBeGreaterThanOrEqual(0);
     await live.finishTransition();
-    await expect(access(prepared.stagingDirectory)).rejects.toThrow();
-    await expect(access(publications.current.directory)).resolves.toBeUndefined();
+    await expect(access(previous)).rejects.toThrow();
+    await expect(access(current)).resolves.toBeUndefined();
     expect(live.metrics!.cleanupMs).toBeGreaterThanOrEqual(0);
   }, 20_000);
-  it('preserves confirmed current and previous directories on shutdown while removing candidates and staging', async () => {
+  it('preserves current and previous objects on shutdown and discards unactivated candidates', async () => {
     const { live, publications, request, create } = await fixture();
     await expect(live.place('account', request, () => undefined)).resolves.toMatchObject({
       ok: true,
@@ -197,8 +194,9 @@ describe('live layout phases', () => {
     await expect(live.place('account', nextRequest, () => undefined)).resolves.toMatchObject({
       ok: true,
     });
-    const current = publications.current.directory,
-      previous = publications.previous!.directory;
+    const store = publications.prepared.store;
+    const current = store.objectPath(publications.current.assembled.rootSha),
+      previous = store.objectPath(publications.previous!.assembled.rootSha);
     const release = publications.prepared.release;
     const worker = new LayoutPreparation(release.directory, release.metadata.assetReleaseVersion);
     cleanup.push(() => worker.close());
@@ -213,23 +211,62 @@ describe('live layout phases', () => {
       revision: 4,
       instances: [...publications.current.snapshot.instances, instance],
     };
-    const pending = await worker.prepare(snapshot, 'unconfirmed', 'epoch');
+    const pending = await worker.prepare(snapshot, 'unconfirmed', 'epoch', {
+      beforeMapVersion: publications.current.assembled.rootSha,
+      beforeSnapshot: publications.current.snapshot,
+      owner: instance,
+    });
+    await expect(
+      publications.adopt(
+        { ...pending, variants: pending.variants.filter((v) => v.sha !== pending.rootSha) },
+        snapshot,
+        publications.current.definition,
+      ),
+    ).rejects.toThrow('Missing prepared publication encoding');
     const candidate = await publications.adopt(pending, snapshot, {
       ...publications.current.definition,
       buildings: [...publications.current.definition.buildings, instance],
     });
-    const redundant = await worker.prepare(publications.current.snapshot, 'duplicate', 'epoch');
-    await publications.adopt(
-      redundant,
-      publications.current.snapshot,
-      publications.current.definition,
-    );
     await publications.close();
     await expect(access(current)).resolves.toBeUndefined();
     await expect(access(previous)).resolves.toBeUndefined();
-    await expect(access(candidate.directory)).rejects.toThrow();
-    await expect(access(redundant.stagingDirectory)).rejects.toThrow();
+    await expect(access(store.objectPath(candidate.assembled.rootSha))).rejects.toThrow();
   }, 20_000);
+  it('sweeps unknown writes after a timed-out worker while the current publication stays readable', async () => {
+    const { live, publications, request } = await fixture();
+    const store = publications.prepared.store;
+    const before = publications.current.assembled.rootSha;
+    const orphan = Buffer.from('abandoned worker write');
+    let swept = false;
+    const sweep = store.sweep.bind(store);
+    vi.spyOn(store, 'sweep').mockImplementation(async (retained) => {
+      expect(live.busy).toBe(true);
+      expect(publications.storeNeedsSweep).toBe(true);
+      swept = true;
+      return sweep(retained);
+    });
+    vi.spyOn(LayoutPreparation.prototype, 'prepare').mockImplementationOnce(async function (
+      this: LayoutPreparation,
+      ...args
+    ) {
+      await store.put(hash(orphan), orphan);
+      const short = new LayoutPreparation(this.releaseDirectory, this.assetReleaseVersion, 1);
+      try {
+        return await short.prepare(...args);
+      } finally {
+        await short.close();
+      }
+    });
+    await expect(live.place('account', request, () => undefined)).resolves.toMatchObject({
+      ok: false,
+      code: 'STORAGE_UNAVAILABLE',
+    });
+    expect(swept).toBe(true);
+    expect(publications.current.assembled.rootSha).toBe(before);
+    await expect(store.read(before)).resolves.toBeDefined();
+    await expect(store.read(hash(orphan))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(live.busy).toBe(false);
+  });
   it('releases the editor slot when obsolete publication cleanup fails', async () => {
     const { live, publications, request, remove } = await fixture();
     await expect(live.place('account', request, () => undefined)).resolves.toMatchObject({

@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../../packages/contracts/src/index.js';
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { access, mkdir, readFile, realpath, rm } from 'node:fs/promises';
@@ -140,7 +141,9 @@ async function readWorld(origin: string, signal: AbortSignal, server?: Child) {
   });
   if (!response.ok) throw new Error(`Published manifest request failed (${response.status})`);
   const bytes = Buffer.from(await response.arrayBuffer());
-  const manifest: WorldManifest = JSON.parse(bytes.toString('utf8'));
+  const raw = JSON.parse(bytes.toString('utf8'));
+  const manifest: WorldManifest =
+    raw.formatVersion === 1 ? await loadPublicationFromHttp(manifestUrl) : raw;
   return { info, manifest, manifestSha256: sha256(bytes) };
 }
 

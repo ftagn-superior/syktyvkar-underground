@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import type { LayoutEditTrace } from '../../apps/client/src/diagnostics/layout-profile.js';
 
+/** Chromium may report a negative body size on a cached response. */
+export function encodedResponseBytes(reported: number, contentLength: number) {
+  return reported > 0 ? reported : contentLength;
+}
+
 export function percentile(values: number[], p: number) {
   assert.ok(values.length && values.every(Number.isFinite), 'Expected finite samples');
   const sorted = values.slice().sort((a, b) => a - b);
@@ -77,8 +82,38 @@ export function browserMetrics(
     confirmToReadyMs: readyAt - confirmedAt,
     swapToFirstFrameMs: firstFrameAt - swappedAt,
     manifestMs: trace.manifestMs!,
+    rootFetchMs: trace.rootFetchMs ?? null,
+    rootVerifyMs: trace.rootVerifyMs ?? null,
+    partsFetchMs: trace.partsFetchMs ?? null,
+    partsVerifyMs: trace.partsVerifyMs ?? null,
+    assembleMs: trace.assembleMs ?? null,
+    diffMs: trace.diffMs ?? null,
+    partsFetched: trace.partsFetched ?? null,
+    partsReused: trace.partsReused ?? null,
+
+    fullManifestChecks: trace.fullManifestChecks ?? null,
+    publicationOverheadMs: trace.publicationOverheadMs ?? null,
+    updateToManifestStartMs: trace.updateToManifestStartMs ?? null,
+    manifestResponseMs: trace.manifestResponseMs ?? null,
+    manifestBodyReadMs: trace.manifestBodyReadMs ?? null,
+    manifestJsonParseMs: trace.manifestJsonParseMs ?? null,
+    manifestValidateMs: trace.manifestValidateMs ?? null,
+    manifestSha256Ms: trace.manifestSha256Ms ?? null,
+    manifestShaCanonicalMs: trace.manifestShaCanonicalMs ?? null,
+    manifestShaDigestMs: trace.manifestShaDigestMs ?? null,
+    manifestTransferBytes: trace.manifestTransferBytes ?? null,
+    manifestEncodedBytes: trace.manifestEncodedBytes ?? null,
+    manifestDecodedBytes: trace.manifestDecodedBytes ?? null,
+    manifestContentLengthBytes: trace.manifestContentLengthBytes ?? null,
     headerMs: trace.headerMs!,
+    baseIdentityCheckMs: trace.baseIdentityCheckMs ?? null,
+    changedCellsDescribeMs: trace.changedCellsDescribeMs ?? null,
+    describeLiveChangeMs: trace.describeLiveChangeMs ?? null,
     snapshotWaitMs: trace.snapshotWaitMs!,
+    transitionBaseIdentityMs: trace.transitionBaseIdentityMs ?? null,
+    changedCellsTransitionMs: trace.changedCellsTransitionMs ?? null,
+    transitionSetupMs: trace.transitionSetupMs ?? null,
+    changedCellsMs: trace.changedCellsMs ?? null,
     cellsMs: trace.cellsMs!,
     groupsWaitMs: trace.groupsWaitMs!,
     groupsMs: trace.groupsMs!,

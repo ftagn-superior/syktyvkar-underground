@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../../packages/contracts/src/index.js';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -363,7 +364,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('database static placement', 
     const actual: string[] = [];
     for (const entry of next.manifest.cells) {
       const cell = await loadWorldCell(next.manifest, entry.cellId, (path) =>
-        readFile(resolve(next.directory, path)),
+        next.store.read(next.manifest.files[path]),
       );
       if (cell.buildings.some((i) => i.entityId === item.entityId)) actual.push(entry.cellId);
       expect(entry.assetIds).toEqual([...new Set(cell.buildings.map((i) => i.assetId))].sort());
@@ -371,9 +372,10 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('database static placement', 
     expect(actual.sort()).toEqual(expected.sort());
     expect(actual.length).toBeGreaterThan(1);
     const reordered = { ...next.snapshot, instances: [...next.snapshot.instances].reverse() };
-    expect((await createLayoutPublication(next.release, reordered)).publication.manifest).toEqual(
-      next.manifest,
-    );
+    expect((await createLayoutPublication(next.release, reordered)).publication.manifest).toEqual({
+      ...next.manifest,
+      mapVersion: next.startup.legacyMapVersion,
+    });
     expect(next.manifest.mapVersion).not.toBe(first.manifest.mapVersion);
     expect(
       next.manifest.cells.filter((entry, index) => entry.file === first.manifest.cells[index].file)
@@ -384,14 +386,14 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('database static placement', 
     const app = await createGameServer({ pool: fixture.pool, worldDirectory: directory, port: 0 });
     try {
       const info = await fetch(app.url + '/api/world').then((r) => r.json());
-      const manifest = await fetch(app.url + info.manifestUrl).then((r) => r.json());
+      const manifest = await loadPublicationFromHttp(app.url + info.manifestUrl);
       expect(info.mapVersion).toBe(next.manifest.mapVersion);
       expect(manifest).toEqual(next.manifest);
       const cell = await fetch(
         app.url +
           info.manifestUrl.replace(
             'manifest.json',
-            manifest.cells.find((c: any) => actual.includes(c.cellId)).file,
+            manifest.cells.find((c) => actual.includes(c.cellId))!.file,
           ),
       ).then((r) => r.json());
       expect(cell.buildings.find((i: any) => i.entityId === item.entityId)).toEqual(item);

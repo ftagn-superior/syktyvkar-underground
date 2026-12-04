@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../../packages/contracts/src/index.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -93,7 +94,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('terrain live placement and r
       expect(stored.position_y).toBeGreaterThan(0.8);
       expect(app!.room.diagnostics().bodies).toBe(bodies + 3);
       info = await fetch(app!.url + '/api/world').then((r) => r.json());
-      const manifest = await fetch(app!.url + info.manifestUrl).then((r) => r.json());
+      const manifest = await loadPublicationFromHttp(app!.url + info.manifestUrl);
       for (const role of ['foundation', 'approach:entry'])
         expect(
           manifest.assets[terrainSupportId('static-placement-lab', entityId, role)],

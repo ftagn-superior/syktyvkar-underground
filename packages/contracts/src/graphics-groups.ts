@@ -129,60 +129,68 @@ export function validateWorldGraphics(manifest: WorldManifest): void {
   const ref = (path: string) =>
     check(typeof path === 'string' && Object.hasOwn(manifest.files, path), 'resource');
   for (const g of graphics.groups) {
-    check(
-      g.groupId === `group-${g.ownerCellId}` && cells.has(g.ownerCellId) && !groups.has(g.groupId),
-      'owner',
-    );
+    check(!groups.has(g.groupId), 'duplicate group');
     groups.add(g.groupId);
-    check(/^[a-f0-9]{64}$/.test(g.version), 'version');
-    for (const a of ['x', 'y', 'z'] as const)
-      check(
-        Number.isFinite(g.bounds?.min[a]) &&
-          Number.isFinite(g.bounds?.max[a]) &&
-          g.bounds.min[a] <= g.bounds.max[a],
-        'bounds',
-      );
-    check(
-      Array.isArray(g.memberIds) &&
-        g.memberIds.length > 0 &&
-        g.memberIds.length <= GROUP_RENDER_LIMITS.members &&
-        canonicalJson(g.memberIds) === canonicalJson([...new Set(g.memberIds)].sort()),
-      'members',
-    );
+    validateGraphicsGroup(g, (id) => cells.has(id), ref);
     for (const id of g.memberIds) {
-      check(/^[a-zA-Z0-9_-]{1,80}$/.test(id) && !members.has(id), 'unique member');
+      check(!members.has(id), 'unique member');
       members.add(id);
     }
-    check(
-      Array.isArray(g.coverageCellIds) &&
-        g.coverageCellIds.length > 0 &&
-        g.coverageCellIds.every((id) => cells.has(id)) &&
-        canonicalJson(g.coverageCellIds) === canonicalJson([...new Set(g.coverageCellIds)].sort()),
-      'coverage',
-    );
-    check(
-      g.far &&
-        Array.isArray(g.far.resources) &&
-        g.far.resources.length > 0 &&
-        g.far.resources.length <= 4,
-      'resources',
-    );
-    for (const r of g.far.resources) {
-      check(
-        r.modelFile.startsWith(`hlod/${g.version}/`) &&
-          r.modelFile.endsWith('.glb') &&
-          r.partsFile.startsWith(`hlod/${g.version}/`) &&
-          r.partsFile.endsWith('.json'),
-        'far resource namespace',
-      );
-      ref(r.modelFile);
-      ref(r.partsFile);
-    }
-    for (const p of g.far.packs ?? []) ref(p);
-    for (const n of [g.far.drawUnits, g.far.triangles, g.far.geometryBytes])
-      check(Number.isSafeInteger(n) && n > 0, 'statistics');
-    check(g.far.drawUnits <= GROUP_RENDER_LIMITS.drawUnits, 'draw units');
   }
+}
+export function validateGraphicsGroup(
+  g: GraphicsGroup,
+  hasCell: (id: string) => boolean,
+  ref: (path: string) => void,
+) {
+  check(g.groupId === `group-${g.ownerCellId}` && hasCell(g.ownerCellId), 'owner');
+  check(/^[a-f0-9]{64}$/.test(g.version), 'version');
+  for (const a of ['x', 'y', 'z'] as const)
+    check(
+      Number.isFinite(g.bounds?.min[a]) &&
+        Number.isFinite(g.bounds?.max[a]) &&
+        g.bounds.min[a] <= g.bounds.max[a],
+      'bounds',
+    );
+  check(
+    Array.isArray(g.memberIds) &&
+      g.memberIds.length > 0 &&
+      g.memberIds.length <= GROUP_RENDER_LIMITS.members &&
+      canonicalJson(g.memberIds) === canonicalJson([...new Set(g.memberIds)].sort()),
+    'members',
+  );
+  for (const id of g.memberIds) {
+    check(/^[a-zA-Z0-9_-]{1,80}$/.test(id), 'unique member');
+  }
+  check(
+    Array.isArray(g.coverageCellIds) &&
+      g.coverageCellIds.length > 0 &&
+      g.coverageCellIds.every((id) => hasCell(id)) &&
+      canonicalJson(g.coverageCellIds) === canonicalJson([...new Set(g.coverageCellIds)].sort()),
+    'coverage',
+  );
+  check(
+    g.far &&
+      Array.isArray(g.far.resources) &&
+      g.far.resources.length > 0 &&
+      g.far.resources.length <= 4,
+    'resources',
+  );
+  for (const r of g.far.resources) {
+    check(
+      r.modelFile.startsWith(`hlod/${g.version}/`) &&
+        r.modelFile.endsWith('.glb') &&
+        r.partsFile.startsWith(`hlod/${g.version}/`) &&
+        r.partsFile.endsWith('.json'),
+      'far resource namespace',
+    );
+    ref(r.modelFile);
+    ref(r.partsFile);
+  }
+  for (const p of g.far.packs ?? []) ref(p);
+  for (const n of [g.far.drawUnits, g.far.triangles, g.far.geometryBytes])
+    check(Number.isSafeInteger(n) && n > 0, 'statistics');
+  check(g.far.drawUnits <= GROUP_RENDER_LIMITS.drawUnits, 'draw units');
 }
 export function validateGroupRenderParts(value: unknown, groupId: string): GroupRenderParts {
   const p = value as GroupRenderParts;

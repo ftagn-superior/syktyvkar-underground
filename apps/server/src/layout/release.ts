@@ -164,6 +164,7 @@ type LiveChange = {
   owner: StaticObjectInstance;
   ids: ReadonlySet<string>;
   reuse?: PublishedLayout;
+  partitioned?: boolean;
 };
 export function createReleaseLayoutPublisher(
   release: AuthoringRelease,
@@ -393,6 +394,7 @@ async function prepareLayoutPublication(
     : undefined;
   onStage?.('graphicsMs');
   const options = {
+    partitioned: change?.partitioned,
     onStage,
     physicsPacks,
     graphics,

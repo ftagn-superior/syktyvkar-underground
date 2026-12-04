@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../packages/contracts/src/index.js';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -39,7 +40,7 @@ let release: () => void = () => {};
 try {
   const info = await fetch(app.url + '/api/world').then((r) => r.json());
   const manifestUrl = new URL(info.manifestUrl, app.url);
-  const manifest: WorldManifest = await fetch(manifestUrl).then((response) => response.json());
+  const manifest: WorldManifest = await loadPublicationFromHttp(manifestUrl);
   const publicationPath = new URL('.', manifestUrl).pathname;
   let assetRequested = false;
   const house = manifest.assets['house-a'];

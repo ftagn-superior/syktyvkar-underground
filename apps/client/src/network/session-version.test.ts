@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import type { WorldInfo } from '@su/contracts';
 import { CLIENT_CATALOG_VERSIONS } from '../presentation/catalog-versions';
 
-// v28 adds the replicated microphone indicator to the v27 world state.
+// v29 clients verify the partitioned publication rooted at mapVersion.
 // Earlier releases stop before resource loads or reservation.
 const { reserve, legacy } = vi.hoisted(() => ({ reserve: vi.fn(), legacy: { protocol: 16 } }));
 vi.mock('@su/contracts', async (original) => ({
@@ -23,8 +23,8 @@ import { GameSession } from './session';
 
 const current: WorldInfo = {
   roomId: 'new-room',
-  worldEpoch: 'server-voice-28',
-  protocolVersion: 28,
+  worldEpoch: 'server-publication-29',
+  protocolVersion: 29,
   catalogVersions: { ...CLIENT_CATALOG_VERSIONS },
   assetReleaseVersion: 'a'.repeat(64),
   layoutRevision: 2,
@@ -41,7 +41,7 @@ let onNotice: Mock<(message: string) => void>;
 let fetchWorld: ReturnType<typeof vi.fn>;
 beforeEach(async () => {
   const actual = await vi.importActual<typeof import('@su/contracts')>('@su/contracts');
-  expect(actual.PROTOCOL_VERSION).toBe(28);
+  expect(actual.PROTOCOL_VERSION).toBe(29);
   reserve.mockClear();
   vi.stubGlobal('location', new URL('http://localhost/'));
   vi.stubGlobal('document', { hidden: false });
@@ -62,7 +62,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe.each([16, 26, 27])('legacy v%i tab discovering protocol v28', (version) => {
+describe.each([16, 26, 27, 28])('legacy v%i tab discovering protocol v29', (version) => {
   beforeEach(() => {
     legacy.protocol = version;
   });

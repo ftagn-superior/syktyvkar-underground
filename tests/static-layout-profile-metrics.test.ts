@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutEditTrace } from '../apps/client/src/diagnostics/layout-profile.js';
-import { browserMetrics, summarize } from './helpers/static-layout-profile-metrics.js';
+import {
+  browserMetrics,
+  encodedResponseBytes,
+  summarize,
+} from './helpers/static-layout-profile-metrics.js';
 
 const trace: LayoutEditTrace = {
   operationId: 'edit',
@@ -57,4 +61,10 @@ describe('layout profile windows', () => {
       max: 9,
     });
   });
+});
+
+it('retains the encoded representation length when Chromium reports a cache hit', () => {
+  expect(encodedResponseBytes(-560, 490)).toBe(490);
+  expect(encodedResponseBytes(0, 490)).toBe(490);
+  expect(encodedResponseBytes(482, 490)).toBe(482);
 });

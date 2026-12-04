@@ -1,3 +1,4 @@
+import { ContentStore } from '../packages/world-release/src/index.js';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -39,12 +40,8 @@ try {
     assetReleaseVersion: release.metadata.assetReleaseVersion,
     instances: release.seed,
   };
-  let directory = join(temp, 'initial');
-  const job = async (
-    snapshot: WorldLayoutSnapshot,
-    stagingDirectory: string,
-    change?: PreparationJob['change'],
-  ) => {
+  const store = new ContentStore(join(release.directory, 'store'));
+  const job = async (snapshot: WorldLayoutSnapshot, change?: PreparationJob['change']) => {
     const received = once(worker, 'message');
     const id = randomUUID();
     worker.postMessage({
@@ -53,17 +50,14 @@ try {
       worldEpoch: 'memory',
       releaseDirectory: release.directory,
       assetReleaseVersion: snapshot.assetReleaseVersion,
-      stagingDirectory,
       snapshot,
       change,
-      beforeMapVersion: change?.beforeManifest.mapVersion,
-      baseDirectory: change && directory,
     } satisfies PreparationJob);
     const [reply] = (await received) as [PreparationReply];
     assert.ok(reply.ok, JSON.stringify(reply.ok ? null : reply));
     return reply.value;
   };
-  let publication = await job(before, directory);
+  let publication = await job(before);
   const memory = async () => {
     const heap = await worker.getHeapStatistics();
     return {
@@ -77,7 +71,7 @@ try {
   let owner: StaticObjectInstance | undefined;
   const warm = 20,
     count = 60;
-  for (let i = 0; i < warm + count * (burst ? 2 : 1); i++) {
+  for (let i = 0; i < warm + count * (burst ? 3 : 1); i++) {
     if (i && !burst) await delay(STATIC_PLACEMENT_COOLDOWN_MS);
     if (i === warm) samples.push(await memory());
     const remove = i % 2 === 1;
@@ -104,15 +98,13 @@ try {
           )
         : [...before.instances, owner],
     };
-    const stage = join(temp, 'edit-' + i);
-    publication = await job(next, stage, {
+    publication = await job(next, {
       beforeSnapshot: before,
-      beforeManifest: publication.manifest,
+      beforeMapVersion: publication.rootSha,
       owner,
     });
     assert.equal(publication.mode, 'incremental', publication.fallbackReason ?? '');
-    await rm(directory, { recursive: true });
-    directory = stage;
+    await store.remove(publication.releasedObjects);
     before = next;
     if (i >= warm) samples.push(await memory());
   }

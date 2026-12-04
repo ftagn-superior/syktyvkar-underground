@@ -1,12 +1,7 @@
+import { loadPublicationFromHttp } from '@su/contracts';
 import { Client, Protocol, type Room, type InputHandle } from '@colyseus/sdk';
 import { MoveInputSchema, WorldState } from '@su/protocol';
-import {
-  loadWorldHeader,
-  validateWorldManifest,
-  worldCellAt,
-  type PrepareArea,
-  type WorldInfo,
-} from '@su/contracts';
+import { loadWorldHeader, worldCellAt, type PrepareArea, type WorldInfo } from '@su/contracts';
 import { createHash } from 'node:crypto';
 import { spreadRoute, crowdTarget, direction, expectedInterest, type Point } from './routes.js';
 
@@ -46,7 +41,7 @@ export async function startLoad(options: LoadOptions) {
     throw new Error('clients must be 1..8');
   const info = (await (await fetch(url + '/api/world')).json()) as WorldInfo;
   const manifestUrl = new URL(info.manifestUrl, url);
-  const manifest = validateWorldManifest(await (await fetch(manifestUrl)).json());
+  const manifest = await loadPublicationFromHttp(manifestUrl);
   const header = await loadWorldHeader(manifest, async (path, expected) => {
     const response = await fetch(new URL(path, manifestUrl));
     if (!response.ok) throw new Error(`Resource HTTP ${response.status}`);

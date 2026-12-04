@@ -1,6 +1,8 @@
+import { ANIMATION_CATALOG_VERSION } from '../packages/contracts/src/index.js';
+import { publicationTransport } from './helpers/publication.js';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFile, mkdir, writeFile, stat } from 'node:fs/promises';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, extname, sep, join } from 'node:path';
 import { cpus, platform } from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -77,12 +79,14 @@ try {
       candidate.name === 'baseline'
         ? undefined
         : {
+            animations: ANIMATION_CATALOG_VERSION,
             reactions: JSON.parse(
               await readFile(join(candidate.client, 'reaction-release.json'), 'utf8'),
             ).version,
           };
+    const transport = candidate.protocol >= 29 ? publicationTransport(manifest) : undefined;
     inputIdentities[candidate.name] = {
-      mapVersion: manifest.mapVersion,
+      mapVersion: transport?.manifest.mapVersion ?? manifest.mapVersion,
       simulationConfigHash: manifest.simulationConfigHash,
       graphicsSource: manifest.graphics?.sourceVersion,
       policy: manifest.graphics?.policyVersion,
@@ -105,7 +109,7 @@ try {
                     worldEpoch: 'lod-profile',
                     protocolVersion: candidate.protocol,
                     catalogVersions,
-                    mapVersion: manifest.mapVersion,
+                    mapVersion: transport?.manifest.mapVersion ?? manifest.mapVersion,
                     simulationConfigHash: manifest.simulationConfigHash,
                     manifestUrl: '/worlds/lod/manifest.json',
                     maxPlayers: 8,
@@ -120,14 +124,19 @@ try {
             ? path.slice('/worlds/lod/'.length)
             : '.' + (path === '/' ? '/index.html' : path),
           directory = world ? candidate.world : candidate.client;
-        if (world && relative !== 'manifest.json' && !Object.hasOwn(manifest.files, relative)) {
+        if (
+          world &&
+          relative !== 'manifest.json' &&
+          !transport?.payloads.has(relative) &&
+          !Object.hasOwn(manifest.files, relative)
+        ) {
           res.writeHead(404).end();
           return;
         }
         const file = resolve(directory, relative);
         if (!file.startsWith(directory + sep)) throw new Error('Invalid path');
-        await stat(file);
-        let bytes = await readFile(file);
+        const part = world && transport?.payloads.get(relative);
+        let bytes = part ? Buffer.from(part) : await readFile(file);
         if (candidate.name === 'baseline' && file.endsWith('.js')) {
           const script = adaptFrozenCityLodScript(bytes.toString());
           if (script) bytes = Buffer.from(script);

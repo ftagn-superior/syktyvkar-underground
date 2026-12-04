@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -11,7 +11,9 @@ import {
   type StaticObjectInstance,
   type WorldLayoutSnapshot,
 } from '../packages/contracts/src/index.js';
-import { writeWorldPublication } from '../packages/world-release/src/index.js';
+import { storeLayoutPublication } from '../apps/server/src/layout/prepare.js';
+import { assertStoredPartition } from './helpers/publication.js';
+import { partitionPublication } from '../packages/world-release/src/index.js';
 import {
   readAuthoringRelease,
   createReleaseLayoutPublisher,
@@ -44,8 +46,8 @@ const verify = async (directory: string, label: string, saved?: WorldLayoutSnaps
       instances: release.seed,
     };
     let before = await publish(snap);
-    let baseDirectory = join(temp, label + '-base');
-    await writeWorldPublication(before.publication, baseDirectory, 8);
+    const stored = await storeLayoutPublication(release.directory, before.publication);
+    let assembled = stored.assembled;
     const request = async (job: PreparationJob) => {
       const received = once(worker, 'message');
       worker.postMessage(job);
@@ -91,14 +93,15 @@ const verify = async (directory: string, label: string, saved?: WorldLayoutSnaps
         id: 'warm',
         operationId: 'warm',
         snapshot: snap,
-        stagingDirectory: join(temp, 'built-warm'),
+        persist: false,
       });
     console.log(
       JSON.stringify({
         fixture: label,
         revision: snap.revision,
         layoutHash: before.hash,
-        mapVersion: before.publication.manifest.mapVersion,
+        mapVersion: assembled.rootSha,
+        legacyMapVersion: before.publication.manifest.mapVersion,
       }),
     );
     for (const [i, owner] of edits.entries()) {
@@ -114,17 +117,13 @@ const verify = async (directory: string, label: string, saved?: WorldLayoutSnaps
             )
           : [...snap.instances, owner],
       };
-      const edit = String(i),
-        stagingDirectory = join(temp, label + '-' + i);
+      const edit = String(i);
       const result = await request({
         ...jobBase,
         id: edit,
         operationId: edit,
         snapshot: next,
-        stagingDirectory,
-        baseDirectory,
-        beforeMapVersion: before.publication.manifest.mapVersion,
-        change: { beforeSnapshot: snap, beforeManifest: before.publication.manifest, owner },
+        change: { beforeSnapshot: snap, beforeMapVersion: assembled.rootSha, owner },
       });
       assert.equal(
         result.mode,
@@ -132,7 +131,14 @@ const verify = async (directory: string, label: string, saved?: WorldLayoutSnaps
         result.fallbackReason ?? '',
       );
       const reference = await publish(next);
-      assert.equal(canonicalJson(result.manifest), canonicalJson(reference.publication.manifest));
+      const full = partitionPublication(reference.publication);
+      assembled = assembled.next(result.rootSha, result.root, result.changedParts);
+      assert.equal(assembled.rootSha, full.root.sha);
+      assert.equal(
+        canonicalJson(assembled.manifest),
+        canonicalJson({ ...reference.publication.manifest, mapVersion: full.root.sha }),
+      );
+      await assertStoredPartition(stored.store, full, reference.publication);
       assert.equal(result.layoutHash, reference.hash);
       assert.equal(result.compatibilityHash, worldCompatibility(reference.world));
       assert.deepEqual(
@@ -143,32 +149,18 @@ const verify = async (directory: string, label: string, saved?: WorldLayoutSnaps
         canonicalJson(applyPreparedLayoutDelta(release, next, before.world, result.geometryDelta!)),
         canonicalJson(reference.world),
       );
-      const files = (await readdir(stagingDirectory, { recursive: true, withFileTypes: true }))
-        .filter((d) => d.isFile())
-        .map((d) => join(d.parentPath, d.name).slice(stagingDirectory.length + 1))
-        .sort();
-      assert.deepEqual(files, [...reference.publication.payloads.keys(), 'manifest.json'].sort());
-      assert.equal(
-        await readFile(join(stagingDirectory, 'manifest.json'), 'utf8'),
-        JSON.stringify(reference.publication.manifest, null, 2) + '\n',
-      );
-      for (const [path, bytes] of reference.publication.payloads)
-        assert.equal((await readFile(join(stagingDirectory, path))).compare(bytes), 0, path);
       console.log(
         JSON.stringify({
           fixture: label,
           revision: next.revision,
           kind: remove ? 'remove' : 'place',
           mode: result.mode,
-          writtenFiles: result.writtenFiles,
-          linkedFiles: result.linkedFiles,
+          writtenObjects: result.writtenObjects,
           writtenBytes: result.writtenBytes,
-          linkedBytes: result.linkedBytes,
           stages: result.stages,
         }),
       );
-      await rm(baseDirectory, { recursive: true, force: true });
-      baseDirectory = stagingDirectory;
+      await stored.store.remove(result.releasedObjects);
       before = reference;
       snap = next;
     }

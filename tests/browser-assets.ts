@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../packages/contracts/src/index.js';
 import { launchTestBrowser } from './helpers/browser.js';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -12,9 +13,7 @@ import { hudClick } from './helpers/hud.js';
 // Browser routing disables HTTP caching, so route.fulfill cannot cover this regression.
 const app = await createGameServer({ port: 0 });
 const info = await fetch(`${app.url}/api/world`).then((response) => response.json());
-const manifest: WorldManifest = await fetch(app.url + info.manifestUrl).then((response) =>
-  response.json(),
-);
+const manifest: WorldManifest = await loadPublicationFromHttp(app.url + info.manifestUrl);
 const modelFile = Object.values(manifest.assets)[0].modelFile;
 const packFile = manifest.cells.flatMap((cell) => cell.graphicsPacks ?? [])[0];
 assert.ok(packFile, 'Current publisher must provide an actual graphics pack for this test');

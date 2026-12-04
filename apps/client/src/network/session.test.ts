@@ -1,3 +1,4 @@
+import { publicationTransport, transportFixture } from '../../../../tests/helpers/publication.js';
 import { CLIENT_CATALOG_VERSIONS } from '../presentation/catalog-versions';
 import {
   createWorldPublication,
@@ -50,6 +51,7 @@ vi.mock('@colyseus/sdk', () => ({
 
 let directory: string;
 let manifest: WorldManifest;
+let initialTransport: ReturnType<typeof publicationTransport>;
 let info: WorldInfo;
 let publicationA: WorldPublication,
   publicationB: WorldPublication,
@@ -145,6 +147,11 @@ beforeAll(async () => {
     manifest.grid,
     compiled,
   );
+  initialTransport = publicationTransport(manifest);
+  manifest = initialTransport.manifest;
+  publicationA = transportFixture(publicationA);
+  publicationB = transportFixture(publicationB);
+  livePublication = transportFixture(livePublication);
   info = {
     roomId: 'room',
     assetReleaseVersion: 'a'.repeat(64),
@@ -183,7 +190,8 @@ beforeEach(() => {
       events.push('wasm');
       return wasmResponse();
     }
-    if (path.endsWith('/manifest.json')) return Response.json(manifest);
+    const part = initialTransport.payloads.get(path.slice('/worlds/test/'.length));
+    if (part) return new Response(Uint8Array.from(part));
     return new Response(await readFile(join(directory, path.slice('/worlds/test/'.length))));
   });
   mocks.createPhysics.mockImplementation(async () => {
@@ -864,7 +872,7 @@ describe('live publication reconciliation', () => {
       if (path.startsWith('/worlds/live/')) {
         const file = path.slice('/worlds/live/'.length);
         return file === 'manifest.json'
-          ? Response.json(livePublication.manifest)
+          ? new Response(Uint8Array.from(livePublication.payloads.get('manifest.json')!))
           : new Response(Uint8Array.from(livePublication.payloads.get(file)!));
       }
       return oldFetch(url, init);
@@ -1055,7 +1063,7 @@ describe('lazy gameplay physics', () => {
       if (path.startsWith('/worlds/layout-b/')) {
         const file = path.slice('/worlds/layout-b/'.length);
         return file === 'manifest.json'
-          ? Response.json(publicationB.manifest)
+          ? new Response(Uint8Array.from(publicationB.payloads.get('manifest.json')!))
           : new Response(Uint8Array.from(publicationB.payloads.get(file)!));
       }
       return previousFetch(url, init);
@@ -1077,7 +1085,7 @@ describe('lazy gameplay physics', () => {
       manifestUrl: '/worlds/layout-b/manifest.json',
       layoutRevision: 3,
     });
-    delayed.resolve(Response.json(publicationA.manifest));
+    delayed.resolve(new Response(Uint8Array.from(publicationA.payloads.get('manifest.json')!)));
     await old;
     expect(instance.info.mapVersion).toBe(publicationB.manifest.mapVersion);
     expect(instance.info.layoutRevision).toBe(3);
@@ -1120,7 +1128,7 @@ describe('lazy gameplay physics', () => {
       await until(() => requestedManifest.mock.calls.length === 1);
       await instance.leave();
       expect(requestedManifest.mock.calls[0][0]?.aborted).toBe(true);
-      delayed.resolve(Response.json(publicationB.manifest));
+      delayed.resolve(new Response(Uint8Array.from(publicationB.payloads.get('manifest.json')!)));
       await joining;
       expect(instance.info.mapVersion).toBe(info.mapVersion);
       const previewHeader = await instance.readStaticAsset(instance.manifest.worldFile);
@@ -1145,7 +1153,9 @@ describe('lazy gameplay physics', () => {
           manifests++;
           return manifests === 1
             ? delayed.promise
-            : Promise.resolve(Response.json(publicationB.manifest));
+            : Promise.resolve(
+                new Response(Uint8Array.from(publicationB.payloads.get('manifest.json')!)),
+              );
         }
         return Promise.resolve(new Response(Uint8Array.from(publicationB.payloads.get(file)!)));
       }
@@ -1167,7 +1177,7 @@ describe('lazy gameplay physics', () => {
     const current = context.changePublication(next);
     await until(() => manifests === 2);
     await current;
-    delayed.resolve(Response.json(publicationB.manifest));
+    delayed.resolve(new Response(Uint8Array.from(publicationB.payloads.get('manifest.json')!)));
     await cancelled;
     expect(instance.definition.routes).toHaveProperty('context-b');
     expect(instance.state).toBe('ready');
@@ -1192,7 +1202,7 @@ describe('lazy gameplay physics', () => {
       if (path.startsWith('/worlds/layout-b/')) {
         const file = path.slice('/worlds/layout-b/'.length);
         return file === 'manifest.json'
-          ? Response.json(publicationB.manifest)
+          ? new Response(Uint8Array.from(publicationB.payloads.get('manifest.json')!))
           : new Response(Uint8Array.from(publicationB.payloads.get(file)!));
       }
       return previousFetch(url, init);

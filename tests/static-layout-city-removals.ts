@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../packages/contracts/src/index.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -32,7 +33,7 @@ async function until(ready: () => boolean) {
 }
 try {
   assert.equal(app.info.layoutRevision, snapshot.revision);
-  const manifest: WorldManifest = await fetch(app.url + app.info.manifestUrl).then((r) => r.json());
+  const manifest: WorldManifest = await loadPublicationFromHttp(app.url + app.info.manifestUrl);
   const ids = [
     ...new Set(Object.values(manifest.generatedSupports ?? {}).map((s) => s.ownerId)),
   ].slice(0, 11);

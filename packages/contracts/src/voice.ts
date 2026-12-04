@@ -7,7 +7,7 @@ export interface VoiceRange {
   leave: number;
 }
 
-export const VOICE_RANGE: Readonly<VoiceRange> = { full: 4, audible: 25, enter: 30, leave: 35 };
+export const VOICE_RANGE: Readonly<VoiceRange> = { full: 0, audible: 450, enter: 470, leave: 500 };
 
 export function assertVoiceRange(range = VOICE_RANGE): void {
   const { full, audible, enter, leave } = range;

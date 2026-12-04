@@ -1,5 +1,6 @@
 import { Device, type types as rtc } from 'mediasoup-client';
-import { VOICE_RANGE, type VoiceRange } from '@su/contracts';
+import type { VoiceRange } from '@su/contracts';
+import { SPIKE_RANGE } from '../src/range';
 import type { Answers, Direction, Notice, Position, Requests, Role } from '../src/protocol';
 import { Receiver } from './receiver';
 
@@ -27,7 +28,7 @@ class Session {
   ready = false;
   error = '';
   on = false;
-  range: VoiceRange = VOICE_RANGE;
+  range: VoiceRange = SPIKE_RANGE;
   readonly receivers = new Map<string, Receiver>();
   readonly ended: string[] = [];
   readonly talkers = new Set<string>();

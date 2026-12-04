@@ -1,3 +1,4 @@
+import { GameVoice } from '../voice/game-voice';
 import { createElementLookup } from './dom';
 import { GameHud } from './game-hud';
 import { GamePanels } from './game-panels';
@@ -493,6 +494,8 @@ export function startGame(): void {
     showNotice,
     params.get('streamingGate') === 'strict',
   );
+  const voice = new GameVoice(audio, showNotice);
+  session.voice = voice;
   session.onControlInterruption = pauseControls;
   session.onSpawn = () => audio.playUi('spawn');
   session.onActionFeedback = (cue) => audio.playUi(cue);
@@ -799,6 +802,14 @@ export function startGame(): void {
       } else if (placementOwner !== 'removal') inventory?.rotatePlacement(axis, direction);
     },
     () => (staticPlacement?.browsing ?? false) || !!interactions?.map.visible,
+    {
+      key: (down) => {
+        if (!down || (session.state === 'playing' && !help?.isOpen && !commandHelp?.isOpen))
+          voice.input.key(down);
+      },
+      stop: (release) => voice.input.stop(release),
+      focusText: () => voice.input.focusText(),
+    },
   );
   cameraPointer = new CameraPointerInput(
     canvas,
@@ -1052,6 +1063,7 @@ export function startGame(): void {
           syncTouchInput();
           view!.follow(frame.ownId);
           view!.update(frame.entities, frame.ownId, delta, session.ownPhysicalPosition());
+          voice.update(frame.entities);
           for (const event of session.takeWorldSounds(now)) {
             const own = event.actorId === session.room?.sessionId;
             if (event.kind === 'pickup' && own) audio.playUi('pickup');
@@ -1262,6 +1274,7 @@ export function startGame(): void {
       menuSounds.dispose();
       audioSettings.dispose();
       audioInputs.abort();
+      voice.dispose();
       audio.dispose();
       storageStatus.remove();
       staticOperationStatus.remove();
@@ -1273,6 +1286,7 @@ export function startGame(): void {
       value: Object.freeze({
         snapshot: () => structuredClone(session.diagnostics()),
         motion: () => session.motionSnapshot(),
+        voice: () => voice.stats(),
         frames: () => session.frameHistory(),
         placement: () => staticPlacement?.diagnostics(),
         removal: () => staticRemoval?.diagnostics(),

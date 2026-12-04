@@ -8,6 +8,9 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "voice:spike": "node --import tsx tools/voice-spike/src/server.ts",
+    "voice:spike:test": "node --import tsx tools/voice-spike/test/spike.e2e.ts",
+    "voice:spike:load": "node --import tsx tools/voice-spike/test/load.ts",
     "world:build": "node --import tsx tools/world-build/src/index.ts",
     "world:terrain": "node --import tsx tools/world-build/src/terrain-lab.ts",
     "world:terrain:expressive": "node --import tsx tools/build-ring-terrain-expressiveness.ts",
@@ -101,6 +104,7 @@
     "test:audio:browser": "node --import tsx tests/browser-audio.ts",
     "test:items": "node tools/test-database.mjs --items",
     "test:items:browser": "node tools/test-database.mjs --items --browser",
+    "test:voice:browser": "node tools/test-database.mjs --voice --browser",
     "test:giveme:browser": "node tools/test-database.mjs --giveme --browser",
     "test:avatars:browser": "node tools/test-database.mjs --avatars --browser",
     "test:avatars:profile": "node --import tsx tests/browser-avatar-profile.ts",

@@ -20,6 +20,7 @@ import { Server, matchMaker } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import {
   ANIMATION_CATALOG_VERSION,
+  assertVoiceRange,
   type ContentCatalogVersions,
   BUS_FILE_MAX_BYTES,
   BUS_MAP_FILE,
@@ -41,7 +42,11 @@ import { readDatabaseUrl, readItemCreationEnabled, type AccountConfig } from './
 import { createDatabasePool } from './database.js';
 import type { LoginProvider } from './accounts/telegram.js';
 
+import { readVoiceConfig, type VoiceConfig } from './voice/config.js';
+import { VoiceMedia } from './voice/media.js';
+
 export interface GameServerOptions {
+  voice?: VoiceConfig;
   pool?: Pool;
   port?: number;
   host?: string;
@@ -70,6 +75,8 @@ async function readBusNetwork(worldDirectory: string): Promise<BusNetwork | unde
   return selectBusNetwork(network);
 }
 export async function createGameServer(options: GameServerOptions = {}) {
+  assertVoiceRange();
+  const media = new VoiceMedia(options.voice ?? readVoiceConfig());
   const itemCreationEnabled = options.itemCreationEnabled ?? readItemCreationEnabled();
   const worldDirectory = resolve(
     options.worldDirectory ?? `dist/worlds/${process.env.SU_WORLD ?? 'ring-block'}`,
@@ -238,13 +245,18 @@ export async function createGameServer(options: GameServerOptions = {}) {
         res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(busMapPath);
       });
-      app.get('/api/diagnostics', (_req, res) => {
+      app.get('/api/diagnostics', async (_req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         if (!ready || !room?.isReady()) {
           res.status(503).json({ code: 'WORLD_NOT_READY' });
           return;
         }
-        res.json({ ...room.diagnostics(), worldEncodings: encodings.diagnostics() });
+        const diagnostics = room.diagnostics();
+        res.json({
+          ...diagnostics,
+          voice: { ...diagnostics.voice, worker: (await media.resourceUsage()) ?? null },
+          worldEncodings: encodings.diagnostics(),
+        });
       });
       // Serve the in-memory verified snapshot before the manifest allowlist route.
       app.use(`${worldPath}/placement-catalogs`, (req, res) => {
@@ -287,6 +299,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
   server.define('world', WorldRoom, {
     definition,
     manifest,
+    media,
     catalogVersions,
     pool,
     ownership,
@@ -301,6 +314,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
     accounts,
   });
   try {
+    await media.start();
     await server.serverless();
     const listing = await matchMaker.createRoom('world', {});
     room = matchMaker.getLocalRoomById(listing.roomId) as WorldRoom;
@@ -314,6 +328,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
     });
   } catch (error) {
     ready = false;
+    media.close();
     await server.gracefullyShutdown(false);
     await ownership.close();
     await ownedPool?.end();
@@ -325,6 +340,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
   let closing: Promise<void> | undefined;
   return {
     server,
+    media,
     room,
     http,
     url: `http://${options.host ?? '127.0.0.1'}:${address.port}`,
@@ -337,7 +353,11 @@ export async function createGameServer(options: GameServerOptions = {}) {
         } catch (error) {
           saveError = error;
         }
-        await server.gracefullyShutdown(false);
+        try {
+          await server.gracefullyShutdown(false);
+        } finally {
+          media.close();
+        }
         await new Promise<void>((done) => {
           if (!http.listening) {
             done();

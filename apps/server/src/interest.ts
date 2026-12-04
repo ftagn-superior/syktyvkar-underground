@@ -100,6 +100,9 @@ export class DynamicInterest {
       this.updates++;
     }
   }
+  isVisible(sessionId: string, entityId: string): boolean {
+    return this.observers.get(sessionId)?.visible.has(entityId) ?? false;
+  }
   drop(sessionId: string): void {
     const observer = this.observers.get(sessionId);
     if (!observer) return;

@@ -8,6 +8,9 @@ if (!databaseUrl)
   throw new Error(
     'Set DATABASE_URL or SU_TEST_DATABASE_URL to run isolated PostgreSQL integration tests.',
   );
+const voice = process.argv.includes('--voice');
+if (voice && !process.env.SU_TEST_DATABASE_URL)
+  throw Error('Set SU_TEST_DATABASE_URL to a disposable database for voice tests.');
 const items = process.argv.includes('--items');
 const avatars = process.argv.includes('--avatars');
 const giveme = process.argv.includes('--giveme');
@@ -17,13 +20,15 @@ const child = spawn(
     ? [
         '--import',
         'tsx',
-        avatars
-          ? 'tests/browser-avatars.ts'
-          : giveme
-            ? 'tests/browser-giveme.ts'
-            : items
-              ? 'tests/browser-items.ts'
-              : 'tests/browser-accounts.ts',
+        voice
+          ? 'tests/browser-voice.ts'
+          : avatars
+            ? 'tests/browser-avatars.ts'
+            : giveme
+              ? 'tests/browser-giveme.ts'
+              : items
+                ? 'tests/browser-items.ts'
+                : 'tests/browser-accounts.ts',
       ]
     : [
         'node_modules/vitest/vitest.mjs',

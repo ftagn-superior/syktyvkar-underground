@@ -218,6 +218,7 @@ export class GameSession {
   private worldInfoSequence = 0;
   private acceptedWorldInfoSequence = 0;
   onSpawn?: () => void;
+  voice?: Pick<import('../voice/game-voice').GameVoice, 'join' | 'drop' | 'leave' | 'receive'>;
   onActionFeedback?: (cue: 'click' | 'error') => void;
   private readonly worldSounds = new WorldSoundEvents();
   private pendingSpawnSound = false;
@@ -727,6 +728,7 @@ export class GameSession {
     });
     this.connection.bind(room, {
       drop: () => {
+        this.voice?.drop();
         this.diagnosticHistory.event('connection.drop');
         this.stalled = true;
         this.pausePrediction('connection-drop');
@@ -764,6 +766,9 @@ export class GameSession {
       room.onMessage<T>(name, (message) => {
         if (this.room === room) return handle(message);
       });
+    onMessage<import('@su/contracts').VoiceMessage>('voice', (message) =>
+      this.voice?.receive(message),
+    );
     onMessage<InventoryView>('inventory', (inventory) => {
       this.inventory = inventory;
       this.onInventoryChange?.();
@@ -960,6 +965,7 @@ export class GameSession {
       return;
     }
     if (this.plan?.prepareId === plan.prepareId) return;
+    this.voice?.drop();
     this.diagnosticHistory.event('area.plan', {
       prepareId: plan.prepareId,
       reason: plan.reason,
@@ -1048,6 +1054,7 @@ export class GameSession {
       return;
     }
     this.preparationConfirmed = result.ok || !!room.state.players?.get(room.sessionId);
+    if (this.preparationConfirmed) this.voice?.join((request) => room.send('voice', request));
     this.pendingSpawnSound = result.ok && this.plan.reason !== 'reconnect';
     this.savedSpawnPending = false;
     this.plan = undefined;
@@ -2096,12 +2103,14 @@ export class GameSession {
     });
   }
   leave(message?: string): Promise<void> {
+    this.voice?.leave();
     return this.connection.leave(message);
   }
   private save(): void {
     this.connection.save(this.actionId);
   }
   private cleanup(preserveRecovery = false): void {
+    this.voice?.drop();
     if (!preserveRecovery) this.connection.reset();
     this.cancelPublication();
     if (this.diagnosticPause) {

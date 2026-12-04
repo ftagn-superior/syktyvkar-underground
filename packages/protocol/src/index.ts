@@ -86,6 +86,7 @@ export class PlayerSchema extends EntitySchema.extend(
     color: t.string().default(''),
     skinId: t.string().default(DEFAULT_AVATAR_SKIN),
     connected: t.boolean().default(true),
+    voiceActive: t.boolean().default(false),
     reactionId: t.string().default(''),
     reactionSequence: t.uint32().default(0),
     // Zero with an active ID means the author has not moved yet.

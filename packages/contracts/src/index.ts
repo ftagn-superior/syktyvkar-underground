@@ -9,6 +9,7 @@ export * from './avatars.js';
 export * from './animations.js';
 export * from './animation-validation.js';
 export * from './sounds.js';
+export * from './voice.js';
 export * from './world-layout-patch.js';
 export * from './simulation.js';
 export * from './world-types.js';
@@ -44,6 +45,7 @@ export {
 export * from './reactions.js';
 export * from './reaction-validation.js';
 export * from './chat.js';
+export * from './voice-protocol.js';
 export { GRAPHICS_PACK_LIMITS, encodeGraphicsPack, decodeGraphicsPack } from './graphics-pack.js';
 export { validateClosedMeshTopology, pointInsideClosedMesh } from './mesh-volume.js';
 export {

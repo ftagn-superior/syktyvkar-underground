@@ -1394,6 +1394,7 @@ export class WorldView {
         )
         .normalize();
       if (view.label) {
+        view.label.classList.toggle('talking', !!entity.voiceActive);
         view.label.classList.toggle('own', entity.entityId === ownId);
         const own = entity.entityId === ownId;
         const name = entity.name ?? 'Гость';

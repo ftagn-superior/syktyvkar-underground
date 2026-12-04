@@ -115,12 +115,14 @@ describe.skipIf(!databaseUrl)(
       ).rows;
       const sessions = (await fixture.pool.query('SELECT * FROM auth_sessions ORDER BY id')).rows;
       // Reproduce schema v7, then apply the actual additive upgrade.
-      await fixture.pool.query('ALTER TABLE accounts DROP COLUMN is_admin');
-      await fixture.pool.query('DELETE FROM su_schema_migrations WHERE version=8');
+      await fixture.pool.query(
+        'ALTER TABLE accounts DROP COLUMN is_admin, DROP COLUMN voice_muted',
+      );
+      await fixture.pool.query('DELETE FROM su_schema_migrations WHERE version>=8');
       await migrateDatabase(fixture.pool);
       await migrateDatabase(fixture.pool);
       expect((await fixture.pool.query('SELECT * FROM accounts ORDER BY id')).rows).toEqual(
-        accounts.map((row) => ({ ...row, is_admin: false })),
+        accounts.map((row) => ({ ...row, is_admin: false, voice_muted: false })),
       );
       expect(
         (await fixture.pool.query('SELECT * FROM player_profiles ORDER BY account_id')).rows,
@@ -132,6 +134,22 @@ describe.skipIf(!databaseUrl)(
       await expect(
         fixture.pool.query('UPDATE accounts SET is_admin=NULL WHERE id=$1', [account.accountId]),
       ).rejects.toMatchObject({ code: '23502' });
+    });
+
+    it('keeps moderation on the account across session restoration and a new login', async () => {
+      const identity = { issuer: 'voice-test', subject: 'speaker' };
+      const token = randomBytes(32).toString('base64url');
+      const { account } = await fixture.store.login(identity, token);
+      expect(account.voiceMuted).toBe(false);
+      await fixture.store.setVoiceMuted(account.accountId, true);
+      expect((await fixture.store.authenticate(token))?.voiceMuted).toBe(true);
+      expect((await fixture.store.sessionById(account.authSessionId))?.voiceMuted).toBe(true);
+      expect(
+        (await fixture.store.login(identity, randomBytes(32).toString('base64url'))).account
+          .voiceMuted,
+      ).toBe(true);
+      await fixture.store.setVoiceMuted(account.accountId, false);
+      expect((await fixture.store.authenticate(token))?.voiceMuted).toBe(false);
     });
 
     it('reads admin changes from the account on login, authentication and session restoration', async () => {

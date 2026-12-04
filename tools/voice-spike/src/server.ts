@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { createWorker } from 'mediasoup';
 import { WebSocketServer, WebSocket } from 'ws';
-import { assertVoiceRange, VOICE_RANGE, type VoiceRange } from '@su/contracts';
+import { assertVoiceRange, type VoiceRange } from '@su/contracts';
+import { SPIKE_RANGE } from './range';
 import { SpikeRoom, type Peer } from './room';
 import { SIGNAL_LIMIT, type Request } from './protocol';
 
@@ -17,7 +18,7 @@ const participant = signed('participant'),
   cookie = 'voice_spike=' + signed('assets');
 const base = '/' + (env.VOICE_BASE_PATH ?? '').split('/').filter(Boolean).join('/');
 const prefix = base === '/' ? '' : base;
-const range = { ...VOICE_RANGE };
+const range = { ...SPIKE_RANGE };
 for (const key of Object.keys(range) as (keyof VoiceRange)[]) {
   const value = env['VOICE_RANGE_' + key.toUpperCase()];
   if (value !== undefined) range[key] = Number(value);

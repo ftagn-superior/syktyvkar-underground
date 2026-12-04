@@ -18,6 +18,7 @@ export class VoicePlayback {
   private gain?: GainNode;
   private analyser?: AnalyserNode;
   private samples = new Float32Array(1024);
+  private distance?: number;
   private target = -1;
   private previousPackets = 0;
   private observedPacketAt = 0;
@@ -48,8 +49,9 @@ export class VoicePlayback {
     void this.sink.play().catch(() => {});
   }
   position(a: Vec3 | undefined, b: Vec3 | undefined) {
+    this.distance = a && b ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : undefined;
     const gain =
-      a && b ? voiceGain(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)) * this.audio.voiceVolume : 0;
+      this.distance === undefined ? 0 : voiceGain(this.distance) * this.audio.voiceVolume;
     if (gain === this.target) return;
     this.target = gain;
     if (this.gain) this.gain.gain.setTargetAtTime(gain, this.gain.context.currentTime, 0.05);
@@ -83,12 +85,14 @@ export class VoicePlayback {
       db = 10 * Math.log10(Math.max(1e-16, energy / this.samples.length));
     }
     return {
+      consumerId: this.consumer.id,
       speaker: this.speaker,
       packets,
       lost,
       jitterMs: jitter * 1000,
       lastPacketAt,
       db,
+      distance: this.distance,
       gain: this.target,
       delivering: this.delivering,
     };

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { types as rtc } from 'mediasoup';
-import type { VoiceAccess, VoiceEvent, VoiceRequest } from '@su/contracts';
+import { VOICE_RANGE, type VoiceAccess, type VoiceEvent, type VoiceRequest } from '@su/contracts';
 import { VoiceRoom } from './voice-room.js';
 import { publishDenial } from './policy.js';
 import { readVoiceConfig } from './config.js';
@@ -11,6 +11,7 @@ function fixture() {
   let visible = true,
     muted = false,
     x = 3,
+    y = 0,
     transportId = 0;
   const events: VoiceEvent[] = [];
   const producer = {
@@ -55,7 +56,12 @@ function fixture() {
   const room = new VoiceRoom(
     { available: true, createTransport, iceServers: () => [] },
     {
-      player: (id) => ({ entityId: 'player-' + id, x: id === 'a' ? x : 0, y: 0, z: 0 }),
+      player: (id) => ({
+        entityId: 'player-' + id,
+        x: id === 'a' ? x : 0,
+        y: id === 'a' ? y : 0,
+        z: 0,
+      }),
       visible: () => visible,
       access: (id): VoiceAccess =>
         id === 'g'
@@ -91,8 +97,9 @@ function fixture() {
     visible: (v: boolean) => {
       visible = v;
     },
-    distance: (d: number) => {
-      x = d;
+    position: (dx: number, dy = 0) => {
+      x = dx;
+      y = dy;
     },
     mute: () => {
       muted = true;
@@ -116,20 +123,31 @@ describe('authoritative voice', () => {
     await drain();
     expect(f.consumer.paused).toBe(false);
     for (const [d, paused] of [
-      [35, false],
-      [35.01, true],
-      [32, true],
-      [30, false],
+      [VOICE_RANGE.leave, false],
+      [VOICE_RANGE.leave + 0.01, true],
+      [VOICE_RANGE.enter + 10, true],
+      [VOICE_RANGE.enter, false],
     ] as const) {
-      f.distance(d);
+      f.position(d);
       f.room.refresh();
       await drain();
       expect(f.consumer.paused).toBe(paused);
+    }
+    const switches = f.room.diagnostics().switches;
+    for (const d of [480, 495, 471, 499]) {
+      f.position(d);
+      f.room.refresh();
+      await drain();
+      expect(f.room.diagnostics().switches).toBe(switches);
+      expect(f.consumer.paused).toBe(false);
     }
     f.visible(false);
     f.room.refresh(1000);
     await drain();
     expect(f.consumer.paused).toBe(true);
+    f.room.refresh(30999);
+    await drain();
+    expect(f.consumer.closed).toBe(false);
     f.room.refresh(31000);
     await drain();
     expect(f.consumer.closed).toBe(true);
@@ -166,13 +184,27 @@ describe('authoritative voice', () => {
     await f.req('a', f.publication);
     f.room.refresh();
     await drain();
-    f.distance(33);
+    f.position(480);
     f.room.refresh();
+    await f.req('g', { type: 'voiceLeave' });
+    f.events.length = 0;
     await f.req('g', { type: 'voiceJoin' });
     await f.req('g', { type: 'createTransport', direction: 'recv', rtpCapabilities: {} });
     f.room.refresh();
     await drain();
     expect(f.room.diagnostics().consumers).toBe(0);
+    expect(f.events.some((e) => e.type === 'consumerNew')).toBe(false);
+    f.position(VOICE_RANGE.enter, 10);
+    f.room.refresh();
+    await drain();
+    expect(f.consume).toHaveBeenCalledTimes(1); // The original, pre-reconnect consumer.
+    f.position(VOICE_RANGE.enter);
+    f.consume.mockResolvedValueOnce({ ...f.consumer, closed: false, id: 'rejoined' });
+    f.room.refresh();
+    await drain();
+    expect(f.events).toContainEqual(
+      expect.objectContaining({ type: 'consumerNew', consumerId: 'rejoined' }),
+    );
   });
   it('discards a late paused consumer when the speaker has left the view', async () => {
     const f = fixture();

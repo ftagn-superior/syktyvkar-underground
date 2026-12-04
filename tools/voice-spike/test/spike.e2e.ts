@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { voiceGain } from '@su/contracts';
+import { SPIKE_RANGE } from '../src/range';
 import type { Page } from 'playwright';
 import {
   args,
@@ -71,7 +72,10 @@ async function run(stand: Stand, engine: string, extended: boolean) {
       initial = (await sample(c.page))!.db;
     check('fullRmsDbfs', near);
     assert(Math.abs(near - (-12 - 10 * Math.log10(2))) <= 3, 'full sine RMS ' + near);
-    assert(Math.abs(initial - near - 20 * Math.log10(voiceGain(10))) <= 3, 'initial attenuation');
+    assert(
+      Math.abs(initial - near - 20 * Math.log10(voiceGain(10, SPIKE_RANGE))) <= 3,
+      'initial attenuation',
+    );
     const continuityStart = Date.now();
     step = 'gain';
     const levels = [];
@@ -80,7 +84,7 @@ async function run(stand: Stand, engine: string, extended: boolean) {
       await sleep(500);
       const s = (await sample(c.page))!;
       if (d < 25) {
-        const expected = 20 * Math.log10(voiceGain(d));
+        const expected = 20 * Math.log10(voiceGain(d, SPIKE_RANGE));
         assert(Math.abs(s.db - near - expected) <= 3, 'gain at ' + d + ': ' + s.db + ' dBFS');
         if (levels.length) assert(s.db < levels.at(-1)!.db, 'monotonic at ' + d);
       } else assert(s.db < -60, 'silence at ' + d);

@@ -152,3 +152,14 @@ export async function volume(page: Page, value: number) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }, value);
 }
+
+export const samples = (p: Page, speaker: string) =>
+  voice(p).then((s) => s.tracks.find((t) => t.speaker === speaker));
+export async function sound(p: Page, speaker: string) {
+  return until(
+    () => samples(p, speaker),
+    (t) => !!t && t.packets > 0 && (t.db ?? -160) > -40,
+    'inbound sound',
+    8000,
+  );
+}

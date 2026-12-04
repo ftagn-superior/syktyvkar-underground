@@ -24,6 +24,7 @@ export async function createSavedTerrainServer(options: {
   worldDirectory: string;
   snapshotFile: string;
   expectedMapVersion: string;
+  modelCatalogDirectory?: string;
 }) {
   assert.ok(process.env.SU_TEST_DATABASE_URL);
   const snapshot: WorldLayoutSnapshot = JSON.parse(await readFile(options.snapshotFile, 'utf8'));
@@ -36,7 +37,12 @@ export async function createSavedTerrainServer(options: {
     await cp(options.worldDirectory, directory, { recursive: true });
     const authored = await readAuthoringRelease(directory);
     await restoreSavedTerrainLayout(accounts, authored, snapshot, options.expectedMapVersion);
-    app = await createGameServer({ port: 0, accounts, worldDirectory: directory });
+    app = await createGameServer({
+      port: 0,
+      accounts,
+      worldDirectory: directory,
+      modelCatalogDirectory: options.modelCatalogDirectory,
+    });
     accounts.config.publicOrigin = app.url;
     const info = await fetch(`${app.url}/api/world`).then((r) => r.json());
     assert.equal(

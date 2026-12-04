@@ -518,6 +518,131 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('live static placement', () =
     await until(() => owner.results.length === 1);
     expect(owner.results[0]).toMatchObject({ ok: true });
   }, 20000);
+  it('joins and reconnects against the committed revision on both sides of an incremental broadcast', async () => {
+    const builder = await connect(
+      responseCookie(
+        (await loginAdminAccount(app.url, 'incremental-entry', fixture.store)).result,
+        'su_session',
+      ),
+    );
+    builder.room.send('placeStatic', request());
+    await until(() => builder.results.length === 1 && !app.room.diagnostics().staticPlacementBusy);
+    expect(builder.results[0].ok).toBe(true);
+    const observer = await connect();
+    const holding = await connect(undefined, false);
+    const reconnect = async (old: Room<WorldState>) => {
+      const token = old.reconnectionToken;
+      old.connection.close(1000);
+      await until(() => app.room.diagnostics().reserved === 1);
+      const restored = await new Client(app.url).reconnect<WorldState>(token);
+      rooms.splice(rooms.indexOf(old), 1, restored);
+      restored.reconnection.enabled = false;
+      for (const msg of ['resync', 'inventory', 'problem']) restored.onMessage(msg, () => {});
+      const preparation = prepareSdk(restored);
+      await until(
+        () =>
+          preparation.changes.some((c) => c.operationId === 'reconnect') &&
+          preparation.results.some((r) => r.ok),
+      );
+      return { room: restored, preparation };
+    };
+    await wait(2100);
+    const original = LayoutPreparation.prototype.prepare;
+    let unlock!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      unlock = resolve;
+    });
+    let staged = false;
+    vi.spyOn(LayoutPreparation.prototype, 'prepare').mockImplementationOnce(async function (
+      this: LayoutPreparation,
+      ...args
+    ) {
+      const built = await original.apply(this, args);
+      expect(built.mode).toBe('incremental');
+      staged = true;
+      await gate;
+      return built;
+    });
+    const revision = info.layoutRevision,
+      previous = info.manifestUrl;
+    builder.room.send('placeStatic', { ...request(), position: { x: -10, z: 10 } });
+    let pre: Awaited<ReturnType<typeof reconnect>>;
+    try {
+      await until(() => staged);
+      const joined = await connect();
+      expect(joined.preparation.plans[0].layoutRevision).toBe(revision);
+      pre = await reconnect(observer.room);
+      expect(pre.preparation.changes[0].publication.layoutRevision).toBe(revision);
+    } finally {
+      unlock();
+    }
+    await until(() => holding.preparation.changes.length === 1 && builder.results.length === 2);
+    expect(builder.results[1].ok).toBe(true);
+    expect((await fetch(app.url + previous)).status).toBe(200);
+    const joined = await connect();
+    expect(joined.preparation.plans[0].layoutRevision).toBe(revision + 1);
+    const post = await reconnect(pre.room);
+    expect(post.preparation.changes[0].publication.layoutRevision).toBe(revision + 1);
+    holding.preparation.ready();
+    await until(() =>
+      holding.preparation.results.some((r) => r.ok && r.layoutRevision === revision + 1),
+    );
+    holding.preparation.applied();
+    await until(() => !app.room.diagnostics().staticPlacementBusy);
+    expect((await fetch(app.url + previous)).status).toBe(404);
+  }, 30000);
+
+  it('serializes ten competing pairs of admin edits without duplicating a SQL operation', async () => {
+    const editors: Awaited<ReturnType<typeof connect>>[] = [];
+    for (const id of ['one', 'two']) {
+      const player = await connect(
+        responseCookie(
+          (await loginAdminAccount(app.url, 'incremental-race-' + id, fixture.store)).result,
+          'su_session',
+        ),
+      );
+      player.room.onMessage<PlaceStaticResult>('staticRemovalResult', (r) =>
+        player.results.push(r),
+      );
+      editors.push(player);
+    }
+    const start = info.layoutRevision;
+    let entityId = '';
+    for (let i = 0; i < 10; i++) {
+      if (i) await wait(2050);
+      info = await fetch(app.url + '/api/world').then((r) => r.json());
+      for (const editor of editors) {
+        const req = request();
+        if (i % 2 === 0) editor.room.send('placeStatic', req);
+        else
+          editor.room.send('removeStatic', {
+            operationId: req.operationId,
+            entityId,
+            worldEpoch: req.worldEpoch,
+            assetReleaseVersion: req.assetReleaseVersion,
+            expectedLayoutRevision: req.expectedLayoutRevision,
+          });
+      }
+      await until(
+        () =>
+          editors.every((e) => e.results.length === i + 1) &&
+          !app.room.diagnostics().staticPlacementBusy,
+      );
+      const results = editors.map((e) => e.results[i]);
+      const wins = results.filter((r) => r.ok);
+      expect(wins).toHaveLength(1);
+      expect(wins[0].layoutRevision).toBe(start + i + 1);
+      entityId = wins[0].entityId;
+      expect(results.find((r) => !r.ok)?.code).toMatch(
+        /WORLD_NOT_READY|LAYOUT_CHANGED|ALREADY_REMOVED/,
+      );
+    }
+    expect(
+      (await fixture.pool.query("SELECT 1 FROM world_static_operations WHERE source='game'"))
+        .rowCount,
+    ).toBe(10);
+  }, 45000);
+
   it('rechecks live geometry when a player arrives at the prepared placement', async () => {
     const owner = await connect(
       responseCookie(

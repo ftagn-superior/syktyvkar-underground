@@ -19,7 +19,7 @@ import { WorldOwnership } from '../../apps/server/src/world-ownership.js';
 import { prepareLayoutWorld } from '../../apps/server/src/layout/prepare.js';
 import { createLayoutPublication } from '../../apps/server/src/layout/release.js';
 import { StaticLayoutStore } from '../../apps/server/src/layout/store.js';
-import { migrateDatabase } from '../../apps/server/src/migrations.js';
+import { DATABASE_SCHEMA_VERSION, migrateDatabase } from '../../apps/server/src/migrations.js';
 import { ItemStore } from '../../apps/server/src/items/store.js';
 import { applyStaticLayoutPatch } from '../../apps/server/src/layout/patch.js';
 
@@ -510,7 +510,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('database static placement', 
     await fixture.pool.query(`DROP TABLE player_positions;
       DROP TABLE world_static_operations,world_static_instances,world_layouts;
       DROP FUNCTION world_static_before_change(),world_static_after_change(),world_layout_before_change(),su_finite(double precision);
-      ALTER TABLE accounts DROP COLUMN is_admin;
+      ALTER TABLE accounts DROP COLUMN is_admin, DROP COLUMN voice_muted;
       DELETE FROM su_schema_migrations WHERE version>=4`);
     const before = (await fixture.pool.query('SELECT * FROM persistent_worlds')).rows;
     await expect(migrateDatabase(fixture.pool)).rejects.toThrow('Stop all persistent world owners');
@@ -524,7 +524,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('database static placement', 
     expect(
       (await fixture.pool.query('SELECT max(version) AS version FROM su_schema_migrations')).rows[0]
         .version,
-    ).toBe(8);
+    ).toBe(DATABASE_SCHEMA_VERSION);
   });
   it('publishes a catalog model without a seed instance and permits a new SQL placement after registration', async () => {
     const p = await initialize();

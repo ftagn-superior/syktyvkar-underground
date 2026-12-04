@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   STATIC_PLACEMENT_ASSET_ID,
+  createWorldGrid,
   sampleTerrain,
   type TerrainGrid,
 } from '../../packages/contracts/src/index.js';
@@ -27,7 +28,11 @@ import {
 import { buildStaticPlacementWorld } from './static-placement-world.js';
 
 /** A real sloped release, explicit model placement policy and one derived entrance ramp. */
-export async function buildTerrainPlacementWorld(directory: string, profileGraphics = false) {
+export async function buildTerrainPlacementWorld(
+  directory: string,
+  profileGraphics = false,
+  cellSize?: number,
+) {
   const plain = await readAuthoringRelease(
     await buildStaticPlacementWorld(directory, profileGraphics ? 'two-level' : 'detail-only'),
   );
@@ -137,10 +142,11 @@ export async function buildTerrainPlacementWorld(directory: string, profileGraph
     templates: { ...plain.visual.templates, [groundId]: visualTemplate('ground', ground.parts) },
   };
   const visualBytes = visual && jsonBytes(visual);
-  const publication = createWorldPublication(world, plain.manifest.grid, assets, {
+  const cellGrid = cellSize ? createWorldGrid(world.bounds, cellSize) : plain.manifest.grid;
+  const publication = createWorldPublication(world, cellGrid, assets, {
     graphics:
       visual && visualBytes
-        ? new VisualGroupBuilder().build(world, plain.manifest.grid, visual, hash(visualBytes))
+        ? new VisualGroupBuilder().build(world, cellGrid, visual, hash(visualBytes))
         : undefined,
     physicsPacks: true,
   });

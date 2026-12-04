@@ -11,6 +11,14 @@ export type TransitionTimings = {
   updateToManifestStartMs?: number;
   fullManifestChecks?: number;
   publicationOverheadMs?: number;
+  rootFetchMs?: number;
+  rootVerifyMs?: number;
+  partsFetchMs?: number;
+  partsVerifyMs?: number;
+  assembleMs?: number;
+  diffMs?: number;
+  partsFetched?: number;
+  partsReused?: number;
   manifestMs?: number;
   manifestResponseMs?: number;
   manifestBodyReadMs?: number;

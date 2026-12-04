@@ -1,9 +1,8 @@
-import { writeFileSync } from 'node:fs';
 import { checkModelImports } from './helpers/static-layout-imports.js';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { cpus, platform, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,7 +20,10 @@ import {
 } from '../packages/contracts/src/index.js';
 import type { AuthoritativeWorld } from '../packages/simulation/src/server.js';
 import { readAuthoringRelease } from '../apps/server/src/layout/release.js';
-import { DEFAULT_LAYOUT_PREPARATION_TIMEOUT_MS } from '../apps/server/src/layout/preparation.js';
+import {
+  DEFAULT_LAYOUT_PREPARATION_TIMEOUT_MS,
+  LayoutPreparation,
+} from '../apps/server/src/layout/preparation.js';
 import { StaticPlacementRejected } from '../apps/server/src/layout/placement-pose.js';
 import {
   profilePlacementGeometry,
@@ -79,6 +81,7 @@ assert.ok(!pinned || (pinned.length === 2 && pinned.every(Number.isFinite)));
 
 const count = Number(process.env.SU_LAYOUT_PROFILE_OPERATIONS ?? 30);
 const clientCounts = (process.env.SU_LAYOUT_PROFILE_CLIENTS ?? '2').split(',').map(Number);
+const joinOnly = process.env.SU_LAYOUT_PROFILE_JOIN_ONLY === '1';
 const startupOnly = process.env.SU_LAYOUT_PROFILE_STARTUP_ONLY === '1';
 const output = process.env.SU_LAYOUT_PROFILE_OUTPUT ?? 'output/static-layout-live-profile';
 const viewport = {
@@ -196,15 +199,40 @@ for (const clients of clientCounts) {
         enabled: saved.instances.filter((i) => i.enabled).length,
       };
     }
-    app = await createGameServer({
-      port: 0,
-      layoutPreparationTimeoutMs,
-      accounts: fixture,
-      worldDirectory,
-      modelCatalogDirectory: city
-        ? (process.env.SU_LAYOUT_PROFILE_CATALOG ?? 'dist/model-catalogs/ring-block')
-        : undefined,
-    });
+    // Capture only the preparation worker's cold job. SQL restore, store fill and
+    // background encoding have their own lifetimes and do not belong to L-COLD.
+    const prepare = LayoutPreparation.prototype.prepare;
+    LayoutPreparation.prototype.prepare = async function (...args) {
+      const started = performance.now();
+      try {
+        const reply = await prepare.apply(this, args);
+        run.coldWorker = { elapsedMs: performance.now() - started, mode: reply.mode, ok: true };
+        return reply;
+      } catch (error) {
+        run.coldWorker = {
+          elapsedMs: performance.now() - started,
+          ok: false,
+          error: String(error),
+        };
+        throw error;
+      }
+    };
+    try {
+      app = await createGameServer({
+        port: 0,
+        layoutPreparationTimeoutMs,
+        accounts: fixture,
+        worldDirectory,
+        modelCatalogDirectory: city
+          ? (process.env.SU_LAYOUT_PROFILE_CATALOG ?? 'dist/model-catalogs/ring-block')
+          : undefined,
+      });
+    } finally {
+      LayoutPreparation.prototype.prepare = prepare;
+    }
+    if (city && release.manifest.graphics)
+      assert.equal(run.coldWorker?.ok, true, 'Cold worker warmup');
+    run.postgres = (await fixture.pool.query('SHOW server_version')).rows[0].server_version;
     fixture.config.publicOrigin = app.url;
     if (process.env.SU_LAYOUT_PROFILE_REQUIRE_TERRAIN === 'true')
       assert.equal(
@@ -355,6 +383,14 @@ for (const clients of clientCounts) {
           };
         })),
       });
+      if (joinOnly) {
+        joins.at(-1).renderer = await page.evaluate(
+          () => (window as any).__SU_DEBUG__.snapshot().rendering?.renderer,
+        );
+        await context.close();
+        pages.pop();
+        continue;
+      }
       await page.waitForTimeout(100);
       await page.waitForFunction(
         () => (window as any).__SU_DEBUG__.snapshot().streaming?.backgroundReady === true,
@@ -363,6 +399,13 @@ for (const clients of clientCounts) {
       );
     }
     run.joins = joins;
+    if (joinOnly) {
+      assert.equal(joins.length, clients);
+      assert.ok(joins.every((join) => join.ms > 0 && join.encodedBytes > 0));
+      assert.deepEqual(errors, []);
+      run.assertions.scenario = 'pass';
+      continue;
+    }
     const snapshot = (page: Page) =>
       page.evaluate(() => ({
         session: (window as any).__SU_DEBUG__.snapshot(),

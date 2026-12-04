@@ -72,3 +72,7 @@ export * from './graphics-groups.js';
 export { transformWorldPoint } from './world-grid.js';
 export type { BuildIdentity } from './build-identity.js';
 export { readBuildIdentity } from './build-identity.js';
+
+export * from './world-publication-format.js';
+export * from './world-publication-assembly.js';
+export * from './publication-http.js';

@@ -2073,18 +2073,25 @@ describe('camera visibility streaming', () => {
       f = fixture(1000, undefined, 0, camera);
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    f.holdFar(() => held);
+    let preparing = false;
+    f.holdFar(() => {
+      preparing = true;
+      return held;
+    });
     try {
-      for (let i = 0; i < 30; i++) {
-        f.stream.pump(100);
-        await tick();
-      }
+      await vi.waitFor(
+        () => {
+          f.stream.pump(100);
+          expect(preparing).toBe(true);
+        },
+        { timeout: 5000, interval: 5 },
+      );
       expect(f.reads.some((path) => path.startsWith('hlod/'))).toBe(true);
       Object.assign(camera, cameraArea(1000, 1000));
       f.replan();
       await ready(f.stream);
       release();
-      for (let i = 0; i < 20; i++) await tick();
+      await vi.waitFor(() => expect(f.lateDisposals).toBeGreaterThan(0));
       f.advance(5000);
       await ready(f.stream);
       expect(f.far.size).toBe(0);

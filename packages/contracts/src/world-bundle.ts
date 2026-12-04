@@ -86,7 +86,7 @@ export function validateBuildingBounds(
     `building ${instance.entityId} outside containing bounds`,
   );
 }
-function resourcePath(value: unknown): asserts value is string {
+export function resourcePath(value: unknown): asserts value is string {
   requireValue(
     typeof value === 'string' &&
       value.length <= 240 &&
@@ -591,6 +591,10 @@ const trustedCells = new WeakMap<WorldManifest, ReadonlyMap<string, WorldCellMan
  */
 export function trustWorldManifest(manifest: WorldManifest): WorldManifest {
   validateWorldManifest(manifest);
+  return registerAssembledManifest(manifest);
+}
+/** Only call after structural and cross-part validation of an immutable publication. */
+export function registerAssembledManifest(manifest: WorldManifest): WorldManifest {
   trustedCells.set(manifest, new Map(manifest.cells.map((cell) => [cell.cellId, cell])));
   return manifest;
 }

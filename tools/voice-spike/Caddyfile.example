@@ -1,0 +1,11 @@
+# Merge these handlers into the existing site, keeping all other site settings.
+meta.ftagn.xyz {
+	encode zstd gzip
+	redir /voice-spike /voice-spike/ 308
+	handle_path /voice-spike/* {
+		reverse_proxy 127.0.0.1:2580
+	}
+	handle {
+		reverse_proxy 127.0.0.1:2567
+	}
+}

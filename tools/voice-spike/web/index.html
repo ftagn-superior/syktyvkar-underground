@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width" />
+  <title>Голосовой стенд S-95</title
+  ><style>
+    :root {
+      font: 16px/1.5 system-ui;
+      color: #172125;
+      background: #f4f4ed;
+    }
+    main {
+      max-width: 60rem;
+      margin: 5vh auto;
+      padding: 1rem;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      padding: 0.45rem 0.7rem;
+    }
+    label {
+      display: inline-block;
+      margin: 0.4rem;
+    }
+    button {
+      cursor: pointer;
+    }
+    pre,
+    output {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    button[aria-pressed='true'] {
+      background: #244a38;
+      color: white;
+    }
+  </style>
+  <main>
+    <h1>Голосовой стенд S-95</h1>
+    <form id="join">
+      <label>Имя <input name="name" required maxlength="32" /></label
+      ><label
+        >Роль
+        <select name="role">
+          <option value="listener">Слушатель</option>
+          <option value="speaker">Говорящий</option>
+          <option value="control">Администратор</option>
+        </select></label
+      >
+      <label
+        >Источник
+        <select name="source">
+          <option value="mic">Микрофон</option>
+          <option value="tone">Тон 440 Гц</option>
+        </select></label
+      >
+      <button>Подключиться</button>
+    </form>
+    <p id="status" role="status"></p>
+    <button id="talk" aria-pressed="false" hidden>Говорить</button>
+    <section id="control" hidden>
+      <p>Ключ для участников <code id="ticket"></code></p>
+      <button id="scenario">Запустить проверку расстояния</button>
+    </section>
+    <pre id="stats"></pre>
+  </main>
+  <script type="module" src="./client.js"></script>
+</html>

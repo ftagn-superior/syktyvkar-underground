@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width" />
+  <title>Вход в голосовой стенд S-95</title>
+  <body>
+    <main>
+      <h1>Голосовой стенд S-95</h1>
+      <form>
+        <label>Ключ стенда <input name="token" type="password" required autofocus /></label>
+        <button>Войти</button>
+      </form>
+      <p role="status"></p>
+    </main>
+    <script>
+      document.querySelector('form').onsubmit = async (event) => {
+        event.preventDefault();
+        const token = new FormData(event.target).get('token');
+        try {
+          const response = await fetch('./access', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token }),
+          });
+          if (!response.ok) throw Error('Ключ отклонён');
+          sessionStorage.setItem('voiceToken', token);
+          const url = new URL(location.href);
+          url.searchParams.delete('login');
+          location.replace(url);
+        } catch (error) {
+          document.querySelector('[role=status]').textContent = error.message;
+        }
+      };
+    </script>
+  </body>
+</html>

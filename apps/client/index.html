@@ -419,6 +419,18 @@
               <output id="audio-voice-volume-value" for="audio-voice-volume">80%</output></label
             >
             <input id="audio-voice-volume" type="range" min="0" max="100" value="80" />
+            <label for="audio-spatial-voice">
+              Объёмный голос
+              <input
+                id="audio-spatial-voice"
+                type="checkbox"
+                checked
+                aria-describedby="audio-spatial-hint"
+              />
+            </label>
+            <small id="audio-spatial-hint"
+              >Для наушников. Выключите для моно-динамика или одного наушника.</small
+            >
             <label for="audio-ui-volume"
               >Интерфейс
               <output id="audio-ui-volume-value" for="audio-ui-volume">100%</output></label

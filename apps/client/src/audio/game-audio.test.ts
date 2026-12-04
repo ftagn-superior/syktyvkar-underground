@@ -93,6 +93,20 @@ describe('GameAudio lifecycle and voice limits', () => {
     audio.setListener({ x: 0, y: 0, z: 0 });
   };
 
+  it('only exposes a spatial frame after applying a valid listener', async () => {
+    audio = new GameAudio();
+    const position = { x: 8, y: 1, z: -13 };
+    audio.setListener(position, 0.4);
+    expect(audio.voiceSpatial()).toBeUndefined();
+    await vi.waitFor(() => expect(audio.diagnostics().ready).toBe(true));
+    expect(audio.voiceSpatial()).toMatchObject({ listener: position, ramp: 0 });
+    expect(audio.voiceSpatial()?.cameraAngle).toBeCloseTo(0.4);
+    audio.setListener(undefined);
+    expect(audio.voiceSpatial()).toBeUndefined();
+    audio.setListener({ ...position, z: NaN });
+    expect(audio.voiceSpatial()).toBeUndefined();
+  });
+
   it('does not poison Babylon resume cache on ordinary key presses while already running', async () => {
     await prepare();
     audio.unlock();

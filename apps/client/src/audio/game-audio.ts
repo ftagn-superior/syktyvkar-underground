@@ -17,7 +17,6 @@ import {
   chooseVariant,
   clampUnit,
   distanceGain,
-  listenerYaw,
   samplesFor,
   sanitizeSettings,
   validPosition,
@@ -25,6 +24,8 @@ import {
   type UiCue,
   type WorldCue,
 } from './policy';
+import { applyListenerPose } from './listener-pose';
+import { createSpatialVoiceBus } from './spatial-voice-bus';
 
 export type { AudioSettings, UiCue, WorldCue } from './policy';
 export type WorldSoundOptions = {
@@ -45,11 +46,25 @@ type Voice = {
 export class GameAudio {
   private engine?: AudioEngineV2;
   private context?: AudioContext;
+  private spatialVoiceBus?: ReturnType<typeof createSpatialVoiceBus>;
+  voiceSpatialOutput() {
+    if (!this.context) throw Error('Audio context unavailable');
+    return (this.spatialVoiceBus ??= createSpatialVoiceBus(this.context)).input;
+  }
   get voiceContext() {
     return this.context;
   }
   get voiceListener() {
     return this.listener;
+  }
+  voiceSpatial() {
+    if (!this.listenerApplied || !this.listener || !this.engine || this.prepareFailed) return;
+    return {
+      listener: this.listener,
+      // On the intermediate frame of a reversal, center near voices on the applied heading.
+      cameraAngle: Math.PI / 2 - this.engine.listener.rotation.y,
+      ramp: this.context?.listener.positionX ? this.engine.parameterRampDuration : 0,
+    };
   }
   get voiceVolume() {
     const s = this.currentSettings;
@@ -60,6 +75,8 @@ export class GameAudio {
   private voices: Voice[] = [];
   private currentSettings: AudioSettings = { ...DEFAULT_AUDIO_SETTINGS };
   private listener?: Vec3;
+  private listenerApplied = false;
+  private prepareFailed = false;
   private cameraAngle = Math.PI / 4;
   private active = true;
   private disposed = false;
@@ -85,6 +102,8 @@ export class GameAudio {
       /* Storage can be unavailable; sound preferences remain session-local. */
     }
     void this.prepare().catch(() => {
+      this.prepareFailed = true;
+      this.reconcileContext();
       this.errors++;
       this.ready = true;
     });
@@ -130,6 +149,7 @@ export class GameAudio {
     if (!validPosition(position)) {
       if (this.listener) this.stopWorld();
       this.listener = undefined;
+      this.listenerApplied = false;
       return;
     }
     this.listener = { ...position };
@@ -204,10 +224,13 @@ export class GameAudio {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.spatialVoiceBus?.close();
+    this.spatialVoiceBus = undefined;
     clearInterval(this.contextWatchdog);
     this.safely(() => {
       this.stopAll();
       this.engine?.dispose();
+      if (!this.engine && this.prepareFailed) void this.context?.close().catch(() => {});
     });
     this.voices = [];
     this.listener = undefined;
@@ -338,27 +361,32 @@ export class GameAudio {
 
   private reconcileContext(): void {
     const engine = this.engine;
-    if (this.disposed || !engine || this.contextTransition || engine.state === 'closed') return;
+    // Keep the dry voice context usable if Babylon preparation failed.
+    const native = this.prepareFailed ? this.context : undefined;
+    const output = engine ?? native;
+    if (this.disposed || !output || this.contextTransition || output.state === 'closed') return;
     const active = this.active;
     if (active) {
       // Babylon 9.35 caches resumeAsync's promise until statechange -> running.
       // Calling it while already running leaves a fulfilled cache, preventing the
       // next real resume after suspend. Ordinary movement keydowns must be no-ops.
-      if (engine.state === 'running') {
+      if (output.state === 'running') {
         this.unlockedOnce = true;
         return;
       }
       if (!this.unlockRequested && !this.unlockedOnce) return;
-    } else if (engine.state === 'suspended') return;
+    } else if (output.state === 'suspended') return;
 
     // A delayed pause must finish before focus returning may resume, and vice versa.
     // Mute and voice disposal are immediate; this only orders native context work.
-    const transition = active ? engine.unlockAsync() : engine.pauseAsync();
+    const transition = active
+      ? (engine?.unlockAsync() ?? native!.resume())
+      : (engine?.pauseAsync() ?? native!.suspend());
     this.contextTransition = transition;
     void transition
       .then(
         () => {
-          if (engine.state === 'running') this.unlockedOnce = true;
+          if (output.state === 'running') this.unlockedOnce = true;
         },
         () => {
           this.errors++;
@@ -450,10 +478,18 @@ export class GameAudio {
   }
 
   private updateListener(): void {
+    this.listenerApplied = false;
     if (!this.engine || !this.listener) return;
-    this.engine.listener.position.set(this.listener.x, this.listener.y, this.listener.z);
-    this.engine.listener.rotation.set(0, listenerYaw(this.cameraAngle), 0);
-    this.engine.listener.update();
+    if (
+      applyListenerPose(
+        this.engine,
+        this.listener,
+        this.cameraAngle,
+        !!this.context?.listener.positionX,
+      )
+    )
+      this.spatialVoiceBus?.smoothTurn();
+    this.listenerApplied = true;
   }
 
   private applyVolume(): void {

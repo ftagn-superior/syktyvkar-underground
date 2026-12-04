@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>S-99 · Проверка восьми голосов</title>
+  <h1>Проверка восьми голосов</h1>
+  <p>
+    Выберите запись речи продолжительностью от 10 секунд. Восемь копий записи будут двигаться вокруг
+    слушателя и начнутся с разных мест.
+  </p>
+  <label>Запись речи <input type="file" accept="audio/*" /></label>
+  <button type="button" disabled>Начать</button>
+  <p role="status"></p>
+  <script type="module">
+    import { VoiceGraph } from '../apps/client/src/voice/voice-graph.ts';
+    import { createSpatialVoiceBus } from '../apps/client/src/audio/spatial-voice-bus.ts';
+    import { voiceGain } from '../packages/contracts/src/voice.ts';
+
+    const file = document.querySelector('input'),
+      button = document.querySelector('button');
+    const status = document.querySelector('[role=status]');
+    let context, frame;
+    file.onchange = () => {
+      button.disabled = !file.files.length;
+    };
+    button.onclick = async () => {
+      button.disabled = true;
+      if (context) {
+        cancelAnimationFrame(frame);
+        await context.close();
+        context = undefined;
+        file.disabled = false;
+        button.textContent = 'Начать';
+        button.disabled = false;
+        return;
+      }
+      button.disabled = file.disabled = true;
+      try {
+        context = new AudioContext();
+        await context.resume();
+        const clip = await context.decodeAudioData(await file.files[0].arrayBuffer());
+        const bus = createSpatialVoiceBus(context);
+        const voices = Array.from({ length: 8 }, (_, i) => {
+          const graph = new VoiceGraph(context, () => bus.input);
+          const source = new AudioBufferSourceNode(context, { buffer: clip, loop: true });
+          source.connect(graph.input);
+          source.start(0, (i * clip.duration) / 8);
+          return graph;
+        });
+        const pose = {
+          listener: { x: 0, y: 0, z: 0 },
+          cameraAngle: Math.PI / 2,
+          ramp: context.listener.positionX ? 0.01 : 0,
+        };
+        const start = context.currentTime;
+        const update = () => {
+          const seconds = context.currentTime - start;
+          voices.forEach((v, i) => {
+            const a = (i * Math.PI) / 4 + seconds / 4;
+            v.update(pose, { x: 5 * Math.sin(a), y: 0, z: -5 * Math.cos(a) }, voiceGain(5) * 0.2);
+          });
+          const stats = context.playoutStats;
+          status.textContent =
+            'HRTF: ' +
+            voices.filter((v) => v.pannerActive).length +
+            '/8 · ' +
+            Math.floor(seconds) +
+            ' с' +
+            (stats ? ' · ' + JSON.stringify(stats) : '');
+          frame = requestAnimationFrame(update);
+        };
+        update();
+        button.textContent = 'Остановить';
+      } catch (error) {
+        status.textContent = String(error);
+        if (context) await context.close();
+        context = undefined;
+        file.disabled = false;
+      } finally {
+        button.disabled = false;
+      }
+    };
+  </script>
+</html>

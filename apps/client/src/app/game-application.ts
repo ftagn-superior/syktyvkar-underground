@@ -1287,6 +1287,8 @@ export function startGame(): void {
         snapshot: () => structuredClone(session.diagnostics()),
         motion: () => session.motionSnapshot(),
         voice: () => voice.stats(),
+        camera: (pose: Parameters<WorldView['setDiagnosticCamera']>[0]) =>
+          view?.setDiagnosticCamera(pose),
         frames: () => session.frameHistory(),
         placement: () => staticPlacement?.diagnostics(),
         removal: () => staticRemoval?.diagnostics(),

@@ -105,6 +105,7 @@
     "test:items": "node tools/test-database.mjs --items",
     "test:items:browser": "node tools/test-database.mjs --items --browser",
     "test:voice:browser": "node tools/test-database.mjs --voice --browser",
+    "test:voice:offline": "node --import tsx tests/browser-voice-offline.ts",
     "test:giveme:browser": "node tools/test-database.mjs --giveme --browser",
     "test:avatars:browser": "node tools/test-database.mjs --avatars --browser",
     "test:avatars:profile": "node --import tsx tests/browser-avatar-profile.ts",

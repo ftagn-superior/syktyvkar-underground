@@ -6,7 +6,7 @@ import type { Page } from 'playwright';
 import { createGameServer } from './helpers/game-server.js';
 import { createAccountFixture, setAccountAdmin } from './helpers/account-fixture.js';
 import { buildStaticPlacementWorld } from './helpers/static-placement-world.js';
-import { launchTestBrowser } from './helpers/browser.js';
+import { launchTestBrowser, missingFixtureBusNetwork } from './helpers/browser.js';
 import { rotateCamera } from './helpers/camera.js';
 import { chatSent, hudClick, openChat } from './helpers/hud.js';
 import {
@@ -46,7 +46,8 @@ async function command(page: Page, text: string) {
   }
   await openChat(page);
   await page.locator('#chat-input').fill(text);
-  await page.locator('#chat-send:not([disabled])').click();
+  await page.locator('#chat-send:not([disabled])').waitFor({ state: 'visible' });
+  await page.locator('#chat-input').press('Enter');
 }
 async function beginPlacement(page: Page, assetId = STATIC_PLACEMENT_ASSET_ID) {
   await page.locator('#placement-catalog').waitFor({ state: 'visible' });
@@ -213,6 +214,7 @@ async function inspectCatalog(page: Page) {
   await page.setViewportSize({ width: 960, height: 675 });
 }
 try {
+  await mkdir('output/playwright', { recursive: true });
   app = await createGameServer({ port: 0, accounts: fixture, worldDirectory });
   fixture.config.publicOrigin = app.url;
   browser = await launchTestBrowser({ channel: 'chromium' });
@@ -227,8 +229,9 @@ try {
   for (const page of [owner, observer]) {
     page.setDefaultTimeout(45000);
     page.on('console', (message) => {
+      if (!city && missingFixtureBusNetwork(message, app!.url)) return;
       if (['error', 'warning'].includes(message.type()))
-        console.error('Browser console:', message.text());
+        console.error('Browser console:', message.location().url, message.text());
       if (message.type() === 'error') errors.push(message.text());
     });
     page.on('pageerror', (e) => {
@@ -270,7 +273,6 @@ try {
     () => (window as any).__SU_DEBUG__.controls().view === 'first-person',
   );
   await command(owner, '/motherlode');
-  await mkdir('output/playwright', { recursive: true });
   await inspectCatalog(owner);
   await beginPlacement(owner);
   await owner.waitForFunction(

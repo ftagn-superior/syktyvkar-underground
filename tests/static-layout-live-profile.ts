@@ -679,9 +679,6 @@ for (const clients of clientCounts) {
                 encoded:
                   transfers.slice(transferStart).find((t) => t.role === role && t.url === r.url)
                     ?.bytes ?? r.encoded,
-                encoded:
-                  transfers.slice(transferStart).find((t) => t.role === role && t.url === r.url)
-                    ?.bytes ?? r.encoded,
                 contentEncoding: transfers
                   .slice(transferStart)
                   .find((t) => t.role === role && t.url === r.url)?.contentEncoding,

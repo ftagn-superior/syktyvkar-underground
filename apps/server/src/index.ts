@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import type { Pool } from 'pg';
 import { SERVER_BUILD } from './build-identity.js';
 import { randomUUID } from 'node:crypto';
@@ -137,7 +138,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
     throw error;
   }
   const { manifest, definition } = prepared;
-  const encodings = new WorldEncodings(resolve(worldDirectory, 'encoded'));
+  const encodings = new WorldEncodings(prepared.store);
   const layouts = new LayoutPublications(prepared, encodings);
   let room: WorldRoom | undefined;
   const accounts = options.accounts
@@ -256,6 +257,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
         res.json({
           ...diagnostics,
           voice: { ...diagnostics.voice, worker: (await media.resourceUsage()) ?? null },
+          store: { ...prepared.startup, storeNeedsSweep: layouts.storeNeedsSweep },
           worldEncodings: encodings.diagnostics(),
         });
       });
@@ -280,7 +282,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
           res.sendStatus(404);
           return;
         }
-        sendWorldAsset(req, res, next, found.p, found.file, encodings);
+        sendWorldAsset(req, res, next, found.sha, found.file, encodings);
       });
       // These routes come before the SDK matcher: arbitrary room creation is
       // deliberately absent. The sole room is created once during startup.
@@ -336,7 +338,21 @@ export async function createGameServer(options: GameServerOptions = {}) {
     await ownedPool?.end();
     throw error;
   }
-  encodings.update(layouts.current);
+  encodings.enqueue(layouts.current.assembled.objects.keys());
+  const migrationCleanup = Promise.all(
+    ['layouts', 'encoded'].map(async (name) => {
+      const dir = resolve(worldDirectory, name);
+      if (
+        await stat(dir).then(
+          (s) => s.isDirectory(),
+          () => false,
+        )
+      ) {
+        await rm(dir, { recursive: true, force: true });
+        console.info('Removed obsolete world directory', name);
+      }
+    }),
+  ).catch((e) => console.warn('Obsolete world directory cleanup failed', e));
   const address = http.address();
   if (!address || typeof address === 'string') throw new Error('Unexpected listening address');
   let closing: Promise<void> | undefined;
@@ -369,6 +385,7 @@ export async function createGameServer(options: GameServerOptions = {}) {
           http.closeAllConnections();
         });
         await encodings.close();
+        await migrationCleanup;
         await layouts.close().catch((error) => console.error('Layout cleanup failed', error));
         await ownership.close();
         await ownedPool?.end();

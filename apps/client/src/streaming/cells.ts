@@ -10,6 +10,7 @@ import {
 import {
   canonicalJson,
   worldPublicationBaseIdentity,
+  type PublicationDelta,
   changedWorldPublicationCells,
   loadCellPhysics,
   loadWorldCell,
@@ -235,6 +236,7 @@ export class CellStreamer {
     resources: VerifiedResources,
     onCommit?: () => void,
     timings?: TransitionTimings,
+    delta?: PublicationDelta,
   ): Promise<void> {
     if (this.disposed) return Promise.reject(new Error('Cell streamer disposed'));
     if (this.pendingTransition)
@@ -242,13 +244,17 @@ export class CellStreamer {
     if (resources.manifest !== manifest)
       return Promise.reject(new Error('Resource context mismatch'));
     const transitionCallAt = timings ? this.clock() : 0;
+    const verified = delta?.from === this.manifest && delta.to === manifest;
     if (
+      !verified &&
       canonicalJson(worldPublicationBaseIdentity(manifest)) !==
-      canonicalJson(worldPublicationBaseIdentity(this.manifest))
+        canonicalJson(worldPublicationBaseIdentity(this.manifest))
     )
       return Promise.reject(new Error('Incompatible live publication'));
     const baseCheckedAt = timings ? this.clock() : 0;
-    const changed = new Set(changedWorldPublicationCells(this.manifest, manifest));
+    const changed = new Set(
+      verified ? delta.changedCellIds : changedWorldPublicationCells(this.manifest, manifest),
+    );
     const diffDoneAt = timings ? this.clock() : 0;
     this.generation++;
     this.preparationSlots.clear();

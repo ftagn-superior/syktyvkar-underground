@@ -1,11 +1,20 @@
+import { resolve } from 'node:path';
 import {
   canonicalJson,
   changedWorldPublicationCells,
-  type WorldLayoutSnapshot,
+  checkLivePublicationDelta,
+  validateGraphicsCoverage,
+  type AssembledPublication,
+  type WorldDefinition,
 } from '@su/contracts';
-import { writeStagedPublication } from '@su/world-release';
+import {
+  ContentStore,
+  partitionPublication,
+  persistPublication,
+  type Partition,
+} from '@su/world-release';
 import { worldCompatibility } from '../items/store.js';
-import { readCachedPublication } from './cached-publication.js';
+import { readStoredPublication } from './stored-publication.js';
 import {
   applyPreparedLayoutDelta,
   createReleaseLayoutPublisher,
@@ -15,20 +24,18 @@ import {
   type PublishedLayout,
   type StaticLayoutGeometryDelta,
 } from './release.js';
-import { expectedStaticChange, staticChangeIds } from './static-change.js';
+import {
+  expectedStaticChange,
+  expectedStaticWorldChange,
+  staticChangeIds,
+} from './static-change.js';
 import type { PreparationJob, WorkerPreparedLayout, WorkerProfile } from './preparation-types.js';
 
-type DiskLayout = NonNullable<Awaited<ReturnType<typeof readCachedPublication>>> & {
-  snapshot: WorldLayoutSnapshot;
-};
-type Base = PublishedLayout | DiskLayout;
-
-function unexpectedChange(): never {
-  const error = new Error('Unexpected live static publication change');
-  error.name = 'UnexpectedStaticChange';
-  throw error;
+function unexpected(): never {
+  const e = new Error('Unexpected live static publication change');
+  e.name = 'UnexpectedStaticChange';
+  throw e;
 }
-
 function geometryDelta(
   release: AuthoringRelease,
   candidate: PublishedLayout,
@@ -45,15 +52,13 @@ function geometryDelta(
     ),
   };
 }
-
-/** A job identifies the SQL-committed base. The last successful worker reply may still be uncommitted. */
+type Entry = { layout: PublishedLayout; parts: Partition };
 export class LayoutWorker {
   private release?: AuthoringRelease;
   private publish?: ReturnType<typeof createReleaseLayoutPublisher>;
   private reference?: ReturnType<typeof createReleaseLayoutPublisher>;
-  private committed?: Base;
-  private candidate?: PublishedLayout;
-
+  private committed?: Entry;
+  private candidate?: Entry;
   async prepare(job: PreparationJob): Promise<WorkerPreparedLayout> {
     const started = performance.now();
     const stages: WorkerProfile['stages'] = {
@@ -65,14 +70,15 @@ export class LayoutWorker {
       packsMs: 0,
       graphicsMs: 0,
       manifestMs: 0,
+      partitionMs: 0,
       verifyMs: 0,
-      writeMs: 0,
-      linkMs: 0,
+      storeMs: 0,
+      compressMs: 0,
     };
     let last = started;
-    const checkpoint = (stage: keyof typeof stages) => {
+    const mark = (s: keyof typeof stages) => {
       const now = performance.now();
-      stages[stage] += now - last;
+      stages[s] += now - last;
       last = now;
     };
     const release = (this.release ??= await readAuthoringRelease(job.releaseDirectory));
@@ -80,162 +86,202 @@ export class LayoutWorker {
       release.directory !== job.releaseDirectory ||
       release.metadata.assetReleaseVersion !== job.assetReleaseVersion
     )
-      throw new Error('Preparation worker asset release changed');
-    const change = job.change;
-    let before: Base | undefined;
-    let linkBase = job.baseDirectory;
-    let mode: WorkerProfile['mode'] = 'full';
+      throw new Error('Preparation asset release changed');
+    const store = new ContentStore(resolve(release.directory, 'store')),
+      change = job.change;
+    let base: Entry | undefined,
+      prior: AssembledPublication | undefined,
+      world: WorldDefinition | undefined;
     let fallbackReason: string | null = null;
     if (change) {
-      const mapVersion = job.beforeMapVersion ?? change.beforeManifest.mapVersion;
-      if (mapVersion !== change.beforeManifest.mapVersion) unexpectedChange();
       const hash = layoutHash(change.beforeSnapshot);
-      before = [this.candidate, this.committed].find(
+      base = [this.candidate, this.committed].find(
         (b) =>
-          b?.publication.manifest.mapVersion === mapVersion &&
-          b.hash === hash &&
-          b.snapshot.revision === change.beforeSnapshot.revision,
+          b &&
+          b.parts.root.sha === change.beforeMapVersion &&
+          b.layout.hash === hash &&
+          b.layout.snapshot.revision === change.beforeSnapshot.revision,
       );
-      if (before) mode = 'incremental';
-      else {
+      if (base) {
+        prior = base.parts.assembled;
+        world = base.layout.world;
+      } else {
         fallbackReason = this.publish ? 'base-miss' : 'cold-start';
-        try {
-          const cached = await readCachedPublication(
-            release,
-            change.beforeSnapshot,
-            change.beforeManifest,
-          );
-          if (cached) before = { ...cached, snapshot: change.beforeSnapshot };
-        } catch (error) {
-          // Reconstruct from the validated snapshot and authored inputs. A known-bad
-          // cached directory cannot provide links, even for apparently equal hashes.
-          linkBase = undefined;
-          fallbackReason =
-            'invalid-base: ' + (error instanceof Error ? error.message : String(error));
-        }
+        const cached = await readStoredPublication(store, change.beforeMapVersion);
+        prior = cached.assembled;
+        world = cached.world;
+        if (!this.publish && prior.manifest.graphics)
+          this.publish = createReleaseLayoutPublisher(release, {
+            graphics: prior.manifest.graphics,
+            payloads: cached.payloads,
+          });
       }
     }
-    const graphics = before?.publication.manifest.graphics;
-    const publish = (this.publish ??= createReleaseLayoutPublisher(
-      release,
-      graphics && before ? { graphics, payloads: before.publication.payloads } : undefined,
-    ));
-    if (change && (!before || (mode === 'incremental' && !('state' in before))))
-      before = await publish(change.beforeSnapshot);
-    if (change && before?.publication.manifest.mapVersion !== change.beforeManifest.mapVersion)
-      unexpectedChange();
-    // A remove often returns to the preceding visible layout. It can supply verified
-    // publication bytes, but it never determines which snapshot is committed.
-    const reuse = [this.committed, this.candidate].find(
-      (entry): entry is PublishedLayout => !!entry && entry !== before && 'state' in entry,
-    );
-    this.committed = before;
+    const publish = (this.publish ??= createReleaseLayoutPublisher(release));
+    const reuse = [this.committed, this.candidate].find((b) => b && b !== base)?.layout;
+    this.committed = base;
     this.candidate = undefined;
-    checkpoint('baseMs');
-    const verify = process.env.SU_LAYOUT_VERIFY_FULL === '1';
-    const ids = change && staticChangeIds(release, change.owner);
+    mark('baseMs');
+    const verify = process.env.SU_LAYOUT_VERIFY_FULL === '1',
+      ids = change && staticChangeIds(release, change.owner);
     const build = async (incremental: boolean) => {
-      const next = await publish(
+      const layout = await publish(
         job.snapshot,
-        checkpoint,
-        incremental && before && 'state' in before && change && ids
-          ? { base: before, owner: change.owner, ids, reuse }
+        mark,
+        incremental && base && change && ids
+          ? { base: base.layout, owner: change.owner, ids, reuse, partitioned: true }
           : undefined,
       );
-      checkpoint('manifestMs');
-      let delta: StaticLayoutGeometryDelta | undefined;
-      if (change && before && ids) {
-        if (
-          !expectedStaticChange(
-            release,
-            { definition: before.world, manifest: change.beforeManifest },
-            next,
-            change.owner,
-          )
-        )
-          unexpectedChange();
-        delta = geometryDelta(release, next, ids);
-        if (
-          (!incremental || verify) &&
-          canonicalJson(applyPreparedLayoutDelta(release, job.snapshot, before.world, delta)) !==
-            canonicalJson(next.world)
-        )
-          throw new Error('Prepared layout delta differs from the validated publication');
-      }
-      checkpoint('verifyMs');
-      const compatibilityHash = worldCompatibility(next.world);
-      checkpoint('manifestMs');
-      const changedCellIds = change
-        ? changedWorldPublicationCells(change.beforeManifest, next.publication.manifest)
-        : [];
-      if (incremental && verify) {
-        const reference = await (this.reference ??= createReleaseLayoutPublisher(release))(
-          job.snapshot,
+      const compatibilityHash = worldCompatibility(layout.world);
+      mark('manifestMs');
+      const parts = partitionPublication(
+        layout.publication,
+        incremental ? base!.parts : undefined,
+        ids,
+      );
+      let assembled = parts.assembled;
+      if (prior && !incremental) {
+        if (prior.root.catalog !== assembled.root.catalog) unexpected();
+        assembled = prior.next(
+          parts.root.sha,
+          assembled.root,
+          parts.cells.flatMap((p, index) =>
+            p.sha === prior!.root.cells[index] ? [] : [{ sha: p.sha, index, part: p.value }],
+          ),
         );
+        parts.assembled = assembled;
+      }
+      mark('partitionMs');
+      let delta: StaticLayoutGeometryDelta | undefined;
+      if (change && ids && prior && world) {
+        const derived = new Set(ids);
+        derived.delete(change.owner.entityId);
         if (
-          canonicalJson(reference.publication.manifest) !==
-            canonicalJson(next.publication.manifest) ||
-          reference.hash !== next.hash ||
-          worldCompatibility(reference.world) !== compatibilityHash ||
-          canonicalJson(geometryDelta(release, reference, ids!)) !== canonicalJson(delta) ||
-          canonicalJson(
-            changedWorldPublicationCells(change!.beforeManifest, reference.publication.manifest),
-          ) !== canonicalJson(changedCellIds)
+          !expectedStaticWorldChange(world, layout.world, ids) ||
+          !checkLivePublicationDelta(prior, assembled, ids, derived)
         )
-          throw new Error('Incremental publication differs from the full reference');
+          unexpected();
+        delta = geometryDelta(release, layout, ids);
+        if (incremental && assembled.manifest.graphics) {
+          const groupIds = new Set(assembled.delta!.changedGroupIds);
+          const groups = assembled.manifest.graphics.groups.filter(
+            (g) => groupIds.has(g.groupId) || g.memberIds.some((id) => ids.has(id)),
+          );
+          const members = new Set(groups.flatMap((g) => g.memberIds));
+          for (const g of prior.manifest.graphics?.groups ?? [])
+            if (groupIds.has(g.groupId)) for (const id of g.memberIds) members.add(id);
+          for (const id of ids) members.add(id);
+          validateGraphicsCoverage(
+            {
+              ...layout.world,
+              buildings: layout.world.buildings.filter((b) => members.has(b.entityId)),
+            },
+            assembled.root.grid,
+            groups,
+          );
+        }
+        if (!incremental || verify) {
+          if (
+            canonicalJson(applyPreparedLayoutDelta(release, job.snapshot, world, delta)) !==
+            canonicalJson(layout.world)
+          )
+            throw new Error('Geometry delta mismatch');
+        }
+        if (verify) {
+          const ref = await (this.reference ??= createReleaseLayoutPublisher(release))(
+            job.snapshot,
+          );
+          const full = partitionPublication(ref.publication);
+          if (
+            full.root.sha !== parts.root.sha ||
+            ref.hash !== layout.hash ||
+            worldCompatibility(ref.world) !== compatibilityHash ||
+            canonicalJson(ref.publication.manifest) !==
+              canonicalJson({
+                ...assembled.manifest,
+                mapVersion: ref.publication.manifest.mapVersion,
+              }) ||
+            canonicalJson(geometryDelta(release, ref, ids)) !== canonicalJson(delta) ||
+            canonicalJson(
+              changedWorldPublicationCells(prior.manifest, ref.publication.manifest),
+            ) !== canonicalJson(assembled.delta!.changedCellIds) ||
+            !expectedStaticChange(
+              release,
+              { definition: world, manifest: prior.manifest },
+              ref,
+              change.owner,
+            )
+          )
+            throw new Error('Publication differs from full reference');
+        }
       }
-      checkpoint('verifyMs');
-      return { next, delta, compatibilityHash, changedCellIds };
+      mark('verifyMs');
+      return { entry: { layout, parts }, compatibilityHash, delta };
     };
+    let incremental = !!base;
     let result: Awaited<ReturnType<typeof build>>;
-    if (mode === 'incremental') {
-      try {
-        result = await build(true);
-      } catch (error) {
-        checkpoint('verifyMs');
-        fallbackReason = error instanceof Error ? error.message : String(error);
-        mode = 'full';
-        result = await build(false);
-      }
-    } else result = await build(false);
-    const built = last;
-    const { next, delta, compatibilityHash, changedCellIds } = result;
-    const write = await writeStagedPublication(
-      next.publication,
-      job.stagingDirectory,
-      8,
-      linkBase && before
-        ? { directory: linkBase, files: before.publication.manifest.files }
-        : undefined,
-      verify,
-    );
-    const writeMs = performance.now() - built;
-    stages.linkMs = write.linkMs;
-    stages.writeMs = writeMs - write.linkMs;
-    this.candidate = next;
+    try {
+      result = await build(incremental);
+    } catch (e) {
+      if (!incremental) throw e;
+      incremental = false;
+      fallbackReason = e instanceof Error ? e.message : String(e);
+      result = await build(false);
+    }
+    const { entry, compatibilityHash, delta } = result,
+      { parts, layout } = entry,
+      { assembled } = parts;
+    const buildMs = last - started;
+    const zero = { raw: 0, br: 0, gzip: 0 };
+    const written =
+      job.persist === false
+        ? {
+            writtenObjects: 0,
+            writtenBytes: 0,
+            reusedObjects: 0,
+            storeMs: 0,
+            compressMs: 0,
+            variants: [],
+            rootBytes: zero,
+            partBytes: zero,
+          }
+        : await persistPublication(store, layout.publication, parts, assembled.addedObjects).catch(
+            async (e) => {
+              await store.remove(assembled.addedObjects, (h) => prior?.objects.has(h) ?? false);
+              throw e;
+            },
+          );
+    stages.storeMs = written.storeMs;
+    stages.compressMs = written.compressMs;
+    this.candidate = entry;
     return {
       id: job.id,
       operationId: job.operationId,
       worldEpoch: job.worldEpoch,
       assetReleaseVersion: job.assetReleaseVersion,
-      manifest: next.publication.manifest,
-      layoutHash: next.hash,
+      rootSha: parts.root.sha,
+      root: assembled.root,
+      catalog: prior || job.persist === false ? undefined : assembled.catalog,
+      changedParts:
+        job.persist === false
+          ? []
+          : assembled.changedIndices.map((index) => ({
+              index,
+              part: parts.cells[index].value,
+              sha: parts.cells[index].sha,
+            })),
+      addedObjects: job.persist === false ? [] : assembled.addedObjects,
+      releasedObjects: assembled.releasedObjects,
+      changedCellIds: assembled.delta?.changedCellIds ?? [],
+      layoutHash: layout.hash,
       compatibilityHash,
       geometryDelta: delta,
-      changedCellIds,
-      stagingDirectory: job.stagingDirectory,
-      buildMs: built - started,
-      writeMs,
-      completedAt: performance.timeOrigin + performance.now(),
-      mode,
+      mode: incremental ? 'incremental' : 'full',
       fallbackReason,
       stages,
-      writtenFiles: write.writtenFiles,
-      writtenBytes: write.writtenBytes,
-      linkedFiles: write.linkedFiles,
-      linkedBytes: write.linkedBytes,
-      fileCount: write.writtenFiles + write.linkedFiles,
-      bytes: write.writtenBytes + write.linkedBytes,
+      buildMs,
+      ...written,
+      completedAt: performance.timeOrigin + performance.now(),
     };
   }
 }

@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { writeWorldPublication } from '@su/world-release';
+import { ContentStore, partitionPublication, persistPublication } from '@su/world-release';
 import type { WorldDefinition } from '@su/contracts';
 import { createAuthoritativeWorld } from '@su/simulation/server';
 import { ItemStore } from '../items/store.js';
@@ -31,19 +31,36 @@ export async function prepareLayoutWorld(
   const candidate = await layouts.readCandidate(allowReleaseChange);
   const { world, publication, hash } = await createLayoutPublication(release, candidate.snapshot);
   await validateLayoutSpawns(world);
-  const output = resolve(directory, 'layouts', release.metadata.assetReleaseVersion, hash);
   const commit = () => layouts.commit(candidate, hash);
   const items = new ItemStore(ownership.pool, world, ownership.epoch, ownership, commit);
   await items.migrateGeometry(undefined, true);
-  await writeWorldPublication(publication, output);
+  const stored = await storeLayoutPublication(directory, publication);
+
   return {
     definition: world,
-    manifest: publication.manifest,
-    directory: output,
+    ...stored,
     items,
     commit,
     snapshot: candidate.snapshot,
     layoutHash: hash,
     release,
   };
+}
+
+export async function storeLayoutPublication(
+  directory: string,
+  publication: import('@su/world-release').WorldPublication,
+) {
+  const store = new ContentStore(resolve(directory, 'store'));
+  const started = performance.now();
+  const parts = partitionPublication(publication);
+  const assembled = parts.assembled;
+  const stored = await persistPublication(store, publication, parts, assembled.addedObjects, true);
+  const startup = {
+    legacyMapVersion: publication.manifest.mapVersion,
+    writtenObjects: stored.writtenObjects,
+    fillMs: performance.now() - started,
+  };
+  console.info('World content store', startup);
+  return { assembled, manifest: assembled.manifest, store, startup, variants: stored.variants };
 }

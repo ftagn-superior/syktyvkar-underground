@@ -272,10 +272,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         options.placementCatalog,
         options.layoutPreparationTimeoutMs,
       );
-      // Warmup is optional: failure leaves the ordinary bounded retry path available.
-      await this.staticPlacement
-        .initialize()
-        .catch((error) => console.warn('Static publisher warmup failed', error));
+      await this.staticPlacement.initialize();
     }
     this.onMessage('voice', (client, value: unknown) => {
       if (

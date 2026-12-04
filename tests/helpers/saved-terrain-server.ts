@@ -46,7 +46,7 @@ export async function createSavedTerrainServer(options: {
     accounts.config.publicOrigin = app.url;
     const info = await fetch(`${app.url}/api/world`).then((r) => r.json());
     assert.equal(
-      info.mapVersion,
+      (await fetch(app.url + '/api/diagnostics').then((r) => r.json())).store.legacyMapVersion,
       options.expectedMapVersion,
       'Fixture served a different static map',
     );

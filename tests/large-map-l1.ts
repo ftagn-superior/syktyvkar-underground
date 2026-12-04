@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../packages/contracts/src/index.js';
 import { prepareSdk } from './helpers/prepare.js';
 import { createDatabasePool } from '../apps/server/src/database.js';
 import assert from 'node:assert/strict';
@@ -190,11 +191,14 @@ try {
       assert.equal(info.protocolVersion, PROTOCOL_VERSION);
       assert.match(
         info.manifestUrl,
-        new RegExp(`^/worlds/${worldId}/layouts/[a-f0-9]{64}/[a-f0-9]{64}/manifest\\.json$`),
+        new RegExp(`^/worlds/${worldId}/p/[a-f0-9]{64}/manifest\\.json$`),
       );
-      assert.equal(info.mapVersion, first.mapVersion);
-      const received = await fetch(url + info.manifestUrl).then((response) => response.json());
-      assert.deepEqual(received, first);
+      assert.equal(
+        (await fetch(url + '/api/diagnostics').then((r) => r.json())).store.legacyMapVersion,
+        first.mapVersion,
+      );
+      const received = await loadPublicationFromHttp(url + info.manifestUrl);
+      assert.deepEqual(received, { ...first, mapVersion: info.mapVersion });
       for (const file of [
         first.worldFile,
         first.cells[0].file,

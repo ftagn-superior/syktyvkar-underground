@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../../packages/contracts/src/index.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -98,7 +99,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('live whole-object static rem
   async function publishedIds() {
     const current = await refresh();
     const url = new URL(current.manifestUrl, app.url);
-    const manifest: WorldManifest = await fetch(url).then((response) => response.json());
+    const manifest: WorldManifest = await loadPublicationFromHttp(url);
     const cells = await Promise.all(
       manifest.cells.map(async (cell) =>
         fetch(new URL(cell.file, url)).then((response) => response.json()),

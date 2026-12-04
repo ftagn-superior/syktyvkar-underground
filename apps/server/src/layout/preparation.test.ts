@@ -1,3 +1,6 @@
+import { partitionPublication, ContentStore } from '@su/world-release';
+import { storeLayoutPublication } from './prepare.js';
+import { assertStoredPartition } from '../../../../tests/helpers/publication.js';
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -64,25 +67,16 @@ describe('background layout publisher', () => {
         const candidate = { ...snapshot, instances };
         const result = await worker.prepare(candidate, placed.entityId, 'epoch');
         const expected = await createLayoutPublication(release, candidate);
-        expect(result.manifest).toEqual(expected.publication.manifest);
+        const part = partitionPublication(expected.publication);
+        expect(result.rootSha).toBe(part.root.sha);
         expect(result.layoutHash).toBe(expected.hash);
-        expect(result.fileCount).toBe(expected.publication.payloads.size + 1);
-        expect(result).toMatchObject({
-          mode: 'full',
-          fallbackReason: null,
-          writtenFiles: result.fileCount,
-          writtenBytes: result.bytes,
-          linkedFiles: 0,
-          linkedBytes: 0,
-        });
-        expect(result.stages.writeMs).toBe(result.writeMs);
-        expect(Object.values(result.stages).reduce((a, b) => a + b, 0)).toBeCloseTo(
-          result.buildMs + result.writeMs,
-          6,
+        expect(result).toMatchObject({ mode: 'full', fallbackReason: null });
+        expect(result.writtenObjects).toBeGreaterThan(0);
+        await assertStoredPartition(
+          new ContentStore(join(release.directory, 'store')),
+          part,
+          expected.publication,
         );
-
-        expect(await readdir(result.stagingDirectory)).toContain('manifest.json');
-        await rm(result.stagingDirectory, { recursive: true, force: true });
       }
       expect(ticks).toBeGreaterThan(5);
     } finally {
@@ -113,16 +107,15 @@ describe('background layout publisher', () => {
       yawStep: 0,
     });
     const before = await createLayoutPublication(release, snapshot);
-    const manifest = structuredClone(before.publication.manifest);
-    manifest.files[Object.values(manifest.assets)[0].modelFile!] = 'f'.repeat(64);
+    const stored = await storeLayoutPublication(worldDirectory, before.publication);
     const next = { ...snapshot, revision: 2, instances: [...snapshot.instances, owner] };
     await expect(
       worker.prepare(next, owner.entityId, 'epoch', {
         beforeSnapshot: snapshot,
-        beforeManifest: manifest,
+        beforeMapVersion: 'f'.repeat(64),
         owner,
       }),
-    ).rejects.toMatchObject({ code: 'COMMAND_DISABLED' });
+    ).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
     expect(
       (await readdir(join(worldDirectory, 'layouts')).catch(() => [])).some((name) =>
         name.startsWith('.pending-'),
@@ -130,15 +123,17 @@ describe('background layout publisher', () => {
     ).toBe(false);
     const accepted = await worker.prepare(next, owner.entityId, 'epoch', {
       beforeSnapshot: snapshot,
-      beforeManifest: before.publication.manifest,
+      beforeMapVersion: stored.assembled.rootSha,
       owner,
     });
     expect(accepted.geometryDelta!.buildings.map((i) => i.entityId)).toEqual([owner.entityId]);
     expect(Object.keys(accepted.geometryDelta!.assets)).toHaveLength(0);
     expect(accepted.changedCellIds).toEqual(
-      changedWorldPublicationCells(before.publication.manifest, accepted.manifest),
+      changedWorldPublicationCells(
+        before.publication.manifest,
+        stored.assembled.next(accepted.rootSha, accepted.root, accepted.changedParts).manifest,
+      ),
     );
-    await rm(accepted.stagingDirectory, { recursive: true, force: true });
   });
   it('terminates timed-out preparation before removing only its owned staging directory', async () => {
     const { worldDirectory, worker, snapshot } = await fixture(1);
@@ -161,7 +156,6 @@ describe('background layout publisher', () => {
     ).toBe(false);
     const result = await worker.prepare(snapshot, 'retry', 'epoch');
     expect(result.operationId).toBe('retry');
-    await rm(result.stagingDirectory, { recursive: true, force: true });
   }, 15_000);
   it('waits for publisher shutdown before discarding an unfinished operation', async () => {
     const { worker, snapshot, worldDirectory } = await fixture();

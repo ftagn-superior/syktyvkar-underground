@@ -1,7 +1,7 @@
-import { resolve } from 'node:path';
+import { hash, jsonBytes, worldEncodings } from '@su/world-release';
 import { randomUUID } from 'node:crypto';
-import { access, rename, rm, mkdir } from 'node:fs/promises';
 import {
+  checkLivePublicationDelta,
   MAX_EDITABLE_STATIC_INSTANCES,
   LEGACY_PLACEMENT_CATALOG_VERSION,
   placedStaticInstance,
@@ -22,7 +22,7 @@ import type { ItemRuntime } from '../items/runtime.js';
 import { StaticLayoutStore } from './store.js';
 import type { prepareLayoutWorld } from './prepare.js';
 import { applyPreparedLayoutDelta } from './release.js';
-import { expectedStaticChange, staticChangeIds } from './static-change.js';
+import { expectedStaticWorldChange, staticChangeIds } from './static-change.js';
 import { resolveStaticPlacement, StaticPlacementRejected } from './placement-pose.js';
 import { LayoutPreparation, LayoutPreparationError } from './preparation.js';
 import type { PreparedLayout, WorkerProfile } from './preparation-types.js';
@@ -33,10 +33,10 @@ import {
   type ServerPlacementCatalog,
 } from './placement-catalog.js';
 
-type Prepared = Awaited<ReturnType<typeof prepareLayoutWorld>>;
+type Prepared = Omit<Awaited<ReturnType<typeof prepareLayoutWorld>>, 'items' | 'commit'>;
 type Publication = Pick<
   Prepared,
-  'definition' | 'manifest' | 'directory' | 'snapshot' | 'layoutHash'
+  'definition' | 'manifest' | 'assembled' | 'snapshot' | 'layoutHash'
 >;
 type StaticChange =
   { kind: 'place'; request: PlaceStaticRequest } | { kind: 'remove'; request: RemoveStaticRequest };
@@ -51,13 +51,14 @@ function changeIdentity(change: StaticChange) {
 export class LayoutPublications {
   current: Publication;
   previous?: Publication;
-  private owned = new Set<string>();
-  private redundantStaging = new Map<Publication, string>();
+  storeNeedsSweep = false;
+  private candidates = new Set<Publication>();
   constructor(
     readonly prepared: Prepared,
     private readonly encodings?: WorldEncodings,
   ) {
     this.current = prepared;
+    encodings?.register(prepared.variants);
   }
   info(epoch: string): WorldPublicationInfo {
     const p = this.current;
@@ -72,7 +73,7 @@ export class LayoutPublications {
     };
   }
   url(p: Publication) {
-    return `/worlds/${p.manifest.worldId}/layouts/${p.snapshot.assetReleaseVersion}/${p.layoutHash}`;
+    return `/worlds/${p.manifest.worldId}/p/${p.manifest.mapVersion}`;
   }
   find(path: string) {
     for (const p of [this.current, this.previous]) {
@@ -80,7 +81,8 @@ export class LayoutPublications {
       const prefix = this.url(p) + '/';
       if (!path.startsWith(prefix)) continue;
       const file = path.slice(prefix.length);
-      if (file === 'manifest.json' || Object.hasOwn(p.manifest.files, file)) return { p, file };
+      const sha = p.assembled.fileSha(file);
+      if (sha) return { p, file, sha };
     }
   }
   async adopt(
@@ -88,78 +90,76 @@ export class LayoutPublications {
     snapshot: Publication['snapshot'],
     definition: Publication['definition'],
   ): Promise<Publication> {
-    const directory = resolve(
-      this.prepared.release.directory,
-      'layouts',
-      snapshot.assetReleaseVersion,
-      result.layoutHash,
-    );
-    const exists = await access(directory).then(
-      () => true,
-      () => false,
-    );
-    if (!exists) {
-      await mkdir(resolve(directory, '..'), { recursive: true });
-      await rename(result.stagingDirectory, directory);
-      this.owned.add(directory);
+    if (
+      hash(jsonBytes(result.root)) !== result.rootSha ||
+      result.changedParts.some((p) => hash(jsonBytes(p.part)) !== p.sha)
+    )
+      throw new Error('Invalid prepared publication hash');
+    const before = this.current.assembled;
+    const assembled = before.next(result.rootSha, result.root, result.changedParts);
+    const ready = new Set(result.variants.map(({ sha, encoding }) => sha + encoding));
+    for (const sha of [result.rootSha, ...result.changedParts.map((p) => p.sha)]) {
+      if (
+        !worldEncodings.every(
+          (encoding) =>
+            ready.has(sha + encoding) || this.encodings?.state(sha, encoding) === 'ready',
+        )
+      )
+        throw new Error('Missing prepared publication encoding for ' + sha);
     }
-    const publication = {
+    const bundles = new Set(result.root.bundles.map((b) => b.sha));
+    this.encodings?.register(
+      result.variants,
+      assembled.addedObjects.filter((h) => !bundles.has(h)),
+    );
+    const p = {
       definition,
-      manifest: result.manifest,
-      directory,
+      manifest: assembled.manifest,
+      assembled,
       snapshot,
       layoutHash: result.layoutHash,
     };
-    // A duplicate immutable directory is already ready. Reclaim its redundant copy
-    // after the clients have applied the publication, outside the save/ready path.
-    if (exists) this.redundantStaging.set(publication, result.stagingDirectory);
-    return publication;
+    this.candidates.add(p);
+    return p;
   }
-  private async discardStaging(p: Publication) {
-    const directory = this.redundantStaging.get(p);
-    if (directory) {
-      await rm(directory, { recursive: true, force: true });
-      this.redundantStaging.delete(p);
-    }
+  private retained = (sha: string) =>
+    this.current.assembled.objects.has(sha) || !!this.previous?.assembled.objects.has(sha);
+  async discardObjects(shas: readonly string[]) {
+    const unused = shas.filter((h) => !this.retained(h));
+    await this.encodings?.forget(unused);
+    return this.prepared.store.remove(unused, this.retained);
   }
   async discard(p: Publication) {
-    await this.discardStaging(p);
-    if (p !== this.current && p !== this.previous && this.owned.has(p.directory)) {
-      await rm(p.directory, { recursive: true, force: true });
-      this.owned.delete(p.directory);
-    }
+    this.candidates.delete(p);
+    await this.discardObjects(p.assembled.addedObjects);
   }
   activate(p: Publication) {
+    this.candidates.delete(p);
     this.previous = this.current;
     this.current = p;
-    this.encodings?.update(this.current, this.previous);
+    this.encodings?.enqueue(p.assembled.root.bundles.map((b) => b.sha));
+  }
+  async sweep() {
+    await this.encodings?.idle();
+    await this.prepared.store.sweep(this.retained);
+    this.storeNeedsSweep = false;
   }
   async cleanup() {
-    if (this.previous) {
-      this.previous = undefined;
-      this.encodings?.update(this.current);
-    }
-    for (const publication of [...this.redundantStaging.keys()])
-      await this.discardStaging(publication);
-    for (const directory of [...this.owned])
-      if (directory !== this.current.directory) {
-        await rm(directory, { recursive: true, force: true });
-        this.owned.delete(directory);
-      }
+    this.previous = undefined;
+    const removed = await this.discardObjects(this.current.assembled.releasedObjects);
+    if (this.storeNeedsSweep) await this.sweep();
+    return removed;
   }
   async close() {
-    for (const publication of [...this.redundantStaging.keys()])
-      await this.discardStaging(publication);
-    // Current and previous pointers were confirmed by SQL. Shutdown only discards
-    // unactivated runtime candidates; committed immutable files survive restart.
-    const confirmed = new Set([this.current.directory, this.previous?.directory]);
-    for (const directory of [...this.owned])
-      if (!confirmed.has(directory)) await rm(directory, { recursive: true, force: true });
-    this.owned.clear();
-    this.previous = undefined;
+    for (const p of this.candidates) await this.discard(p);
   }
 }
 interface StaticEditMetrics extends WorkerProfile {
+  changedParts: number;
+  removedObjects?: number;
+  writtenFiles: number;
+  linkedFiles: number;
+  linkedBytes: number;
   kind: StaticChange['kind'];
   revision: number;
   receivedAt: number;
@@ -226,17 +226,20 @@ export class LiveStaticPlacement {
   }
   /** Prime the reusable publisher before clients compete for CPU during the first edit. */
   async initialize() {
-    if (!this.publications.current.manifest.graphics) return;
-    const result = await this.preparation.prepare(
-      this.publications.current.snapshot,
-      randomUUID(),
-      this.epoch,
-    );
+    this.busy = true;
     try {
-      if (result.manifest.mapVersion !== this.publications.current.manifest.mapVersion)
-        throw new Error('Publisher warmup changed the current publication');
+      if (this.publications.current.manifest.graphics) {
+        const result = await this.preparation
+          .prepare(this.publications.current.snapshot, randomUUID(), this.epoch, undefined, false)
+          .catch((e) => {
+            console.warn('Static publisher warmup failed', e);
+          });
+        if (result && result.rootSha !== this.publications.current.manifest.mapVersion)
+          throw new Error('Publisher warmup changed the current publication');
+      }
+      await this.publications.sweep();
     } finally {
-      await rm(result.stagingDirectory, { recursive: true, force: true });
+      this.busy = false;
     }
   }
   effect(): StaticPlacementEffect | undefined {
@@ -467,14 +470,14 @@ export class LiveStaticPlacement {
         preparationFinished = resolve;
       });
       try {
+        if (this.publications.storeNeedsSweep) await this.publications.sweep();
         const publication = await this.preparation.prepare(
           snapshot,
           request.operationId,
           this.epoch,
           {
-            baseDirectory: current.directory,
             beforeSnapshot: before,
-            beforeManifest: current.manifest,
+            beforeMapVersion: current.manifest.mapVersion,
             owner,
           },
         );
@@ -488,15 +491,8 @@ export class LiveStaticPlacement {
           current.definition,
           publication.geometryDelta,
         );
-        if (
-          !expectedStaticChange(
-            this.publications.prepared.release,
-            current,
-            { world: definition, publication: { manifest: publication.manifest } },
-            owner,
-          )
-        ) {
-          await rm(publication.stagingDirectory, { recursive: true, force: true });
+        if (!expectedStaticWorldChange(current.definition, definition, changedIds)) {
+          await this.publications.discardObjects(publication.addedObjects);
           return fail('COMMAND_DISABLED');
         }
         if (operation.kind === 'place') {
@@ -508,12 +504,17 @@ export class LiveStaticPlacement {
           });
         }
         if (this.closing || this.items.closing || this.publications.current !== current) {
-          await rm(publication.stagingDirectory, { recursive: true, force: true });
+          await this.publications.discardObjects(publication.addedObjects);
           return fail('WORLD_NOT_READY');
         }
         const adoptionStarted = performance.now();
         candidate = await this.publications.adopt(publication, snapshot, definition);
         const adoptMs = performance.now() - adoptionStarted;
+        const derived = new Set(changedIds);
+        derived.delete(owner.entityId);
+        if (!checkLivePublicationDelta(current.assembled, candidate.assembled, changedIds, derived))
+          return fail('COMMAND_DISABLED');
+        changedCellIds = candidate.assembled.delta!.changedCellIds;
         compatibilityHash = publication.compatibilityHash;
         this.metrics = {
           operationId: request.operationId,
@@ -528,13 +529,18 @@ export class LiveStaticPlacement {
           stages: publication.stages,
           mode: publication.mode,
           fallbackReason: publication.fallbackReason,
-          writtenFiles: publication.writtenFiles,
+          writtenFiles: publication.writtenObjects,
+          writtenObjects: publication.writtenObjects,
+          reusedObjects: publication.reusedObjects,
+          changedParts: publication.changedParts.length,
+          rootBytes: publication.rootBytes,
+          partBytes: publication.partBytes,
           writtenBytes: publication.writtenBytes,
-          linkedFiles: publication.linkedFiles,
-          linkedBytes: publication.linkedBytes,
+          linkedFiles: 0,
+          linkedBytes: 0,
           preparationMs: performance.now() - preparationStarted,
           workerBuildMs: publication.buildMs,
-          workerWriteMs: publication.writeMs,
+          workerWriteMs: publication.stages.storeMs + publication.stages.compressMs,
           workerReturnMs: publication.workerReturnMs,
           adoptMs,
           writerWaitMs: 0,
@@ -542,14 +548,14 @@ export class LiveStaticPlacement {
           flushMs: 0,
           commitMs: 0,
           applyMs: 0,
-          fileCount: publication.fileCount,
-          bytes: publication.bytes,
+          fileCount: candidate.assembled.objects.size,
+          bytes: publication.writtenBytes,
           pauseStarted: 0,
           clients: {},
         };
       } catch (error) {
-        if (preparedResult)
-          await rm(preparedResult.stagingDirectory, { recursive: true, force: true });
+        if (preparedResult) await this.publications.discardObjects(preparedResult.addedObjects);
+        else this.publications.storeNeedsSweep = true;
         return fail(error instanceof LayoutPreparationError ? error.code : 'STORAGE_UNAVAILABLE');
       } finally {
         preparationFinished();
@@ -692,6 +698,8 @@ export class LiveStaticPlacement {
       )
         this.metrics.pauseMs = performance.now() - this.metrics.pauseStarted;
       if (ownsSlot && !committed) {
+        if (this.publications.storeNeedsSweep && !this.fatal)
+          await this.publications.sweep().catch((e) => console.warn('Deferred store sweep', e));
         this.tickWindow = undefined;
         this.busy = false;
         this.inFlight = undefined;
@@ -727,7 +735,8 @@ export class LiveStaticPlacement {
       this.metrics.previousPublicationMs = performance.now() - this.transitionStartedAt;
     const cleanupStarted = performance.now();
     try {
-      await this.publications.cleanup();
+      const removed = await this.publications.cleanup();
+      if (this.metrics) this.metrics.removedObjects = removed;
     } finally {
       if (this.metrics?.operationId === operationId)
         this.metrics.cleanupMs = performance.now() - cleanupStarted;

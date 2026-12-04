@@ -1,6 +1,6 @@
-import { extname, resolve } from 'node:path';
+import { extname } from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
-import { worldEncodings, type EncodedPublication, type WorldEncodings } from './encoded.js';
+import { worldEncodings, type WorldEncodings } from './encoded.js';
 
 const immutable = 'public, max-age=31536000, immutable';
 const codings = [...worldEncodings, 'identity'] as const;
@@ -27,18 +27,19 @@ export function sendWorldAsset(
   req: Request,
   res: Response,
   next: NextFunction,
-  publication: EncodedPublication,
+  sha: string,
   file: string,
   encoded: WorldEncodings,
 ) {
   res.vary('Accept-Encoding');
-  const sha = encoded.sha(publication, file);
+
   const extension = extname(file);
   const choices = acceptableCodings(req.get('Accept-Encoding'));
   const allowIdentity = choices.includes('identity');
 
   const sendIdentity = (pending = false) => {
-    res.sendFile(resolve(publication.directory, file), {
+    res.type(extension === '.glb' ? 'model/gltf-binary' : extension);
+    res.sendFile(encoded.store.objectPath(sha), {
       lastModified: !pending,
       headers: { 'Cache-Control': pending ? 'no-cache' : immutable },
     });

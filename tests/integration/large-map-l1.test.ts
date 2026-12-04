@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../../packages/contracts/src/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -204,12 +205,10 @@ describe('L1 spatial world release', () => {
         const info = await fetch(`${app.url}/api/world`).then((response) => response.json());
         expect(info.protocolVersion).toBe(PROTOCOL_VERSION);
         expect(info.manifestUrl).toMatch(
-          /^\/worlds\/streaming-lab\/layouts\/[a-f0-9]{64}\/[a-f0-9]{64}\/manifest\.json$/,
+          /^\/worlds\/streaming-lab\/p\/[a-f0-9]{64}\/manifest\.json$/,
         );
-        const received = await fetch(app.url + info.manifestUrl).then((response) =>
-          response.json(),
-        );
-        expect(received).toEqual(manifest);
+        const received = await loadPublicationFromHttp(app.url + info.manifestUrl);
+        expect(received).toEqual({ ...manifest, mapVersion: info.mapVersion });
         expect(
           (await fetch(new URL(manifest.worldFile, app.url + info.manifestUrl).href)).status,
         ).toBe(200);

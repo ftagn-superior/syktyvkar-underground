@@ -1,5 +1,6 @@
+import { ContentStore } from '@su/world-release';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { get, type Server } from 'node:http';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
@@ -7,7 +8,7 @@ import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import express from 'express';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { WorldEncodings, type EncodedPublication } from './encoded.js';
+import { WorldEncodings } from './encoded.js';
 import { sendWorldAsset } from './asset-http.js';
 
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
@@ -15,24 +16,21 @@ let directory: string;
 let encoded: WorldEncodings;
 let http: Server | undefined;
 
-async function publication(id: string, files: Record<string, Buffer>): Promise<EncodedPublication> {
-  const path = join(directory, id);
-  await mkdir(path);
+async function publication(id: string, files: Record<string, Buffer>) {
   const hashes: Record<string, string> = {};
-  for (const [file, bytes] of Object.entries(files)) {
-    await writeFile(join(path, file), bytes);
-    hashes[file] = hash(bytes);
+  for (const [path, bytes] of Object.entries(files)) {
+    hashes[path] = hash(bytes);
+    await encoded.store.put(hash(bytes), bytes);
   }
-  await writeFile(
-    join(path, 'manifest.json'),
-    JSON.stringify({ files: hashes, id: id.repeat(4096) }),
-  );
-  return { directory: path, manifest: { files: hashes } };
+  const bytes = Buffer.from(JSON.stringify({ files: hashes, id: id.repeat(4096) }));
+  hashes['manifest.json'] = hash(bytes);
+  await encoded.store.put(hash(bytes), bytes);
+  return hashes;
 }
 
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'su-encoded-'));
-  encoded = new WorldEncodings(join(directory, 'encoded'));
+  encoded = new WorldEncodings(new ContentStore(join(directory, 'store')));
 });
 
 afterEach(async () => {
@@ -54,7 +52,9 @@ it('serves distinct representations and revalidates pending or missing variants'
     'small.json': Buffer.from('{}'),
   });
   const app = express();
-  app.use((req, res, next) => sendWorldAsset(req, res, next, p, req.path.slice(1), encoded));
+  app.use((req, res, next) =>
+    sendWorldAsset(req, res, next, p[req.path.slice(1)], req.path.slice(1), encoded),
+  );
   http = app.listen(0, '127.0.0.1');
   await once(http, 'listening');
   const address = http.address();
@@ -91,7 +91,7 @@ it('serves distinct representations and revalidates pending or missing variants'
   expect(pending.headers['cache-control']).toBe('no-cache');
   expect(pending.headers.vary).toBe('Accept-Encoding');
   expect((await request('model.glb', 'br, identity;q=0')).status).toBe(406);
-  encoded.update(p);
+  encoded.enqueue(Object.values(p));
   await encoded.idle();
 
   const br = await request('model.glb', 'gzip, br', { 'If-None-Match': pending.headers.etag! });
@@ -115,7 +115,7 @@ it('serves distinct representations and revalidates pending or missing variants'
     const json = await request(file, 'BR');
     expect(json.headers['content-type']).toMatch(/^application\/json\b/);
     expect(hash(brotliDecompressSync(json.bytes))).toBe(
-      hash(await readFile(join(p.directory, file))),
+      hash(await readFile(encoded.store.objectPath(p[file]))),
     );
   }
   for (const header of [undefined, '', 'br;q=0, gzip;q=0', 'identity;q=1, br;q=0.8']) {
@@ -157,32 +157,23 @@ it('shares variants by SHA, reuses them after restart and collects files after r
   const random = randomBytes(8192);
   const previous = await publication('old', { a: shared, b: unique, c: random });
   const current = await publication('new', { d: shared });
-  const cache = join(directory, 'encoded');
-  encoded.update(previous);
+  encoded.enqueue(Object.values(previous));
   await encoded.idle();
-  const sharedPath = encoded.path(hash(shared), 'br');
-  const oldManifest = encoded.sha(previous, 'manifest.json')!;
+  const sharedPath = encoded.path(hash(shared), 'br'),
+    oldManifest = previous['manifest.json'];
   const before = await stat(sharedPath);
   expect(encoded.state(hash(random), 'br')).toBe('skipped');
-  expect(encoded.state(hash(random), 'gzip')).toBe('skipped');
-
+  const store = encoded.store;
   await encoded.close();
-  encoded = new WorldEncodings(cache);
-  await writeFile(
-    join(cache, `.${hash(shared)}.br.12345678-1234-1234-1234-123456789012.tmp`),
-    'partial',
-  );
-  await writeFile(join(cache, 'keep.txt'), 'unrelated');
-  encoded.update(current, previous);
+  encoded = new WorldEncodings(store);
+  encoded.enqueue([...Object.values(previous), ...Object.values(current)]);
   await encoded.idle();
   expect(await stat(sharedPath)).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
   expect(await readFile(encoded.path(hash(unique), 'gzip'))).toEqual(expect.any(Buffer));
-  expect(await readFile(encoded.path(oldManifest, 'br'))).toEqual(expect.any(Buffer));
-  expect((await readdir(cache)).some((file) => file.endsWith('.tmp'))).toBe(false);
-
-  encoded.update(current);
-  await encoded.idle();
-  expect(await readdir(cache)).toHaveLength(5); // Current manifest, shared bytes, keep.txt.
+  const kept = new Set(Object.values(current)),
+    dead = Object.values(previous).filter((sha) => !kept.has(sha));
+  await encoded.forget(dead);
+  await store.remove(dead);
   await expect(stat(encoded.path(hash(unique), 'gzip'))).rejects.toMatchObject({ code: 'ENOENT' });
   await expect(stat(encoded.path(oldManifest, 'br'))).rejects.toMatchObject({ code: 'ENOENT' });
   expect(await stat(sharedPath)).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
@@ -192,18 +183,28 @@ it('shares variants by SHA, reuses them after restart and collects files after r
 it('never makes a failed round trip visible and can retry with the correct source', async () => {
   const expected = Buffer.alloc(4096, 1);
   const p = await publication('broken', { file: expected });
-  const source = join(p.directory, 'file');
+  const source = encoded.store.objectPath(p.file);
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
   await writeFile(source, Buffer.alloc(expected.length, 2));
-  encoded.update(p);
+  encoded.enqueue(Object.values(p));
   await encoded.idle();
   expect(warning).toHaveBeenCalledOnce();
-  expect(await readdir(join(directory, 'encoded'))).toHaveLength(2); // Only the manifest variants.
+  await expect(stat(encoded.path(p.file, 'br'))).rejects.toMatchObject({ code: 'ENOENT' });
   expect(encoded.state(hash(expected), 'br')).toBeUndefined();
 
   await writeFile(source, expected);
-  encoded.update(p);
+  encoded.enqueue(Object.values(p));
   await encoded.idle();
   expect(encoded.state(hash(expected), 'br')).toBe('ready');
   expect(encoded.state(hash(expected), 'gzip')).toBe('ready');
+});
+
+it('installs each object once across concurrent store handles', async () => {
+  const bytes = Buffer.alloc(8192, 7);
+  const sha = hash(bytes);
+  const stores = [encoded.store, new ContentStore(encoded.store.directory)];
+  const writes = await Promise.all(stores.map((store) => store.put(sha, bytes)));
+  expect(writes.sort()).toEqual([false, true]);
+  await Promise.all(stores.map((store) => store.putVariant(sha, 'br', bytes, true, true)));
+  expect(brotliDecompressSync(await readFile(encoded.path(sha, 'br')))).toEqual(bytes);
 });

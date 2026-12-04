@@ -1,19 +1,15 @@
 import {
-  WORLD_FORMAT_VERSION,
+  fetchPublication,
+  validateWorldManifest,
+  changedWorldPublicationCells,
   canonicalJson,
   loadWorldHeader,
-  trustWorldManifest,
-  worldManifestIdentity,
   type WorldInfo,
   type WorldPublicationInfo,
 } from '@su/contracts';
+export { WorldVersionMismatch } from '@su/contracts';
+import type { PublicationPartCache } from './publication-parts';
 import { VerifiedResources, type VerifiedByteCache } from '../streaming/resources';
-
-export class WorldVersionMismatch extends Error {
-  constructor() {
-    super('VERSION_MISMATCH');
-  }
-}
 
 export async function getResponse(
   url: string,
@@ -38,83 +34,41 @@ export async function discoverWorld(signal: AbortSignal): Promise<WorldInfo> {
   return info;
 }
 
-export interface ManifestVerificationTimings {
-  manifestResponseMs: number;
-  manifestBodyReadMs: number;
-  manifestJsonParseMs: number;
-  manifestValidateMs: number;
-  manifestSha256Ms: number;
-  manifestShaCanonicalMs: number;
-  manifestShaDigestMs: number;
-  manifestContentEncoding: string;
-  manifestContentLengthBytes?: number;
-  manifestTransferBytes?: number;
-  manifestEncodedBytes?: number;
-  manifestDecodedBytes: number;
-}
-
-/** Initial load and live layout changes use the same verified, immutable resource context. */
+type Timings = Awaited<ReturnType<typeof fetchPublication>>['timings'];
 export async function loadWorldPublication(
   info: WorldInfo | WorldPublicationInfo,
   cache: VerifiedByteCache,
   signal: AbortSignal,
-  onManifestVerified?: (timings: ManifestVerificationTimings) => void,
+  parts: PublicationPartCache,
+  onManifestVerified?: (timings: Timings) => void,
 ) {
   const url = new URL(info.manifestUrl, location.href);
-  const started = performance.now();
-  const response = await getResponse(url.href, 'no-cache', signal);
-  const responseReceived = performance.now();
-  const contentEncoding = response.headers.get('content-encoding') ?? 'identity';
-  const contentLengthHeader = response.headers.get('content-length');
-  const contentLengthBytes =
-    contentLengthHeader !== null && /^\d+$/.test(contentLengthHeader)
-      ? Number(contentLengthHeader)
-      : undefined;
-  const bodyBuffer = await response.arrayBuffer();
-  const bodyText = new TextDecoder().decode(bodyBuffer);
-  const bodyRead = performance.now();
-  const raw = JSON.parse(bodyText);
-  const parsed = performance.now();
+  const previous = parts.previous(info);
+  const { publication, timings } = await fetchPublication(
+    url,
+    info.mapVersion,
+    (href) => getResponse(href, 'default', signal),
+    previous,
+    info.simulationConfigHash,
+  );
   signal.throwIfAborted();
-  if (raw.formatVersion !== WORLD_FORMAT_VERSION) throw new WorldVersionMismatch();
-  const manifest = trustWorldManifest(raw);
-  const validated = performance.now();
-  const identity = new TextEncoder().encode(canonicalJson(worldManifestIdentity(manifest)));
-  const canonicalEncoded = performance.now();
-  const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', identity))]
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-  signal.throwIfAborted();
-  if (
-    manifest.mapVersion !== info.mapVersion ||
-    manifest.simulationConfigHash !== info.simulationConfigHash ||
-    hash !== manifest.mapVersion
-  )
-    throw new WorldVersionMismatch();
-  const shaDone = performance.now();
-  if (onManifestVerified) {
-    const resourceTiming = performance.getEntriesByName(url.href, 'resource').at(-1) as
-      PerformanceResourceTiming | undefined;
-    onManifestVerified({
-      manifestResponseMs: responseReceived - started,
-      manifestBodyReadMs: bodyRead - responseReceived,
-      manifestJsonParseMs: parsed - bodyRead,
-      manifestValidateMs: validated - parsed,
-      manifestSha256Ms: shaDone - validated,
-      manifestShaCanonicalMs: canonicalEncoded - validated,
-      manifestShaDigestMs: shaDone - canonicalEncoded,
-      manifestContentEncoding: contentEncoding,
-      manifestContentLengthBytes: contentLengthBytes,
-      manifestTransferBytes: resourceTiming?.transferSize,
-      manifestEncodedBytes: resourceTiming?.encodedBodySize,
-      manifestDecodedBytes: resourceTiming?.decodedBodySize || bodyBuffer.byteLength,
-    });
+  const manifest = publication.manifest,
+    delta = publication.delta;
+  if (new URLSearchParams(location.search).get('verifyManifest') === '1') {
+    validateWorldManifest(manifest);
+    if (
+      delta &&
+      canonicalJson(delta.changedCellIds) !==
+        canonicalJson(changedWorldPublicationCells(delta.from, manifest))
+    )
+      throw new Error('Verified cell delta mismatch');
   }
+  onManifestVerified?.(timings);
   const resources = new VerifiedResources(manifest, new URL('.', url).href, { cache });
   try {
     const definition = await loadWorldHeader(manifest, (path) => resources.read(path, signal));
     signal.throwIfAborted();
-    return { url, manifest, resources, definition };
+    return { url, manifest, resources, definition, publication, delta };
   } catch (error) {
     resources.dispose();
     throw error;

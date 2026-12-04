@@ -1,8 +1,6 @@
+import { PublicationPartCache } from './publication-parts';
 import type { Room } from '@colyseus/sdk';
 import {
-  canonicalJson,
-  changedWorldPublicationCells,
-  worldPublicationBaseIdentity,
   worldManifestCheckCount,
   type LayoutChanged,
   type WorldHeader,
@@ -51,6 +49,7 @@ interface PublicationHost {
 
 /** Owns the current resource request and coordinates layout replacement with room snapshots. */
 export class SessionPublications {
+  private readonly parts = new PublicationPartCache();
   private context = new AbortController();
   private pending?: { target: string; task: Promise<void> };
   private snapshotWait?: { revision: number; resolve: () => void };
@@ -84,11 +83,12 @@ export class SessionPublications {
       const info = await this.host.discover(signal);
       signal.throwIfAborted();
       this.host.assertCompatible(info);
-      const publication = await loadWorldPublication(info, this.cache, signal);
+      const publication = await loadWorldPublication(info, this.cache, signal, this.parts);
       if (signal.aborted) {
         publication.resources.dispose();
         return;
       }
+      this.parts.install(info, publication.publication);
       this.host.install(publication, info, 'initial');
     } catch (error) {
       if (signal.aborted) return;
@@ -162,16 +162,22 @@ export class SessionPublications {
     this.pending = { target: info.mapVersion, task };
     return task;
   }
-  private async changeFull(info: PublicationInfo, signal: AbortSignal): Promise<void> {
+  private async changeFull(
+    info: PublicationInfo,
+    signal: AbortSignal,
+    loaded?: LoadedPublication,
+  ): Promise<void> {
     const started = performance.now();
     const playing = !!this.host.current().room;
     this.host.beginFullChange(playing);
     try {
-      const publication = await loadWorldPublication(info, this.cache, signal);
+      const publication =
+        loaded ?? (await loadWorldPublication(info, this.cache, signal, this.parts));
       if (signal.aborted) {
         publication.resources.dispose();
         return;
       }
+      this.parts.install(info, publication.publication);
       this.host.install(publication, info, 'full');
       if (playing) await this.host.preparePhysics(signal);
       signal.throwIfAborted();
@@ -206,6 +212,7 @@ export class SessionPublications {
         info,
         this.cache,
         signal,
+        this.parts,
         trace
           ? (details) => {
               trace.manifestMs = performance.now() - manifestStarted;
@@ -217,22 +224,12 @@ export class SessionPublications {
       publication = loaded;
       signal.throwIfAborted();
       const current = this.host.current();
-      const baseStarted = trace ? performance.now() : 0;
-      const incompatible =
-        canonicalJson(publication.definition) !== canonicalJson(current.definition) ||
-        canonicalJson(worldPublicationBaseIdentity(publication.manifest)) !==
-          canonicalJson(worldPublicationBaseIdentity(current.manifest));
-      const baseDone = trace ? performance.now() : 0;
-      if (incompatible) return this.startFullChange(info);
-      const changedCells = changedWorldPublicationCells(current.manifest, publication.manifest);
-      const changedDone = trace ? performance.now() : 0;
-      this.host.describeLiveChange(changedCells, true);
-      const describeDone = trace ? performance.now() : 0;
-      if (trace) {
-        trace.baseIdentityCheckMs = baseDone - baseStarted;
-        trace.changedCellsDescribeMs = changedDone - baseDone;
-        trace.describeLiveChangeMs = describeDone - changedDone;
+      if (!loaded.delta || loaded.delta.from !== current.manifest) {
+        await this.changeFull(info, signal, loaded);
+        publication = undefined;
+        return;
       }
+      this.host.describeLiveChange(loaded.delta.changedCellIds, true);
       if (trace) trace.snapshotWaitMs = 0;
       if (room.state.layoutRevision < info.layoutRevision) {
         const waiting = trace ? performance.now() : 0;
@@ -248,6 +245,7 @@ export class SessionPublications {
           manifest,
           resources,
           () => {
+            this.parts.install(info, loaded.publication);
             this.host.install(loaded, info, 'live');
             this.host.finishChange(info, false, started);
             if (trace) {
@@ -256,6 +254,7 @@ export class SessionPublications {
             }
           },
           trace,
+          loaded.delta,
         );
       } finally {
         signal.removeEventListener('abort', cancel);

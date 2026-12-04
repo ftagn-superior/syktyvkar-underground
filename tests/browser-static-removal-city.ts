@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../packages/contracts/src/index.js';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import type { Page } from 'playwright';
@@ -110,7 +111,7 @@ try {
   assert.ok(beforeGameFar.near > 0 && beforeGameFar.far > 0);
   const info = await fetch(app.url + '/api/world').then((r) => r.json()),
     manifestUrl = new URL(info.manifestUrl, app.url);
-  const manifest: WorldManifest = await fetch(manifestUrl).then((r) => r.json());
+  const manifest: WorldManifest = await loadPublicationFromHttp(manifestUrl);
   const farIds = new Set(
     await owner.evaluate(() =>
       (window as any).__SU_DEBUG__

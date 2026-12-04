@@ -372,78 +372,93 @@ describe('live publication ownership', () => {
     }
   });
 
-  it('adds and removes one seam instance while transferring every unchanged body, mesh and model pin', async () => {
-    const v = fixture();
-    const position = { x: 0, y: 0, z: 0 };
-    const affected = new Set(
-      cellsIntersectingBounds(manifest.bounds, manifest.grid, {
-        min: { x: -1, y: 0, z: -1 },
-        max: { x: 1, y: 1, z: 1 },
-      }),
-    );
-    expect(affected.size).toBeGreaterThan(1);
-    const item: StaticEntityDefinition = {
-      entityId: 'live-seam-bench',
-      kind: 'obstacle',
-      position: { x: 0, y: 0.5, z: 0 },
-      size: { x: 2, y: 1, z: 2 },
-      mass: 0,
-      friction: 0.5,
-      restitution: 0,
-      color: '#123456',
-    };
-    try {
-      v.stream.setArea(position);
-      await until(v.stream, () => v.stream.backgroundReady);
-      const oldPhysics = new Map(v.physics),
-        oldGraphics = new Map(v.graphical),
-        pins = v.pins();
-      v.physicsEvents.length = 0;
-      v.graphicsEvents.length = 0;
-      const added = await livePublication(manifest, new Map(), (cell) => {
-        if (affected.has(cell.cellId)) cell.statics.push(item);
-      });
-      const reads: string[] = [];
-      const applied = v.stream.transition(added.manifest, liveResources(added, v.cache, reads));
-      expect(v.stream.criticalReady).toBe(false);
-      expect(v.physics.has(item.entityId)).toBe(false);
-      await until(v.stream, () => !v.stream.transitioning && v.stream.backgroundReady);
-      await applied;
-      expect(v.physics.get(item.entityId)).toBe(affected.size);
-      expect(v.graphical.get(item.entityId)).toBe(affected.size);
-      expect(v.physicsEvents).toEqual(Array(affected.size).fill(`retain:${item.entityId}`));
-      expect(v.graphicsEvents).toEqual(Array(affected.size).fill(`retain:${item.entityId}`));
-      expect(v.pins()).toBe(pins);
-      for (const [id, count] of oldPhysics) expect(v.physics.get(id)).toBe(count);
-      for (const [id, count] of oldGraphics) expect(v.graphical.get(id)).toBe(count);
-      expect(
-        reads.every((path) =>
-          affected.has(added.manifest.cells.find((cell) => cell.file === path)?.cellId ?? ''),
-        ),
-      ).toBe(true);
-      v.physicsEvents.length = 0;
-      v.graphicsEvents.length = 0;
-      const removed = await livePublication(added.manifest, added.payloads, (cell) => {
-        cell.statics = cell.statics.filter((entry) => entry.entityId !== item.entityId);
-      });
-      const removedApplied = v.stream.transition(
-        removed.manifest,
-        liveResources(removed, v.cache, []),
+  it.each([false, true])(
+    'transfers unchanged seam resources with a publication delta supplied: %s',
+    async (withDelta) => {
+      const v = fixture();
+      const position = { x: 0, y: 0, z: 0 };
+      const affected = new Set(
+        cellsIntersectingBounds(manifest.bounds, manifest.grid, {
+          min: { x: -1, y: 0, z: -1 },
+          max: { x: 1, y: 1, z: 1 },
+        }),
       );
-      await until(v.stream, () => !v.stream.transitioning && v.stream.backgroundReady);
-      await removedApplied;
-      expect(v.physics).toEqual(oldPhysics);
-      expect(v.graphical).toEqual(oldGraphics);
-      expect(v.physicsEvents).toEqual(Array(affected.size).fill(`release:${item.entityId}`));
-      expect(v.graphicsEvents).toEqual(Array(affected.size).fill(`release:${item.entityId}`));
-      expect(v.pins()).toBe(pins);
-    } finally {
-      v.stream.dispose();
-    }
-    expect(v.physics.size).toBe(0);
-    expect(v.graphical.size).toBe(0);
-    expect(v.pins()).toBe(0);
-  });
+      expect(affected.size).toBeGreaterThan(1);
+      const item: StaticEntityDefinition = {
+        entityId: 'live-seam-bench',
+        kind: 'obstacle',
+        position: { x: 0, y: 0.5, z: 0 },
+        size: { x: 2, y: 1, z: 2 },
+        mass: 0,
+        friction: 0.5,
+        restitution: 0,
+        color: '#123456',
+      };
+      try {
+        v.stream.setArea(position);
+        await until(v.stream, () => v.stream.backgroundReady);
+        const oldPhysics = new Map(v.physics),
+          oldGraphics = new Map(v.graphical),
+          pins = v.pins();
+        v.physicsEvents.length = 0;
+        v.graphicsEvents.length = 0;
+        const added = await livePublication(manifest, new Map(), (cell) => {
+          if (affected.has(cell.cellId)) cell.statics.push(item);
+        });
+        const reads: string[] = [];
+        const delta = (from: WorldManifest, to: WorldManifest) =>
+          withDelta ? { from, to, changedCellIds: [...affected], changedGroupIds: [] } : undefined;
+        const applied = v.stream.transition(
+          added.manifest,
+          liveResources(added, v.cache, reads),
+          undefined,
+          undefined,
+          delta(manifest, added.manifest),
+        );
+        expect(new Set(v.stream.transitionChangedCellIds)).toEqual(affected);
+        expect(v.stream.criticalReady).toBe(false);
+        expect(v.physics.has(item.entityId)).toBe(false);
+        await until(v.stream, () => !v.stream.transitioning && v.stream.backgroundReady);
+        await applied;
+        expect(v.physics.get(item.entityId)).toBe(affected.size);
+        expect(v.graphical.get(item.entityId)).toBe(affected.size);
+        expect(v.physicsEvents).toEqual(Array(affected.size).fill(`retain:${item.entityId}`));
+        expect(v.graphicsEvents).toEqual(Array(affected.size).fill(`retain:${item.entityId}`));
+        expect(v.pins()).toBe(pins);
+        for (const [id, count] of oldPhysics) expect(v.physics.get(id)).toBe(count);
+        for (const [id, count] of oldGraphics) expect(v.graphical.get(id)).toBe(count);
+        expect(
+          reads.every((path) =>
+            affected.has(added.manifest.cells.find((cell) => cell.file === path)?.cellId ?? ''),
+          ),
+        ).toBe(true);
+        v.physicsEvents.length = 0;
+        v.graphicsEvents.length = 0;
+        const removed = await livePublication(added.manifest, added.payloads, (cell) => {
+          cell.statics = cell.statics.filter((entry) => entry.entityId !== item.entityId);
+        });
+        const removedApplied = v.stream.transition(
+          removed.manifest,
+          liveResources(removed, v.cache, []),
+          undefined,
+          undefined,
+          delta(added.manifest, removed.manifest),
+        );
+        await until(v.stream, () => !v.stream.transitioning && v.stream.backgroundReady);
+        await removedApplied;
+        expect(v.physics).toEqual(oldPhysics);
+        expect(v.graphical).toEqual(oldGraphics);
+        expect(v.physicsEvents).toEqual(Array(affected.size).fill(`release:${item.entityId}`));
+        expect(v.graphicsEvents).toEqual(Array(affected.size).fill(`release:${item.entityId}`));
+        expect(v.pins()).toBe(pins);
+      } finally {
+        v.stream.dispose();
+      }
+      expect(v.physics.size).toBe(0);
+      expect(v.graphical.size).toBe(0);
+      expect(v.pins()).toBe(0);
+    },
+  );
 
   it('isolates late old model results while the next context prepares the same cell', async () => {
     const v = fixture();

@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { rm } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { WorldLayoutSnapshot } from '@su/contracts';
 import type {
@@ -25,7 +23,7 @@ export class LayoutPreparationError extends Error {
 /** A single reusable publisher thread, scoped to one immutable asset release. */
 export class LayoutPreparation {
   private worker?: Worker;
-  private active?: { reject: (error: Error) => void; stagingDirectory: string };
+  private active?: { reject: (error: Error) => void };
   private closed = false;
   constructor(
     readonly releaseDirectory: string,
@@ -38,11 +36,11 @@ export class LayoutPreparation {
     operationId: string,
     worldEpoch: string,
     change?: StaticPreparationContext,
+    persist = true,
   ): Promise<PreparedLayout> {
     if (this.closed || this.active)
       throw new LayoutPreparationError('STORAGE_UNAVAILABLE', 'Publisher is unavailable');
     const id = randomUUID();
-    const stagingDirectory = resolve(this.releaseDirectory, 'layouts', `.pending-${id}`);
     const source = import.meta.url.endsWith('.ts');
     const worker = (this.worker ??= source
       ? new Worker(
@@ -75,9 +73,7 @@ export class LayoutPreparation {
       releaseDirectory: this.releaseDirectory,
       assetReleaseVersion: this.assetReleaseVersion,
       snapshot,
-      stagingDirectory,
-      baseDirectory: change?.baseDirectory,
-      beforeMapVersion: change?.beforeManifest.mapVersion,
+      persist,
       change,
     };
     try {
@@ -111,7 +107,7 @@ export class LayoutPreparation {
             workerReturnMs: receivedAt - reply.value.completedAt,
           });
         };
-        this.active = { reject: failed, stagingDirectory };
+        this.active = { reject: failed };
         timer = setTimeout(
           () => failed(new Error('Publisher preparation timed out')),
           this.timeoutMs,
@@ -125,17 +121,14 @@ export class LayoutPreparation {
     } catch (error) {
       if (this.worker === worker) this.worker = undefined;
       await worker.terminate();
-      await rm(stagingDirectory, { recursive: true, force: true });
       throw error;
     }
   }
   async close() {
     this.closed = true;
-    const active = this.active;
     this.active?.reject(new Error('Publisher is shutting down'));
     const worker = this.worker;
     this.worker = undefined;
     await worker?.terminate();
-    if (active) await rm(active.stagingDirectory, { recursive: true, force: true });
   }
 }

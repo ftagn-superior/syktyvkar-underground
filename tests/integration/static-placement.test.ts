@@ -1,5 +1,9 @@
+import { ContentStore, hash } from '../../packages/world-release/src/index.js';
+import { readStoredPublication } from '../../apps/server/src/layout/stored-publication.js';
+import { assertStoreContents } from '../helpers/publication.js';
+import { partPath, type WorldPublicationRoot } from '../../packages/contracts/src/index.js';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, readdir } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, writeFile, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, type Room } from '@colyseus/sdk';
@@ -38,12 +42,12 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('live static placement', () =
     fixture: Awaited<ReturnType<typeof createAccountFixture>>;
   let app: Awaited<ReturnType<typeof createGameServer>>, info: WorldInfo;
   const rooms: Room<WorldState>[] = [];
-  async function start() {
+  async function start(prepareTimeoutMs = 1000) {
     app = await createGameServer({
       port: 0,
       accounts: fixture,
       worldDirectory,
-      prepareTimeoutMs: 1000,
+      prepareTimeoutMs,
     });
     fixture.config.publicOrigin = app.url;
     info = await fetch(app.url + '/api/world').then((r) => r.json());
@@ -263,10 +267,31 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('live static placement', () =
         )
       ).rows[0].n,
     ).toBe(3);
-    const publications = join(worldDirectory, 'layouts', info.assetReleaseVersion);
-    await until(async () => (await readdir(publications)).length === 2);
+    await until(() => !app.room.diagnostics().staticPlacementBusy);
+    const store = new ContentStore(join(worldDirectory, 'store')),
+      finalVersion = app.room.state.mapVersion;
+    const final = await readStoredPublication(store, finalVersion);
     await app.close();
-    expect((await readdir(publications)).length).toBe(2); // Shutdown preserves startup and the confirmed current publication.
+    await assertStoreContents(store, final.assembled.objects.keys());
+    const orphan = Buffer.from('uncommitted candidate');
+    await store.put(hash(orphan), orphan);
+    const path = join(store.directory, 'objects', '00');
+    await mkdir(path, { recursive: true });
+    await writeFile(join(path, '.tmp-interrupted'), 'partial');
+    vi.stubEnv('SU_STORE_VERIFY', '1');
+    try {
+      await start();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(info.mapVersion).toBe(finalVersion);
+    await expect(access(join(path, '.tmp-interrupted'))).rejects.toThrow();
+    await expect(access(store.objectPath(hash(orphan)))).rejects.toThrow();
+    await until(
+      async () =>
+        !(await fetch(app.url + '/api/diagnostics').then((r) => r.json())).worldEncodings.working,
+    );
+    await assertStoreContents(store, final.assembled.objects.keys());
   }, 20000);
 
   it('rolls back a failed SQL insert and preserves item ownership before retrying the same operation', async () => {
@@ -341,6 +366,8 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('live static placement', () =
   }, 20000);
 
   it('keeps simulation, entry and item commands ready while an old client is retained, then evicts it', async () => {
+    await app.close();
+    await start(8000);
     const owner = await connect(
       responseCookie(
         (await loginAdminAccount(app.url, 'nonblocking', fixture.store)).result,
@@ -350,6 +377,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('live static placement', () =
     const slow = await connect(undefined, false);
     const old = slow.preparation.plans.at(-1)!;
     const oldManifest = info.manifestUrl;
+    const oldRoot: WorldPublicationRoot = await fetch(app.url + oldManifest).then((r) => r.json());
     owner.room.send('placeStatic', request());
     await until(() => owner.results.length === 1 && slow.preparation.changes.length === 1);
     expect(owner.results[0]).toMatchObject({ ok: true });
@@ -360,12 +388,34 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('live static placement', () =
       ...slow.preparation.changes[0],
       publication: { ...slow.preparation.changes[0].publication, mapVersion: old.mapVersion },
     });
-    await wait(100);
+    await wait(5000);
+    expect(app.room.diagnostics().staticPlacementBusy).toBe(true);
     expect(app.room.state.paused).toBe(false);
     expect(app.room.state.serverTick).toBeGreaterThan(tick);
     expect(app.room.isReady()).toBe(true);
     expect((await fetch(app.url + '/health/ready')).status).toBe(200);
     expect((await fetch(app.url + oldManifest)).status).toBe(200);
+    const url = new URL(slow.preparation.changes[0].publication.manifestUrl, app.url);
+    const readCompressed = async (path: URL, sha: string) => {
+      const r = await fetch(path, { headers: { 'accept-encoding': 'br, gzip' } });
+      expect(r.headers.get('content-encoding')).toBe('br');
+      expect(r.headers.get('cache-control')).toContain('immutable');
+      const bytes = Buffer.from(await r.arrayBuffer());
+      expect(hash(bytes)).toBe(sha);
+      return JSON.parse(bytes.toString());
+    };
+    const root: WorldPublicationRoot = await readCompressed(
+      url,
+      slow.preparation.changes[0].publication.mapVersion,
+    );
+    for (const [i, h] of root.cells.entries())
+      if (oldRoot.cells[i] !== h) {
+        await readCompressed(new URL(partPath(h), url), h);
+        await readCompressed(
+          new URL(partPath(oldRoot.cells[i]), new URL(oldManifest, app.url)),
+          oldRoot.cells[i],
+        );
+      }
     info = await fetch(app.url + '/api/world').then((r) => r.json());
     owner.room.send('placeStatic', { ...request(), position: { x: 10, z: 14 } });
     await until(() => owner.results.length === 2);
@@ -384,7 +434,7 @@ describe.skipIf(!process.env.SU_TEST_DATABASE_URL)('live static placement', () =
     await until(async () => (await fetch(app.url + oldManifest)).status === 404);
     expect(app.room.isReady()).toBe(true);
     expect(app.room.state.players.has(owner.room.sessionId)).toBe(true);
-  }, 15000);
+  }, 20000);
 
   it('does not recreate a successful local plan while layoutApplied is still in flight', async () => {
     const owner = await connect(

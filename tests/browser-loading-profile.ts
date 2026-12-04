@@ -1,3 +1,5 @@
+import { publicationTransport } from './helpers/publication.js';
+import { ContentStore, hash, forEachObject } from '../packages/world-release/src/index.js';
 import { ANIMATION_CATALOG_VERSION } from '../packages/contracts/src/index.js';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -66,6 +68,7 @@ const previewCenter =
     : { ...header.spawnPoints[0], y: 0 };
 const worldPath = '/worlds/profile/';
 const protocolVersion = Number(process.env.SU_PROFILE_PROTOCOL_VERSION ?? PROTOCOL_VERSION);
+const transport = protocolVersion >= 29 ? publicationTransport(manifest) : undefined;
 const info: WorldInfo = {
   assetReleaseVersion: 'a'.repeat(64),
   layoutRevision: 1,
@@ -84,7 +87,7 @@ const info: WorldInfo = {
             await readFile(join(clientDirectory, 'reaction-release.json'), 'utf8'),
           ).version,
         },
-  mapVersion: manifest.mapVersion,
+  mapVersion: transport?.manifest.mapVersion ?? manifest.mapVersion,
   simulationConfigHash: manifest.simulationConfigHash,
   manifestUrl: `${worldPath}manifest.json`,
   maxPlayers: 8,
@@ -94,8 +97,19 @@ const express = createRequire(new URL('../apps/server/package.json', import.meta
   'express',
 ) as typeof import('express');
 const app = express();
-const publication = { directory, manifest };
-const encoded = new WorldEncodings(join(output, 'encoded'));
+const store = new ContentStore(join(output, 'store')),
+  paths = new Map(Object.entries(manifest.files));
+await forEachObject(paths, async ([path, sha]) => {
+  await store.put(sha, await readFile(join(directory, path)));
+});
+for (const [path, bytes] of transport?.payloads ?? [
+  ['manifest.json', await readFile(join(directory, 'manifest.json'))] as const,
+]) {
+  const sha = hash(bytes);
+  await store.put(sha, bytes);
+  paths.set(path, sha);
+}
+const encoded = new WorldEncodings(store);
 const acceptEncoding = new Set<string>();
 let responseDelayMs = 0;
 app.use(async (req, res, next) => {
@@ -112,12 +126,12 @@ app.get('/api/me', (_req, res) => {
 });
 app.use(worldPath.slice(0, -1), (req, res, next) => {
   const file = req.path.slice(1);
-  if (file !== 'manifest.json' && !Object.hasOwn(manifest.files, file)) {
+  if (!paths.has(file)) {
     res.sendStatus(404);
     return;
   }
   acceptEncoding.add(req.get('Accept-Encoding') ?? '');
-  sendWorldAsset(req, res, next, publication, file, encoded);
+  sendWorldAsset(req, res, next, paths.get(file)!, file, encoded);
 });
 app.use(await clientStatic(clientDirectory));
 const server = createServer(app);
@@ -239,7 +253,7 @@ async function save() {
       {
         date: new Date().toISOString(),
         source: directory,
-        mapVersion: manifest.mapVersion,
+        mapVersion: transport?.manifest.mapVersion ?? manifest.mapVersion,
         browser: browser?.version(),
         platform: platform(),
         cpu: cpus()[0].model,
@@ -426,7 +440,7 @@ async function profile(label: string, context: BrowserContext, url: string) {
   }
 }
 try {
-  encoded.update(publication);
+  encoded.enqueue(paths.values());
   await encoded.idle();
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);

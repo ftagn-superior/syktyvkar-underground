@@ -1,3 +1,4 @@
+import { loadPublicationFromHttp } from '../../packages/contracts/src/index.js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -29,9 +30,7 @@ it.skipIf(!process.env.SU_TEST_DATABASE_URL)('serves verified world assets', asy
         return diagnostics.worldEncodings;
       })
       .toMatchObject({ working: false, ready: expect.any(Number) });
-    const manifest = await fetch(app.url + info.manifestUrl, {
-      headers: { 'Accept-Encoding': 'br' },
-    }).then((r) => r.json());
+    const manifest = await loadPublicationFromHttp(app.url + info.manifestUrl);
     const { definition } = await readWorldDirectory(bundle);
     expect(manifest.formatVersion).toBe(6);
     expect(manifest.mapVersion).toBe(info.mapVersion);

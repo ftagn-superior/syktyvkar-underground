@@ -28,11 +28,14 @@ export const DIAGNOSTIC_SEMANTICS = {
     'physics',
     'streaming.ready',
     'streaming.criticalReady',
+    'streaming.movementReady',
     'streaming.backgroundReady',
     'streaming.resources.cacheBytes',
     'metrics.rttMs',
     'metrics.serverStepMs',
     'metrics.pendingInputs',
+    'metrics.waitReason',
+    'metrics.waitMs',
   ],
   cumulative: [
     'rendering.deferredFrames',
@@ -62,7 +65,7 @@ export const DIAGNOSTIC_SEMANTICS = {
   correlation:
     'frameId identifies a visible callback; async completion between callbacks has frameId=null and lastFrameId as a reference, not causal attribution. Peaks include last sampled render context, which can be older than the span.',
   eventSampling:
-    'Completed group handoffs and area results are retained. Partial near slices retain details for errors, synchronous pause work, reconcile >=8 ms or a retain operation over budget. All visible callbacks retain reconcileElapsedMs, reconcileSlices and reconcilePauseSync. Other stage, cell and pump spans retain >=4 ms and new maxima. Corrections log >=0.05 m, all observations still contribute to cumulative count.',
+    'Completed group handoffs, near commits and area results are recorded. Partial near slices record details for errors, the paused gate window, reconcile >=8 ms, a substantial overrun or a slow retain. All visible callbacks record group reconcile totals. Other stage, cell and pump spans record >=4 ms and new maxima. Corrections log >=0.05 m, all observations still contribute to cumulative count.',
   sampleFields: {
     current:
       'quality/camera/zoom, render dimensions (pixels), radii (world meters), hour, weather mix (0..1), RTT/ack/patch ages and server step (ms), readiness/connection flags, pending counts and cacheBytes (bytes).',
@@ -214,6 +217,9 @@ export function diagnosticReport(
     preparations: data.preparations,
     metrics: {
       connection: data.connection,
+      streamingGate: data.streamingGate,
+      waitReason: data.waitReason ?? null,
+      waitMs: data.waitMs,
       playerCount: data.playerCount,
       occupancy: data.occupancy,
       rttMs: data.rttMs,

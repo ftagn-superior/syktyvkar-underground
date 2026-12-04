@@ -1451,27 +1451,37 @@ export class CellStreamer {
     );
   }
   get backgroundProblem(): string | undefined {
-    return this.groups.problem ?? [...this.cells.values()].map((cell) => cell.error).find(Boolean);
+    return (
+      this.groups.playerNearProblem ??
+      this.groups.problem ??
+      [...this.cells.values()].map((cell) => cell.error).find(Boolean)
+    );
+  }
+  get preparationProblem(): string | undefined {
+    return this.problem ?? this.groups.playerNearProblem;
   }
   get criticalReady(): boolean {
-    return (
-      this.critical.size > 0 &&
-      this.groups.playerReady &&
-      ![...this.critical].some((id) => this.pendingTransition?.changed.has(id)) &&
-      [...this.critical].every((id) => {
-        const cell = this.cells.get(id);
-        return (
-          !!cell &&
-          this.physicsReady(cell) &&
-          (this.groups.enabled
-            ? !!cell.set &&
-              !!cell.releaseModels &&
-              !cell.error &&
-              cell.graphics.size === this.graphicsCount(cell)
-            : this.graphicsReady(cell))
-        );
-      })
-    );
+    return this.groups.playerReady && this.criticalCellsReady();
+  }
+  get movementReady(): boolean {
+    return this.groups.playerUsable && this.criticalCellsReady();
+  }
+  private criticalCellsReady(): boolean {
+    if (!this.critical.size) return false;
+    for (const id of this.critical) {
+      const cell = this.cells.get(id);
+      if (
+        this.pendingTransition?.changed.has(id) ||
+        !cell ||
+        !this.physicsReady(cell) ||
+        !this.cellGraphicsReady(cell)
+      )
+        return false;
+    }
+    return true;
+  }
+  trackNearCover(playing: boolean): void {
+    this.groups.trackNearCover(playing);
   }
   get lastCriticalPreparationAt(): number | undefined {
     let latest = this.groups.lastPlayerPreparationAt;
@@ -1481,9 +1491,11 @@ export class CellStreamer {
     }
     return latest;
   }
-  criticalBlockers() {
+  criticalBlockers(strict = true) {
     let blockingCells = 0,
-      blockingGroups = 0;
+      blockingGroups = 0,
+      uncoveredGroups = 0,
+      nearPendingGroups = 0;
     let oldest: PreparationBlocker | undefined;
     const add = (blocker: PreparationBlocker) => {
       if (!oldest || (blocker.requestedAt ?? Infinity) < (oldest.requestedAt ?? Infinity))
@@ -1514,13 +1526,17 @@ export class CellStreamer {
           (physics ? cell?.graphicsRequestedAt : cell?.physicsRequestedAt) ?? cell?.startedAt,
       });
     }
-    for (const blocker of this.groups.playerBlockers()) {
+    for (const blocker of this.groups.playerBlockers(strict)) {
       blockingGroups++;
+      if (!blocker.usable) uncoveredGroups++;
       add(blocker);
     }
+    for (const _ of this.groups.playerNearPending()) nearPendingGroups++;
     return {
       blockingCells,
       blockingGroups,
+      uncoveredGroups,
+      nearPendingGroups,
       oldestBlockerId: oldest?.id,
       oldestBlockerStage: oldest?.stage,
       oldestBlockerAgeMs:
@@ -1592,6 +1608,7 @@ export class CellStreamer {
       changedCellIds: this.transitionChangedCellIds,
       ready: this.ready,
       criticalReady: this.criticalReady,
+      movementReady: this.movementReady,
       backgroundReady: this.backgroundReady,
       parsedPhysicsCells: [...this.cells.values()].filter((cell) => cell.physicsLoaded).length,
       parsedCollisionBytes: [...this.cells.values()].reduce(

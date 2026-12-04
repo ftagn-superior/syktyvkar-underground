@@ -1,4 +1,5 @@
 import { distanceToBoundsXZ, type Bounds, type GraphicsLevel, type Vec3 } from '@su/contracts';
+import type { GroupLevelCause } from '../diagnostics/session-history';
 export const GRAPHICS_LOD_POLICY = Object.freeze({
   playerRadius: 60,
   promotePixels: 320,
@@ -6,6 +7,8 @@ export const GRAPHICS_LOD_POLICY = Object.freeze({
 });
 export const GRAPHICS_STREAMING_POLICY = Object.freeze({
   nearFrameMs: 3,
+  nearGateFrameMs: 6,
+  nearPauseFrameMs: 12,
   preloadMargin: 125,
   retainMargin: 250,
   releaseMs: 5000,
@@ -62,18 +65,14 @@ export function rayBoundsDistance(
   return enter;
 }
 export function graphicsLevel(
-  bounds: Bounds,
   projection: GraphicsProjection,
-  players: readonly Vec3[],
   previous?: GraphicsLevel,
-): GraphicsLevel {
-  if (
-    projection.pinned ||
-    players.some((p) => distanceToBoundsXZ(p, bounds) <= GRAPHICS_LOD_POLICY.playerRadius)
-  )
-    return 'near';
-  if (!projection.visible) return 'far';
-  if (projection.nearPlane || projection.pixels > GRAPHICS_LOD_POLICY.promotePixels) return 'near';
-  if (projection.pixels < GRAPHICS_LOD_POLICY.demotePixels) return 'far';
-  return previous ?? 'far';
+): { level: GraphicsLevel; cause: GroupLevelCause } {
+  if (!projection.visible) return { level: 'far', cause: 'invisible' };
+  if (projection.nearPlane) return { level: 'near', cause: 'near-plane' };
+  if (projection.pixels > GRAPHICS_LOD_POLICY.promotePixels)
+    return { level: 'near', cause: 'pixels-promote' };
+  if (projection.pixels < GRAPHICS_LOD_POLICY.demotePixels)
+    return { level: 'far', cause: 'pixels-demote' };
+  return { level: previous ?? 'far', cause: 'pixels-hold' };
 }

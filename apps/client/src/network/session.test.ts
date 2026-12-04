@@ -257,10 +257,10 @@ describe('static removal confirmation', () => {
 });
 
 describe('saved spawn resource preparation', () => {
-  async function joined() {
+  async function joined(strict = false) {
     const messages = new Map<string, (value: unknown) => void | Promise<void>>();
     const notice = vi.fn();
-    const instance = new GameSession(vi.fn(), notice);
+    const instance = new GameSession(vi.fn(), notice, strict);
     sessions.push(instance);
     const room = {
       sessionId: 'self',
@@ -298,6 +298,15 @@ describe('saved spawn resource preparation', () => {
       problem: undefined as string | undefined,
       backgroundProblem: undefined as string | undefined,
       criticalReady: false,
+      moveReady: undefined as boolean | undefined,
+      get movementReady() {
+        return this.moveReady ?? this.criticalReady;
+      },
+      nearProblem: undefined as string | undefined,
+      get preparationProblem() {
+        return this.problem ?? this.nearProblem;
+      },
+      trackNearCover: vi.fn(),
       criticalBlockers: vi.fn(() => ({
         blockingCells: 1,
         blockingGroups: 0,
@@ -429,8 +438,7 @@ describe('saved spawn resource preparation', () => {
     expect(v.instance.diagnosticHistory.snapshot().samples.failures['network.sample']).toBe(1);
   });
 
-  it('attributes the area pause and separates the resync response from the server tick gate', async () => {
-    const v = await joined();
+  function playing(v: Awaited<ReturnType<typeof joined>>) {
     const position = { x: 0, y: 1, z: 0 };
     Object.assign(v.room, {
       clock: {
@@ -447,17 +455,20 @@ describe('saved spawn resource preparation', () => {
       kind: 'player',
       revision: 1,
     });
+    const input = {
+      tickRate: v.instance.definition.simulation.tickRate,
+      pendingCount: 0,
+      lastProcessed: 0,
+      data: {},
+      send: vi.fn(),
+    };
     Object.assign(v.instance, {
+      state: 'playing',
+      lastPatchAt: performance.now(),
       preparationConfirmed: true,
-      simulation: { dispose: vi.fn() },
+      simulation: { dispose: vi.fn(), pose: () => position },
       physics: { ...physics(), getState: () => ({ position }), reconcile: vi.fn() },
-      input: {
-        tickRate: v.instance.definition.simulation.tickRate,
-        pendingCount: 0,
-        lastProcessed: 0,
-        data: {},
-        send: vi.fn(),
-      },
+      input,
       predictor: {
         sim: vi.fn(() => ({ reset: vi.fn(), dispose: vi.fn(), pose: () => position })),
         attach: vi.fn(),
@@ -466,11 +477,118 @@ describe('saved spawn resource preparation', () => {
         tick: () => 0,
       },
     });
+
+    return input;
+  }
+
+  it.each([false, true])('uses the selected gameplay gate with strict=%s', async (strict) => {
+    const v = await joined(strict);
+    playing(v);
+    v.streamer.moveReady = true;
+    v.streamer.backgroundProblem = 'near model failed with far cover';
+    v.frame();
+    expect(v.instance.state).toBe(strict ? 'waiting' : 'playing');
+    expect(v.instance.waitReason).toBe(strict ? 'streaming' : undefined);
+    expect(v.instance.criticalAreaProblem).toBeUndefined();
+    const pauses = v.instance.diagnosticHistory
+      .snapshot()
+      .events.records.filter((e) => e.name === 'prediction.pause');
+    expect(pauses).toHaveLength(Number(strict));
+    expect(v.room.send.mock.calls.filter(([name]) => name === 'resync')).toHaveLength(
+      Number(strict),
+    );
+    expect(v.room.send).not.toHaveBeenCalledWith('areaFailed', expect.anything());
+  });
+
+  it('uses strict readiness and reports covered near failures during a plan', async () => {
+    const v = await joined();
+    const plan = v.plan('spawn', 'default');
+    v.streamer.moveReady = true;
+    await v.messages.get('prepareArea')!(plan);
+    v.frame();
+    expect(v.instance.waitReason).toBe('area-plan');
+    expect(v.room.send).not.toHaveBeenCalledWith('areaReady', expect.anything());
+    v.streamer.nearProblem = 'covered near resource failed';
+    v.frame();
+    expect(v.room.send).toHaveBeenCalledWith(
+      'areaFailed',
+      expect.objectContaining({ prepareId: plan.prepareId }),
+    );
+    v.streamer.criticalReady = true;
+    v.streamer.nearProblem = undefined;
+    v.frame();
+    expect(v.room.send).toHaveBeenCalledWith(
+      'areaReady',
+      expect.objectContaining({ prepareId: plan.prepareId }),
+    );
+  });
+
+  it('prioritizes the layout plan over player readiness and reconnecting over the plan', async () => {
+    const v = await joined();
+    v.frame();
+    expect(v.instance.waitReason).toBe('player');
+    const started = v.instance.waitStartedAt;
+    await v.messages.get('prepareArea')!({ ...v.plan('layout', 'default'), reason: 'layout' });
+    v.frame();
+    expect(v.instance.waitReason).toBe('layout');
+    v.room.onDrop.mock.calls[0][0]();
+    v.frame();
+    expect(v.instance.waitReason).toBe('connection');
+    expect(v.instance.waitStartedAt).toBe(started);
+  });
+
+  it.each([
+    { trigger: 'pending-limit', pending: 32, history: 601, ack: 602, patch: 603 },
+    { trigger: 'history-age', pending: 3, history: 601, ack: 602, patch: 603 },
+    { trigger: 'ack-age', pending: 3, history: 0, ack: 602, patch: 603 },
+    { trigger: 'patch-age', pending: 0, history: 0, ack: 602, patch: 603 },
+  ])(
+    'records the stall trigger $trigger and preserves resync',
+    async ({ trigger, pending, history, ack, patch }) => {
+      const v = await joined();
+      const input = playing(v);
+      v.streamer.criticalReady = true;
+      const now = performance.now();
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(now);
+      try {
+        input.pendingCount = pending;
+        Object.assign(v.instance, { lastAckAt: now - ack, lastPatchAt: now - patch });
+        if (history) v.instance['history'].record(1, [], false, now - history);
+        v.frame();
+        expect(v.room.send).toHaveBeenCalledWith('resync');
+        expect(v.instance.waitReason).toBe('network');
+        expect(v.instance.diagnosticHistory.snapshot().events.records).toContainEqual(
+          expect.objectContaining({
+            name: 'prediction.pause',
+            fields: expect.objectContaining({
+              reason: 'ack-or-patch-stall',
+              trigger,
+              pendingInputs: pending,
+              inputLimit: 30,
+              historyAgeMs: history,
+              ackAgeMs: pending ? ack : 0,
+              patchAgeMs: patch,
+              frameDeltaMs: 16.667,
+              rttMs: 0,
+            }),
+          }),
+        );
+      } finally {
+        clock.mockRestore();
+      }
+    },
+  );
+
+  it('attributes the area pause and separates the resync response from the server tick gate', async () => {
+    const v = await joined();
+    playing(v);
     let now = performance.now() + 10;
     const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
     try {
       v.frame();
       expect(v.room.send).toHaveBeenCalledWith('resync');
+      expect(v.instance.waitReason).toBe('streaming');
+      const started = v.instance.waitStartedAt;
       expect(v.instance.diagnosticHistory.snapshot().events.records).toContainEqual(
         expect.objectContaining({
           name: 'prediction.pause',
@@ -485,6 +603,9 @@ describe('saved spawn resource preparation', () => {
       v.streamer.criticalReady = true;
       v.streamer.lastCriticalPreparationAt = now - 2;
       v.frame();
+      expect(v.instance.waitReason).toBe('network');
+      expect(v.instance.waitStartedAt).toBe(started);
+      expect(v.instance.waitMs).toBe(10);
       now += 15;
       await v.messages.get('resync')!({ serverTick: 2 });
       v.room.state.serverTick = 1;
@@ -497,11 +618,15 @@ describe('saved spawn resource preparation', () => {
       now += 5;
       v.room.state.serverTick = 2;
       v.frame();
+      expect(v.instance.waitReason).toBeUndefined();
+      expect(v.instance.waitStartedAt).toBeUndefined();
       expect(v.instance.diagnosticHistory.snapshot().events.records).toContainEqual(
         expect.objectContaining({
           name: 'prediction.pause',
           fields: expect.objectContaining({
             to: 'resumed',
+            waitReason: 'streaming',
+            blockedBy: 'network',
             prepareToResumeMs: 22,
             criticalReadyToResumeMs: 20,
             resyncRoundTripMs: 25,

@@ -1,4 +1,8 @@
-import { SessionHistory, type DiagnosticFields } from '../diagnostics/session-history';
+import {
+  SessionHistory,
+  type DiagnosticFields,
+  type WaitReason,
+} from '../diagnostics/session-history';
 import { Predict, type Room, type InputHandle, type SimReconciler } from '@colyseus/sdk';
 import {
   MoveInputSchema,
@@ -111,6 +115,9 @@ type PredictionPause = {
   atMs: number;
   frameId: number | null;
   reason: string;
+  fields: DiagnosticFields;
+  waitReason?: WaitReason;
+  blockedBy?: WaitReason;
   criticalReadyAt?: number;
   resyncSentAt?: number;
   resyncReceivedAt?: number;
@@ -147,6 +154,8 @@ export class GameSession {
   private nextPlanningCheckAt = 0;
   private diagnosticConnectionNumber = 0;
   private diagnosticPause?: PredictionPause;
+  private currentWaitReason?: WaitReason;
+  private currentWaitStartedAt?: number;
   accountId?: string;
   guestSkinId: AvatarSkinId = DEFAULT_AVATAR_SKIN;
   inventory: InventoryView = { slots: [] };
@@ -360,6 +369,7 @@ export class GameSession {
   constructor(
     private readonly onState: (state: ConnectionState, message?: string) => void,
     private readonly onNotice: (message: string) => void,
+    private readonly strictStreamingGate = false,
   ) {}
   private setState(state: ConnectionState, message?: string): void {
     this.diagnosticHistory.setPhase(state);
@@ -376,6 +386,7 @@ export class GameSession {
       this.chatRequest.cancel();
     }
     this.state = state;
+    if (state === 'reconnecting') this.trackWait('connection', performance.now());
     if (state !== 'playing') this.onControlInterruption?.();
     this.onState(state, message);
   }
@@ -654,6 +665,31 @@ export class GameSession {
   }
   get areaProblem(): string | undefined {
     return this.streamer?.problem ?? this.streamer?.backgroundProblem;
+  }
+  get waitReason(): WaitReason | undefined {
+    return this.currentWaitReason;
+  }
+  get waitStartedAt(): number | undefined {
+    return this.currentWaitStartedAt;
+  }
+  get waitMs(): number {
+    return this.currentWaitStartedAt === undefined
+      ? 0
+      : Math.max(0, performance.now() - this.currentWaitStartedAt);
+  }
+  get areaPlanActive(): boolean {
+    return !!this.plan;
+  }
+  private get usesStrictStreamingGate(): boolean {
+    return (
+      this.strictStreamingGate ||
+      this.areaPlanActive ||
+      this.state === 'preparing' ||
+      this.state === 'reconnecting'
+    );
+  }
+  areaBlockers() {
+    return this.streamer?.criticalBlockers(this.usesStrictStreamingGate);
   }
   /** Only a failure in the current critical area can block otherwise ready gameplay. */
   get criticalAreaProblem(): string | undefined {
@@ -955,6 +991,7 @@ export class GameSession {
     this.preparationConfirmed = false;
     this.plan = plan;
     this.prepareStartedAt = performance.now();
+    this.trackWait(this.waitCause(false, false, false), this.prepareStartedAt);
     this.planAcknowledged = undefined;
     this.streamer?.setPreparationArea(plan.position);
     const self = room.state.players?.get(room.sessionId);
@@ -1204,14 +1241,18 @@ export class GameSession {
   }
   private pausePrediction(reason = 'state-change', fields?: DiagnosticFields): void {
     if (this.simulation && !this.diagnosticPause) {
+      const context = { areaPlan: this.areaPlanActive || reason === 'area-prepare', ...fields };
       this.diagnosticPause = {
         atMs: performance.now(),
         frameId: this.diagnosticHistory.frameId,
         reason,
+        fields: context,
+        waitReason: this.waitReason,
+        blockedBy: this.waitReason,
       };
       this.diagnosticHistory.event(
         'prediction.pause',
-        { reason, ...fields },
+        { reason, ...context, waitReason: this.waitReason },
         this.diagnosticPause.atMs,
       );
     }
@@ -1220,6 +1261,29 @@ export class GameSession {
     this.history.clear();
     this.simulation?.dispose();
     this.simulation = undefined;
+  }
+  private waitCause(playerReady: boolean, streamingReady: boolean, networkReady: boolean) {
+    if (this.state === 'reconnecting') return 'connection';
+    if (this.plan && this.plan.reason !== 'layout') return 'area-plan';
+    if (
+      this.plan?.reason === 'layout' ||
+      this.layoutPredictionBlocked ||
+      this.publications.switching
+    )
+      return 'layout';
+    if (!playerReady) return 'player';
+    if (!streamingReady) return 'streaming';
+    if (!networkReady) return 'network';
+  }
+  private trackWait(reason: WaitReason | undefined, now: number): void {
+    this.currentWaitReason = reason;
+    if (reason) {
+      this.currentWaitStartedAt ??= now;
+      if (this.diagnosticPause) {
+        this.diagnosticPause.waitReason ??= reason;
+        this.diagnosticPause.blockedBy = reason;
+      }
+    } else this.currentWaitStartedAt = undefined;
   }
   /** Resource readiness is independent of when the browser next draws the scene. */
   private acknowledgeReadyArea(): void {
@@ -1286,7 +1350,10 @@ export class GameSession {
         pause.atMs,
         resumedAt,
         {
+          ...pause.fields,
           reason: pause.reason,
+          blockedBy: pause.blockedBy,
+          waitReason: pause.waitReason,
           to: 'resumed',
           preparedDuringPause: preparedAt === undefined ? undefined : preparedAt >= pause.atMs,
           prepareToResumeMs:
@@ -1352,13 +1419,26 @@ export class GameSession {
             : 0,
         );
         this.correctionCount++;
-        if (this.corrections.at(-1)! >= 0.05)
+        const correctionM = this.corrections.at(-1)!;
+        if (correctionM >= 0.05) {
+          let nearestPlayerM = Infinity;
+          if (correctionM > 1) {
+            for (const [id, player] of room.state.players)
+              if (id !== room.sessionId)
+                nearestPlayerM = Math.min(
+                  nearestPlayerM,
+                  Math.hypot(player.x - after.x, player.z - after.z),
+                );
+          }
           this.diagnosticHistory.event('prediction.correction', {
-            correctionM: this.corrections.at(-1)!,
+            correctionM,
+            nearestPlayerM:
+              correctionM > 1 && Number.isFinite(nearestPlayerM) ? nearestPlayerM : undefined,
             correctionCount: this.correctionCount,
             replaySteps: this.history.replaySteps,
             serverTick: room.state.serverTick,
           });
+        }
         if (this.corrections.length > 3600) this.corrections.shift();
         beforeCorrection = undefined;
       },
@@ -1371,6 +1451,78 @@ export class GameSession {
     this.lastAck = 0;
   }
   frame(
+    now: number,
+    delta: number,
+    command: MoveInput,
+  ): { entities: DisplayEntity[]; ownId?: string } {
+    const display = this.advanceFrame(now, delta, command);
+    const playing = this.state === 'playing' && !!this.simulation;
+    this.streamer?.trackNearCover(playing);
+    this.diagnosticHistory.movement(
+      this.waitReason,
+      this.areaPlanActive,
+      playing && this.animationMoving,
+    );
+    this.sampleNetwork(now);
+    return display;
+  }
+  private sampleNetwork(now: number): void {
+    if (!this.diagnosticHistory.sampleDue('network.sample', now)) return;
+    const sampledAtMs = performance.now();
+    this.diagnosticHistory.sampleSafely(
+      'network.sample',
+      () => {
+        const resources = this.resources?.counters(),
+          residency = this.streamer?.groupResidency?.(),
+          bytes = this.streamer?.residencyBytes();
+        return {
+          connectionNumber: this.diagnosticConnectionNumber,
+          rttMs: this.room?.clock?.smoothedRtt() ?? null,
+          ack: this.input?.lastProcessed ?? null,
+          pendingInputs: this.input?.pendingCount ?? null,
+          ackAgeMs: this.input ? now - this.lastAckAt : null,
+          patchAgeMs: this.room ? now - this.lastPatchAt : null,
+          serverTick: this.room?.state?.serverTick ?? null,
+          serverStepMs: this.room?.state?.stepMs ?? null,
+          predictionPauses: this.predictionPauses,
+          replaySteps: this.history.replaySteps,
+          correctionCount: this.correctionCount,
+          stalled: this.stalled,
+          waitingResync: this.waitingResync,
+          waitReason: this.waitReason ?? null,
+          waitMs: this.waitMs,
+          areaPlan: this.areaPlanActive,
+          storagePaused: this.persistencePaused,
+          inputEnabled: this.inputEnabled,
+          criticalReady: this.streamer?.criticalReady ?? null,
+          movementReady: this.streamer?.movementReady ?? null,
+          backgroundReady: this.streamer?.backgroundReady ?? null,
+          nearGroups: residency?.near ?? null,
+          farGroups: residency?.far ?? null,
+          streamingGeometryBytes: bytes?.geometryBytes,
+          streamingInstanceBufferBytes: bytes?.instanceBufferBytes,
+          streamingTextureBytes: bytes?.textureBytes,
+          streamingResidentBytes: bytes?.totalBytes,
+          streamingPeakBytes: bytes?.peakBytes,
+          streamingFarGeometryBytes: bytes?.farGeometryBytes,
+          planning: this.streamer?.planningCounters?.(),
+          mapVersion: this.info?.mapVersion ?? null,
+          layoutRevision: this.info?.layoutRevision ?? null,
+          cacheBytes: resources?.cacheBytes ?? null,
+          downloads: resources?.downloads ?? null,
+          cacheHits: resources?.cacheHits ?? null,
+          responseBodyBytes: resources?.responseBodyBytes ?? null,
+          integrityRetries: resources?.integrityRetries ?? null,
+          pendingDownloads: resources?.pending ?? null,
+          httpActive: resources?.httpActive ?? null,
+          ...this.resources?.queueSample(),
+          ...this.streamer?.preparationQueueSample(),
+        };
+      },
+      sampledAtMs,
+    );
+  }
+  private advanceFrame(
     now: number,
     delta: number,
     command: MoveInput,
@@ -1390,57 +1542,6 @@ export class GameSession {
                   ? 'warmup'
                   : 'included',
     );
-    if (this.diagnosticHistory.sampleDue('network.sample', now)) {
-      const sampledAtMs = performance.now();
-      this.diagnosticHistory.sampleSafely(
-        'network.sample',
-        () => {
-          const resources = this.resources?.counters(),
-            residency = this.streamer?.groupResidency?.(),
-            bytes = this.streamer?.residencyBytes();
-          return {
-            connectionNumber: this.diagnosticConnectionNumber,
-            rttMs: this.room?.clock?.smoothedRtt() ?? null,
-            ack: this.input?.lastProcessed ?? null,
-            pendingInputs: this.input?.pendingCount ?? null,
-            ackAgeMs: this.input ? now - this.lastAckAt : null,
-            patchAgeMs: this.room ? now - this.lastPatchAt : null,
-            serverTick: this.room?.state?.serverTick ?? null,
-            serverStepMs: this.room?.state?.stepMs ?? null,
-            predictionPauses: this.predictionPauses,
-            replaySteps: this.history.replaySteps,
-            correctionCount: this.correctionCount,
-            stalled: this.stalled,
-            waitingResync: this.waitingResync,
-            storagePaused: this.persistencePaused,
-            inputEnabled: this.inputEnabled,
-            criticalReady: this.streamer?.criticalReady ?? null,
-            backgroundReady: this.streamer?.backgroundReady ?? null,
-            nearGroups: residency?.near ?? null,
-            farGroups: residency?.far ?? null,
-            streamingGeometryBytes: bytes?.geometryBytes,
-            streamingInstanceBufferBytes: bytes?.instanceBufferBytes,
-            streamingTextureBytes: bytes?.textureBytes,
-            streamingResidentBytes: bytes?.totalBytes,
-            streamingPeakBytes: bytes?.peakBytes,
-            streamingFarGeometryBytes: bytes?.farGeometryBytes,
-            planning: this.streamer?.planningCounters?.(),
-            mapVersion: this.info?.mapVersion ?? null,
-            layoutRevision: this.info?.layoutRevision ?? null,
-            cacheBytes: resources?.cacheBytes ?? null,
-            downloads: resources?.downloads ?? null,
-            cacheHits: resources?.cacheHits ?? null,
-            responseBodyBytes: resources?.responseBodyBytes ?? null,
-            integrityRetries: resources?.integrityRetries ?? null,
-            pendingDownloads: resources?.pending ?? null,
-            httpActive: resources?.httpActive ?? null,
-            ...this.resources?.queueSample(),
-            ...this.streamer?.preparationQueueSample(),
-          };
-        },
-        sampledAtMs,
-      );
-    }
     // Capture the visible render clock independently of gameplay/preparation gates.
     // Diagnostic consumers must not accidentally omit a paused or discarded input frame.
     if (!document.hidden && Number.isFinite(delta) && delta > 0) {
@@ -1468,16 +1569,29 @@ export class GameSession {
       this.staticOperation.sendIfDue(now, (request) => room.send('placeStatic', request));
       this.removalOperation.sendIfDue(now, (request) => room.send('removeStatic', request));
     }
-    if (this.publications.switching && !this.livePublication)
+    if (this.publications.switching && !this.livePublication) {
+      this.trackWait(room ? this.waitCause(false, false, false) : undefined, now);
       return room ? this.authoritativeDisplay() : { entities: this.preview() };
+    }
     this.updateLayoutPredictionGate();
     const planningStarted = performance.now();
     this.planArea();
     this.diagnosticHistory.addPlanning(performance.now() - planningStarted, true);
-    this.streamer?.pumpFrame(delta, this.diagnosticPause?.reason === 'area-not-ready');
-    if (!room?.state?.worldEpoch || !this.streamer) return { entities: this.preview() };
+    this.streamer?.pumpFrame(
+      delta,
+      this.state === 'preparing' ||
+        this.state === 'reconnecting' ||
+        this.waitReason === 'streaming',
+    );
+    if (!room?.state?.worldEpoch || !this.streamer) {
+      this.trackWait(
+        room || this.state === 'reconnecting' ? this.waitCause(false, false, false) : undefined,
+        now,
+      );
+      return { entities: this.preview() };
+    }
     const selfNow = room.state.players?.get(room.sessionId);
-    if (this.plan && this.streamer.problem && this.planFailed !== this.plan.prepareId) {
+    if (this.plan && this.streamer.preparationProblem && this.planFailed !== this.plan.prepareId) {
       this.planFailed = this.plan.prepareId;
       room.send('areaFailed', {
         prepareId: this.plan.prepareId,
@@ -1492,7 +1606,9 @@ export class GameSession {
       selfNow && this.preparationConfirmed && !this.layoutPredictionBlocked && !this.plan;
     const pause =
       this.diagnosticPause?.reason === 'area-not-ready' ? this.diagnosticPause : undefined;
-    const criticalReady = (predictionAllowed || pause) && this.streamer.criticalReady;
+    const strictGate = this.usesStrictStreamingGate;
+    const streamingReady = strictGate ? this.streamer.criticalReady : this.streamer.movementReady;
+    const criticalReady = (predictionAllowed || pause) && streamingReady;
     const revisionReady =
       this.resumeRevision === undefined ||
       (selfNow !== undefined && selfNow.revision >= this.resumeRevision);
@@ -1500,6 +1616,15 @@ export class GameSession {
       !this.waitingResync ||
       (this.resyncTick !== undefined && room.state.serverTick >= this.resyncTick);
     const ready = predictionAllowed && criticalReady && revisionReady && resyncReady;
+    const waitReason =
+      !ready || this.state === 'reconnecting'
+        ? this.waitCause(
+            !!selfNow && this.preparationConfirmed,
+            streamingReady,
+            revisionReady && resyncReady,
+          )
+        : undefined;
+    this.trackWait(waitReason, now);
     if (pause) {
       if (criticalReady) pause.criticalReadyAt ??= performance.now();
       else pause.criticalReadyAt = undefined;
@@ -1509,32 +1634,16 @@ export class GameSession {
     if (!ready || this.state === 'reconnecting') {
       if (this.simulation) {
         this.waitingTarget = { ...this.physics!.getState().position };
-        const blockedBy =
-          this.state === 'reconnecting'
-            ? 'connection'
-            : !selfNow
-              ? 'player'
-              : !this.preparationConfirmed
-                ? 'area-confirmation'
-                : this.layoutPredictionBlocked
-                  ? 'layout'
-                  : this.plan
-                    ? 'area-plan'
-                    : !criticalReady
-                      ? 'streaming'
-                      : !revisionReady
-                        ? 'revision'
-                        : this.resyncTick === undefined
-                          ? 'resync-response'
-                          : 'resync-tick';
-        this.pausePrediction('area-not-ready', { blockedBy, ...this.streamer.criticalBlockers() });
+        this.pausePrediction('area-not-ready', {
+          blockedBy: waitReason,
+          ...this.streamer.criticalBlockers(strictGate),
+        });
         this.predictionPauses++;
         this.waitingResync = true;
         this.resyncTick = undefined;
         if (this.diagnosticPause?.reason === 'area-not-ready') {
           this.diagnosticPause.resyncSentAt = performance.now();
-          if (criticalReady || (!predictionAllowed && this.streamer.criticalReady))
-            this.diagnosticPause.criticalReadyAt = this.diagnosticPause.atMs;
+          if (streamingReady) this.diagnosticPause.criticalReadyAt = this.diagnosticPause.atMs;
         }
         room.send('resync');
       }
@@ -1592,21 +1701,40 @@ export class GameSession {
       MAX_INPUT_QUEUE,
       (this.definition.simulation.tickRate * MAX_PREDICTION_MS) / 1000,
     );
-    const stalled =
-      this.input.pendingCount >= inputLimit ||
-      this.history.maxAgeMs(now) > MAX_PREDICTION_MS ||
-      (this.input.pendingCount > 0 && now - this.lastAckAt > MAX_PREDICTION_MS) ||
-      now - this.lastPatchAt > MAX_PREDICTION_MS;
-    if (stalled && !this.stalled && this.state === 'playing') {
+    const pendingInputs = this.input.pendingCount;
+    const historyAgeMs = this.history.maxAgeMs(now);
+    const ackAgeMs = now - this.lastAckAt;
+    const patchAgeMs = now - this.lastPatchAt;
+    const trigger =
+      pendingInputs >= inputLimit
+        ? 'pending-limit'
+        : historyAgeMs > MAX_PREDICTION_MS
+          ? 'history-age'
+          : pendingInputs > 0 && ackAgeMs > MAX_PREDICTION_MS
+            ? 'ack-age'
+            : patchAgeMs > MAX_PREDICTION_MS
+              ? 'patch-age'
+              : undefined;
+    if (trigger && !this.stalled && this.state === 'playing') {
       this.stalled = true;
       this.onControlInterruption?.();
-      this.pausePrediction('ack-or-patch-stall');
+      this.trackWait('network', now);
+      this.pausePrediction('ack-or-patch-stall', {
+        trigger,
+        pendingInputs,
+        inputLimit,
+        historyAgeMs,
+        ackAgeMs,
+        patchAgeMs,
+        frameDeltaMs: delta * 1000,
+        rttMs: room.clock?.smoothedRtt() ?? null,
+      });
       this.waitingResync = true;
       this.resyncTick = undefined;
       room.send('resync');
       return this.authoritativeDisplay();
     }
-    if (!stalled && !this.waitingResync && this.state === 'playing') this.stalled = false;
+    if (!trigger && !this.waitingResync && this.state === 'playing') this.stalled = false;
     const steps =
       this.inputEnabled && !this.persistencePaused ? Math.min(this.predictor.tick(now), 5) : 0;
     if (
@@ -1673,11 +1801,6 @@ export class GameSession {
   get gameplayInputEnabled(): boolean {
     return (
       this.state === 'playing' && this.inputEnabled && !this.stalled && !this.persistencePaused
-    );
-  }
-  get layoutUpdating() {
-    return (
-      this.publications.switching || this.layoutPredictionBlocked || this.plan?.reason === 'layout'
     );
   }
   /** Eyes follow the collision controller, never the SDK's decorative correction offset. */
@@ -1997,13 +2120,21 @@ export class GameSession {
         'prediction.pause',
         pause.atMs,
         ended,
-        { reason: pause.reason, to: 'cleanup', ...resyncFields(pause) },
+        {
+          ...pause.fields,
+          reason: pause.reason,
+          blockedBy: pause.blockedBy,
+          waitReason: pause.waitReason,
+          to: 'cleanup',
+          ...resyncFields(pause),
+        },
         'async-elapsed',
         pause.frameId,
         true,
       );
       this.diagnosticPause = undefined;
     }
+    this.trackWait(undefined, performance.now());
     this.forgetCommandCatalog();
     this.worldSounds.clear();
     this.pendingSpawnSound = false;
@@ -2041,6 +2172,7 @@ export class GameSession {
     this.room = undefined;
     this.preparationConfirmed = false;
     this.physics?.clear();
+    this.streamer?.trackNearCover(false);
     if (this.visualArea)
       this.streamer?.setPreview(this.visualArea.center, this.visualArea.drawRadius);
     this.plan = undefined;
@@ -2131,6 +2263,9 @@ export class GameSession {
       pendingInputs: this.input?.pendingCount ?? 0,
       lastAck: this.input?.lastProcessed ?? 0,
       stalled: this.stalled,
+      streamingGate: this.strictStreamingGate ? 'strict' : 'movement',
+      waitReason: this.waitReason,
+      waitMs: this.waitMs,
       areaWaiting: this.areaWaiting || !!this.plan,
       areaProblem: this.areaProblem,
       waitingTarget: this.waitingTarget,

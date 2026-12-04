@@ -13,6 +13,7 @@ import { GraphicsCoverage, type GroupCoverage } from './coverage';
 import type {
   DiagnosticFields,
   DiagnosticSpan,
+  GroupLevelCause,
   PlanningCounts,
   PlanningReason,
   SessionHistory,
@@ -47,6 +48,7 @@ export interface FarGroupView {
 type GroupPreparationRequest = PreparationRequest & {
   gateWaitMs?: number;
   preemptionReported?: boolean;
+  levelCause?: GroupLevelCause;
 };
 type Prepared = {
   group: GraphicsGroup;
@@ -62,6 +64,7 @@ type State = {
   group: GraphicsGroup;
   selection: GroupSelection;
   wanted?: GraphicsLevel;
+  levelCause?: GroupLevelCause;
   current?: Prepared;
   pending?: Prepared;
   activation?: NearActivation;
@@ -78,6 +81,7 @@ type GroupSelection = {
   pinned: boolean;
   wanted: boolean;
   level: GraphicsLevel | undefined;
+  cause: GroupLevelCause;
 };
 
 function held(state: State | undefined): boolean {
@@ -89,32 +93,38 @@ function held(state: State | undefined): boolean {
   );
 }
 
+function usable(current: Prepared | undefined): boolean {
+  return !!current && (current.level === 'near' || current.far?.active !== false);
+}
+
 function evaluateGroup(
-  group: GraphicsGroup,
   coverage: GroupCoverage,
   pinnedByPlayer: boolean,
   pinnedByEditor: boolean,
   previous?: State,
 ): GroupSelection {
-  const pinned = coverage.cameraPinned || pinnedByPlayer || pinnedByEditor;
+  const pin = pinnedByPlayer
+    ? 'player-pin'
+    : coverage.cameraPinned
+      ? 'camera-pin'
+      : pinnedByEditor
+        ? 'editor-pin'
+        : undefined;
+  const pinned = !!pin;
   const wanted = pinned || coverage.preload || (coverage.retain && held(previous));
-  const level = !wanted
-    ? undefined
-    : pinned
-      ? 'near'
-      : graphicsLevel(
-          group.bounds,
-          coverage.projection!,
-          [],
-          previous?.wanted ?? previous?.current?.level,
-        );
+  const choice: Pick<GroupSelection, 'level' | 'cause'> = !wanted
+    ? { level: undefined, cause: 'unwanted' }
+    : pin
+      ? { level: 'near', cause: pin }
+      : graphicsLevel(coverage.projection!, previous?.wanted ?? previous?.current?.level);
   return {
     visible: coverage.visible,
     preload: coverage.preload,
     retained: coverage.retain,
     pinned,
     wanted,
-    level,
+    level: choice.level,
+    cause: choice.cause,
   };
 }
 type NearEntry = {
@@ -128,7 +138,7 @@ type NearActivation = {
   prepared: Prepared;
   retained: NearEntry[];
   hidden: boolean;
-  rollback?: PreparationAbortReason;
+  rollback?: PreparationAbortReason | 'attach-failed';
   attachStartedAt?: number;
   attachMs: number;
   slices: number;
@@ -195,6 +205,14 @@ export class GroupGraphics {
   private states = new Map<string, State>();
   private players: Vec3[] = [];
   private playerPins = new Set<string>();
+  private readonly nearCover = new Map<
+    string,
+    {
+      startedAt: number;
+      frameId: number | null;
+      requestedAgeMs?: number;
+    }
+  >();
   private readonly gateSinceWithoutState = new Map<string, number>();
   private readonly groupsByCell = new Map<string, string[]>();
   private readonly groupsById = new Map<string, GraphicsGroup>();
@@ -212,9 +230,10 @@ export class GroupGraphics {
   // Owner-cell definitions are immutable after loading. Asset versions are compared separately.
   private readonly nearSignatures = new WeakMap<BuildingInstance, string>();
   private readonly activePreparations = new Set<PreparationRequest>();
+  private readonly levelChanges: NonNullable<PlanningCounts['levelChanges']> = {};
   private readonly preparationSlots = new Map<
     AbortController,
-    { state: State; startedAt: number }
+    { state: State; startedAt: number; request?: GroupPreparationRequest }
   >();
   peakSwapMs = 0;
   peakPreparationMs = 0;
@@ -282,16 +301,83 @@ export class GroupGraphics {
     return this.preparationSlots.size;
   }
   get playerReady() {
-    return (
-      !this.enabled ||
-      [...this.playerPins].every((id) => {
-        const s = this.states.get(id);
-        return s?.current?.level === 'near' && !s.error;
-      })
-    );
+    if (!this.enabled) return true;
+    for (const id of this.playerPins) {
+      const state = this.states.get(id);
+      if (state?.current?.level !== 'near' || state.error) return false;
+    }
+    return true;
+  }
+  get playerUsable(): boolean {
+    if (!this.enabled) return true;
+    for (const id of this.playerPins) if (!usable(this.states.get(id)?.current)) return false;
+    return true;
   }
   get playerProblem() {
-    return [...this.playerPins].map((id) => this.states.get(id)?.error).find(Boolean);
+    return this.pinnedProblem(false);
+  }
+  get playerNearProblem() {
+    return this.pinnedProblem(true);
+  }
+  private pinnedProblem(hasCover: boolean): string | undefined {
+    for (const id of this.playerPins) {
+      const state = this.states.get(id);
+      if (state?.error && usable(state.current) === hasCover) return state.error;
+    }
+  }
+  *playerNearPending(): IterableIterator<string> {
+    if (!this.enabled) return;
+    for (const id of this.playerPins) {
+      const current = this.states.get(id)?.current;
+      if (current?.level === 'far' && usable(current)) yield id;
+    }
+  }
+  trackNearCover(playing: boolean): void {
+    const history = this.diagnosticHistory;
+    if (!history) return;
+    let now: number | undefined;
+    for (const [id, cover] of this.nearCover) {
+      const state = this.states.get(id);
+      const ended = !this.playerPins.has(id)
+        ? 'unpinned'
+        : state?.current?.level === 'near'
+          ? 'near'
+          : state?.error
+            ? 'error'
+            : !playing || !usable(state?.current)
+              ? 'stopped'
+              : undefined;
+      if (!ended) continue;
+      history.measure(
+        'area.near-cover',
+        cover.startedAt,
+        (now ??= this.clock()),
+        {
+          scopeId: this.diagnosticScope,
+          groupId: id,
+          ended,
+          requestedAgeMs: cover.requestedAgeMs,
+        },
+        'async-elapsed',
+        cover.frameId,
+        true,
+      );
+      this.nearCover.delete(id);
+    }
+    if (!playing) return;
+    for (const id of this.playerNearPending()) {
+      const state = this.states.get(id)!;
+      if (state.error || this.nearCover.has(id)) continue;
+      const startedAt = (now ??= this.clock());
+      this.nearCover.set(id, {
+        startedAt,
+        frameId: history.frameId,
+        requestedAgeMs:
+          state.requestedAt === undefined
+            ? undefined
+            : Math.max(0, (state.gateSince ?? startedAt) - state.requestedAt),
+      });
+    }
   }
   get lastPlayerPreparationAt(): number | undefined {
     let latest: number | undefined;
@@ -301,11 +387,12 @@ export class GroupGraphics {
     }
     return latest;
   }
-  *playerBlockers(): Iterable<PreparationBlocker> {
+  *playerBlockers(strict = true): Iterable<PreparationBlocker & { usable: boolean }> {
     if (!this.enabled) return;
     for (const id of this.playerPins) {
       const state = this.states.get(id);
-      if (state?.current?.level === 'near' && !state.error) continue;
+      const covered = usable(state?.current);
+      if (strict ? state?.current?.level === 'near' && !state.error : covered) continue;
       const stage = state?.error
         ? 'error'
         : state?.activation
@@ -319,7 +406,7 @@ export class GroupGraphics {
               : state?.controller
                 ? 'preparing'
                 : 'slot-wait';
-      yield { id, stage, requestedAt: state?.requestedAt };
+      yield { id, stage, requestedAt: state?.requestedAt, usable: covered };
     }
   }
   get canAdopt(): boolean {
@@ -395,13 +482,12 @@ export class GroupGraphics {
     const id = group.groupId;
     let s = this.states.get(id);
     const selection = evaluateGroup(
-      group,
       this.cameraCoverage.group(id),
       this.playerPins.has(id),
       editor?.has(id) ?? false,
       s,
     );
-    const { wanted, level } = selection;
+    const { wanted, level, cause } = selection;
     if (!s) {
       if (!wanted) return;
       s = { group, selection, gateSince: this.gateSinceWithoutState.get(id) };
@@ -413,8 +499,14 @@ export class GroupGraphics {
       const wasHeld = held(s);
       const reason = level ? 'level-changed' : 'unwanted';
       s.wanted = level;
+      s.levelCause = cause;
+      this.levelChanges[cause] = (this.levelChanges[cause] ?? 0) + 1;
       if (this.diagnosticHistory)
         s.requestedAt = level && s.current?.level !== level ? this.clock() : undefined;
+      if (s.controller && !s.controller.signal.aborted && reason === 'level-changed') {
+        const request = this.preparationSlots.get(s.controller)?.request;
+        if (request) request.levelCause = cause;
+      }
       abortPreparation(s.controller, reason, this.clock);
       this.cancelPrepared(s.pending, reason);
       s.pending = undefined;
@@ -532,7 +624,6 @@ export class GroupGraphics {
     const controller = new AbortController();
     s.controller = controller;
     const started = this.clock();
-    this.preparationSlots.set(controller, { state: s, startedAt: started });
     const generation = this.generation,
       context = this.context,
       level = s.wanted!;
@@ -546,6 +637,7 @@ export class GroupGraphics {
           gateWaitMs: s.gateSince === undefined ? undefined : started - s.gateSince,
         }
       : undefined;
+    this.preparationSlots.set(controller, { state: s, startedAt: started, request });
     void this.prepare(context, s.group, level, controller.signal, request)
       .then((p) => {
         if (controller.signal.aborted || !live() || s.wanted !== level)
@@ -619,6 +711,7 @@ export class GroupGraphics {
             gateWaitMs: request.gateWaitMs,
             ...trace?.finish(ended),
             ...cancelled,
+            levelCause: cancelled?.abortReason === 'level-changed' ? request.levelCause : undefined,
             ...(failureCode === 'SHARED_ABORT' && !cancelled
               ? { abortReason: 'shared-abort', wastedMs: ended - started }
               : undefined),
@@ -869,6 +962,8 @@ export class GroupGraphics {
     work?: ReconcileWork,
   ): T {
     if (!this.diagnosticHistory) return action();
+    const nearCommit =
+      name === 'group.reconcile' && fields.stage === 'commit' && fields.to === 'near';
     const started = this.clock(),
       frameId = this.diagnosticHistory.frameId;
     let ok = false;
@@ -911,6 +1006,7 @@ export class GroupGraphics {
           { ...fields, ok },
           'sync-elapsed',
           frameId,
+          nearCommit,
         );
     }
   }
@@ -957,6 +1053,15 @@ export class GroupGraphics {
     let phase = rollback ? 'rollback' : 'attach';
     let rollbackReason: string | undefined = rollback;
     let ok = false;
+    let commitAt: number | undefined;
+    let operationMaxMs = 0;
+    let budgetOverrunMs = 0;
+    const recordOperation = (start: number) => {
+      if (!this.diagnosticHistory) return;
+      const end = this.clock();
+      operationMaxMs = Math.max(operationMaxMs, end - start);
+      budgetOverrunMs = Math.max(budgetOverrunMs, end - deadline);
+    };
     try {
       if (rollback && retained.length) {
         this.observe(
@@ -965,10 +1070,15 @@ export class GroupGraphics {
           stages,
           () => {
             this.measureNearWork(work, 'nearReleaseMs', () => {
-              while (retained.length && this.clock() < deadline) {
-                this.graphics.releaseStatic(retained.at(-1)!.instance.entityId);
-                retained.pop();
-                if (work) work.released++;
+              let operationAt: number;
+              while (retained.length && (operationAt = this.clock()) < deadline) {
+                try {
+                  this.graphics.releaseStatic(retained.at(-1)!.instance.entityId);
+                  retained.pop();
+                  if (work) work.released++;
+                } finally {
+                  recordOperation(operationAt);
+                }
               }
             });
           },
@@ -981,17 +1091,25 @@ export class GroupGraphics {
             { ...details, stage: phase },
             stages,
             () => {
-              while (retained.length < prepared.members.length && this.clock() < deadline) {
-                const instance = prepared.members[retained.length];
-                const entry = this.measureNearWork(work, 'signatureMs', () => {
-                  if (this.near.has(instance.entityId))
-                    throw new Error(`Conflicting near group owner: ${instance.entityId}`);
-                  if (work) work.nearMembers++;
-                  return this.nearEntry(prepared, instance);
-                });
-                this.retainNear(entry, work, hidden);
-                retained.push(entry);
-                if (work) work.retained++;
+              let operationAt: number;
+              while (
+                retained.length < prepared.members.length &&
+                (operationAt = this.clock()) < deadline
+              ) {
+                try {
+                  const instance = prepared.members[retained.length];
+                  const entry = this.measureNearWork(work, 'signatureMs', () => {
+                    if (this.near.has(instance.entityId))
+                      throw new Error(`Conflicting near group owner: ${instance.entityId}`);
+                    if (work) work.nearMembers++;
+                    return this.nearEntry(prepared, instance);
+                  });
+                  this.retainNear(entry, work, hidden);
+                  retained.push(entry);
+                  if (work) work.retained++;
+                } finally {
+                  recordOperation(operationAt);
+                }
               }
             },
             work,
@@ -1002,39 +1120,53 @@ export class GroupGraphics {
         }
       }
 
-      if (rollback && !retained.length && this.clock() < deadline) {
+      const operationAt = this.clock();
+      if (rollback && !retained.length && operationAt < deadline) {
         s.activation = undefined;
         this.markDirty(s.group.groupId, 'rollback');
-        this.observe('group.release', details, stages, () => prepared.release());
+        try {
+          this.observe('group.release', details, stages, () => prepared.release());
+        } finally {
+          recordOperation(operationAt);
+        }
       } else if (
         !rollback &&
         retained.length === prepared.members.length &&
-        this.clock() < deadline
+        operationAt < deadline
       ) {
         phase = 'commit';
+        commitAt = operationAt;
         this.observe('group.reconcile', { ...details, stage: phase }, stages, () => {
           if (hidden)
             this.graphics.revealStatics!(retained.map(({ instance }) => instance.entityId));
           for (const entry of retained) this.insertNear(entry);
           s.current = prepared;
           s.activation = undefined;
+          this.diagnosticHistory?.countNearCommit();
+          this.observe('group.release', details, stages, () => old?.release());
         });
-        this.observe('group.release', details, stages, () => old?.release());
       }
       ok = true;
     } catch (error) {
-      if (!s.activation) throw error;
-      rollbackReason ??= 'attach-failed';
-      const rollbackStarted = this.clock();
-      const failure = rollbackOnError(error, () =>
-        this.observe('group.reconcile', { ...details, stage: 'rollback' }, stages, () =>
-          this.discardActivation(s),
-        ),
-      );
-      if (!rollback) activation.rollbackMs += this.clock() - rollbackStarted;
-      s.error = String(failure);
-      throw failure;
+      if (phase === 'attach') {
+        activation.rollback = rollbackReason = 'attach-failed';
+      } else if (phase === 'commit' && s.activation) {
+        // A failed reveal must be undone atomically while the former far view still covers it.
+        rollbackReason = 'attach-failed';
+        const rollbackStarted = this.clock();
+        try {
+          this.discardActivation(s);
+        } catch (failure) {
+          throw new AggregateError([error, failure], 'Unable to roll back near reveal', {
+            cause: error,
+          });
+        } finally {
+          activation.rollbackMs += this.clock() - rollbackStarted;
+        }
+      } else throw error;
+      s.error = String(error);
     } finally {
+      if (commitAt !== undefined) recordOperation(commitAt);
       const ended = this.clock();
       if (rollback) activation.rollbackMs += ended - started;
       this.peakSwapMs = Math.max(this.peakSwapMs, ended - started);
@@ -1047,6 +1179,7 @@ export class GroupGraphics {
         !s.activation ||
         !ok ||
         pauseSync ||
+        budgetOverrunMs >= 1 ||
         Number(stages.reconcileMs ?? 0) >= RECONCILE_EVENT_MIN_MS ||
         Number(stages.retainOpMaxMs ?? 0) > GRAPHICS_STREAMING_POLICY.nearFrameMs
       )
@@ -1072,7 +1205,8 @@ export class GroupGraphics {
                 : undefined,
             attached: retained.length,
             remaining: rollback ? retained.length : prepared.members.length - retained.length,
-            budgetOverrunMs: pauseSync ? undefined : Math.max(0, ended - deadline),
+            budgetOverrunMs,
+            operationMaxMs,
             ok,
           },
           'sync-elapsed',
@@ -1104,6 +1238,11 @@ export class GroupGraphics {
   pump(deadline: number, areaNotReadyPause = false) {
     if (!this.enabled) return;
     const now = this.clock();
+    const gateDeadline =
+      now +
+      (areaNotReadyPause
+        ? GRAPHICS_STREAMING_POLICY.nearPauseFrameMs
+        : GRAPHICS_STREAMING_POLICY.nearGateFrameMs);
     const work = [];
     for (const [id, s] of this.states) {
       if (
@@ -1119,10 +1258,13 @@ export class GroupGraphics {
     }
     work.sort((a, b) => a.priority - b.priority);
     for (const { id, s, near, gating } of work) {
-      const pauseSync = gating && areaNotReadyPause;
-      if (!pauseSync && this.clock() >= deadline) break;
+      const workDeadline = gating ? gateDeadline : deadline;
+      if (this.clock() >= workDeadline) {
+        if (gating) continue;
+        break;
+      }
       if (near) {
-        this.advanceNear(s, pauseSync ? Infinity : deadline, gating, pauseSync);
+        this.advanceNear(s, workDeadline, gating, gating && areaNotReadyPause);
         continue;
       }
       const started = this.clock();
@@ -1135,6 +1277,7 @@ export class GroupGraphics {
         to: s.pending?.level ?? null,
         stage: s.pending ? 'commit' : 'release',
         tier: request?.tier,
+        levelCause: from === 'near' && s.pending?.level === 'far' ? s.levelCause : undefined,
         preparedToAttachMs: s.pending ? started - s.pending.preparedAt : undefined,
       };
       const stages: DiagnosticFields = {};
@@ -1223,7 +1366,6 @@ export class GroupGraphics {
     const work = groups.flatMap((group) => {
       const old = this.states.get(group.groupId);
       const selection = evaluateGroup(
-        group,
         coverage.group(group.groupId),
         playerPins.has(group.groupId),
         editor?.has(group.groupId) ?? false,
@@ -1240,6 +1382,7 @@ export class GroupGraphics {
         group,
         selection,
         wanted: level,
+        levelCause: selection.cause,
         releaseAt,
         pending: undefined,
         activation: undefined,
@@ -1483,7 +1626,11 @@ export class GroupGraphics {
     });
   }
   planningCounters(): Readonly<PlanningCounts> {
-    return { ...this.planning, reasons: { ...this.planning.reasons } };
+    return {
+      ...this.planning,
+      reasons: { ...this.planning.reasons },
+      levelChanges: { ...this.levelChanges },
+    };
   }
   /** Full reference evaluation using the published camera revision and the old margin tests. */
   debugSelectionMismatches(): string[] {
@@ -1521,13 +1668,7 @@ export class GroupGraphics {
       };
       const cached = this.cameraCoverage.group(id);
       const state = this.states.get(id);
-      const expected = evaluateGroup(
-        group,
-        reference,
-        players.has(id),
-        editor?.has(id) ?? false,
-        state,
-      );
+      const expected = evaluateGroup(reference, players.has(id), editor?.has(id) ?? false, state);
       if (
         reference.visible !== cached.visible ||
         reference.preload !== cached.preload ||
@@ -1547,6 +1688,7 @@ export class GroupGraphics {
     return mismatches;
   }
   dispose() {
+    this.trackNearCover(false);
     this.generation++;
     const failures: unknown[] = [];
     const release = (action: () => void) => {

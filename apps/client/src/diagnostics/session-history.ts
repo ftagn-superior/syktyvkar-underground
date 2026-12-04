@@ -28,6 +28,27 @@ export const HUD_REASONS = [
   'invalid-interval',
 ] as const;
 export type HudReason = (typeof HUD_REASONS)[number];
+const WAIT_REASONS = [
+  'connection',
+  'area-plan',
+  'layout',
+  'player',
+  'streaming',
+  'network',
+] as const;
+export type WaitReason = (typeof WAIT_REASONS)[number];
+export const GROUP_LEVEL_CAUSES = [
+  'player-pin',
+  'camera-pin',
+  'editor-pin',
+  'invisible',
+  'near-plane',
+  'pixels-promote',
+  'pixels-demote',
+  'pixels-hold',
+  'unwanted',
+] as const;
+export type GroupLevelCause = (typeof GROUP_LEVEL_CAUSES)[number];
 const FIELD_NAMES = [
   'reason',
   'code',
@@ -63,17 +84,23 @@ const FIELD_NAMES = [
   'ackAgeMs',
   'patchAgeMs',
   'pendingInputs',
+  'inputLimit',
+  'historyAgeMs',
+  'frameDeltaMs',
+  'trigger',
   'serverTick',
   'serverStepMs',
   'predictionPauses',
   'replaySteps',
   'correctionCount',
   'correctionM',
+  'nearestPlayerM',
   'stalled',
   'waitingResync',
   'storagePaused',
   'inputEnabled',
   'criticalReady',
+  'movementReady',
   'backgroundReady',
   'connectionNumber',
   'hour',
@@ -105,6 +132,7 @@ const FIELD_NAMES = [
   'warmMs',
   'sharedWaitMs',
   'abortReason',
+  'levelCause',
   'rollbackReason',
   'wastedMs',
   'rollbackMs',
@@ -115,10 +143,21 @@ const FIELD_NAMES = [
   'handoffComplete',
   'blockingCells',
   'blockingGroups',
+  'uncoveredGroups',
+  'nearPendingGroups',
   'oldestBlockerId',
   'oldestBlockerStage',
   'oldestBlockerAgeMs',
   'blockedBy',
+  'waitReason',
+  'waitMs',
+  'areaPlan',
+  'ended',
+  'requestedAgeMs',
+  'kind',
+  'shownAfterMs',
+  'visibleMs',
+  'suppressed',
   'resyncRoundTripMs',
   'resyncTickWaitMs',
   'resyncAfterReadyMs',
@@ -128,6 +167,7 @@ const FIELD_NAMES = [
   'reconcileMs',
   'reconcileCount',
   'retainOpMaxMs',
+  'operationMaxMs',
   'retainAsset1',
   'retainAsset1Ms',
   'retainAsset2',
@@ -227,6 +267,7 @@ const PLANNING_TOTALS = [
 ] as const;
 export type PlanningCounts = Record<(typeof PLANNING_TOTALS)[number], number> & {
   reasons: Partial<Record<PlanningReason, number>>;
+  levelChanges?: Partial<Record<GroupLevelCause, number>>;
 };
 export type DiagnosticFields = Partial<
   Record<(typeof FIELD_NAMES)[number], string | number | boolean | null>
@@ -257,6 +298,8 @@ export type DiagnosticSpan =
   | 'group.adopt'
   | 'prediction.pause'
   | 'area.prepare'
+  | 'area.near-cover'
+  | 'area.banner'
   | 'render.effect'
   | 'shadow.warm';
 type Observation = {
@@ -306,6 +349,10 @@ const FRAME_COLUMNS = [
   'shownRadius',
   'readyRadius',
   'reconcileGateElapsedMs',
+  'waitReason',
+  'areaPlan',
+  'moving',
+  'nearCommits',
 ] as const;
 type PlanningFrameCount =
   'selectionPasses' | 'groupEvaluations' | 'coverageBuilds' | 'coverageRevisionSteps';
@@ -433,12 +480,21 @@ export class SessionHistory {
           const value = planning.reasons?.[key];
           if (isCount(value)) reasons[key] = value;
         }
+        let levelChanges: PlanningCounts['levelChanges'];
+        if (planning.levelChanges) {
+          levelChanges = {};
+          for (const key of GROUP_LEVEL_CAUSES) {
+            const value = planning.levelChanges[key];
+            if (isCount(value)) levelChanges[key] = value;
+          }
+        }
         selected.planning = {
           ...(Object.fromEntries(PLANNING_TOTALS.map((key) => [key, planning[key]])) as Omit<
             PlanningCounts,
-            'reasons'
+            'reasons' | 'levelChanges'
           >),
           reasons,
+          ...(levelChanges && { levelChanges }),
         };
       }
     }
@@ -487,6 +543,7 @@ export class SessionHistory {
     row[offset + F.gpuRenderElapsedMs] = NaN;
     row[offset + F.reconcileElapsedMs] = NaN;
     row[offset + F.reconcileGateElapsedMs] = NaN;
+    row[offset + F.waitReason] = NaN;
     row[offset + F.shownRadius] = row[offset + F.readyRadius] = NaN;
     row[offset + F.phase] = FRAME_PHASES.indexOf(this.phase as (typeof FRAME_PHASES)[number]);
     this.activeOffset = offset;
@@ -495,6 +552,15 @@ export class SessionHistory {
   }
   hud(reason: HudReason): void {
     if (this.active) this.frames[this.activeOffset + F.hudReason] = HUD_REASONS.indexOf(reason);
+  }
+  movement(reason: WaitReason | undefined, areaPlan: boolean, moving: boolean): void {
+    if (!this.active) return;
+    this.frames[this.activeOffset + F.waitReason] = reason ? WAIT_REASONS.indexOf(reason) : NaN;
+    this.frames[this.activeOffset + F.areaPlan] = Number(areaPlan);
+    this.frames[this.activeOffset + F.moving] = Number(moving);
+  }
+  countNearCommit(): void {
+    if (this.active) this.frames[this.activeOffset + F.nearCommits]++;
   }
   /** Synchronous area/visual planning wall time inside the current callback. */
   addPlanning(ms: number, early = false): void {
@@ -740,6 +806,7 @@ export class SessionHistory {
         renderOutcomes: ['unfinished', 'rendered', 'deferred', 'failed'],
         hudReasons: HUD_REASONS,
         phases: FRAME_PHASES,
+        waitReasons: WAIT_REASONS,
         excluded: { ...this.excluded },
         samples,
       },

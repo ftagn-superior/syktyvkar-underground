@@ -31959,8 +31959,8 @@
     "extendToWorldBounds": true
   },
   "expected": {
-    "assetReleaseVersion": "589b0707711eb44b6e33066c62a841098066251d70a04f25fbbe01119c0f7952",
-    "seedVersion": "edaa584b7f50cb45b8ca8a1540a524997a35895e98a0daf987474b0ba316448b",
-    "mapVersion": "604f4ff1726af1eb1295e44537e6c6be1f0c1cec5fbaf0df76f013574694ef77"
+    "assetReleaseVersion": "16f108f3fbf749c696dd9c9454274ded1edd8a76caed3490411d65973e829cea",
+    "seedVersion": "7294b7e83225ee7cfa9e760fcd0225a3a05da552d744661db5f920e50e68f43f",
+    "mapVersion": "33a47b7557cb15ab253183088c4fde5a6b19341bb65f037dd86518fe99fb5157"
   }
 }

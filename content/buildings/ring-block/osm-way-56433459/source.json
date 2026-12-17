@@ -19,13 +19,7 @@
     "spacing": 2.6,
     "width": 1.25,
     "height": 1.45,
-    "frameColor": "#efefeb",
-    "overrides": [
-      {
-        "facing": ["NE"],
-        "none": true
-      }
-    ]
+    "frameColor": "#efefeb"
   },
   "details": {
     "plinth": {

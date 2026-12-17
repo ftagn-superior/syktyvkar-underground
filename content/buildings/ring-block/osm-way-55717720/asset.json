@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-55717720",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "ЦУМ",
+    "description": "Интернациональная, 147: трёхэтажный универмаг на Стефановской площади — белая металлическая обшивка, розовый кирпичный первый этаж с витринами, красная черепичная крыша с полукруглыми окнами и синие буквы «Универмаг».",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "landmark", "mall", "shopfront"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-117389707",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Институт языка, литературы и истории",
+    "description": "Коммунистическая, 26: шестиэтажное здание научного института в кремовой штукатурке, высокие окна узкими вертикальными полосами, тёмный цоколь и входной портик с козырьком, скатная крыша.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-6", "institute"]
+  }
+}

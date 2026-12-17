@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295634042",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 3",
+    "description": "Трёхэтажное здание из красного кирпича с кремовыми колоннами и пилястрами на высоком сером каменном цоколе; к входу ведёт лестница вдоль склона.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3"]
+  }
+}

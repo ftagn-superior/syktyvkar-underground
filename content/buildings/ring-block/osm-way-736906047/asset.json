@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-736906047",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 15",
+    "description": "Девятиэтажная башня из белого облицовочного кирпича с красными углами и жёлтыми лоджиями; вход под красной кирпичной аркой.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-9"]
+  }
+}

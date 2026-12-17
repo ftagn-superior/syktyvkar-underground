@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-112573316",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 144",
+    "description": "Стеклянный павильон в белой раме под бордовой скатной крышей на углу Коммунистической и Интернациональной.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "shopfront"]
+  }
+}

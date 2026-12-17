@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295633244",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 5",
+    "description": "Двухэтажный дом из красного кирпича конца XIX века с аттиком над входом; на первом этаже — кафе с большими арочными окнами.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2"]
+  }
+}

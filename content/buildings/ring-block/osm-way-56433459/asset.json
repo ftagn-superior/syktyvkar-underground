@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56433459",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 20",
+    "description": "Белая оштукатуренная пятиэтажка на склоне; подъезды и вход в контору со стороны Коммунистической.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5"]
+  }
+}

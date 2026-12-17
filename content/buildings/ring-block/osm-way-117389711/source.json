@@ -1,0 +1,57 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [
+      1.62,
+      -5.68
+    ],
+    [
+      5.56,
+      2.07
+    ],
+    [
+      -1.61,
+      5.67
+    ],
+    [
+      -5.55,
+      -2.09
+    ]
+  ],
+  "socle": 1.96,
+  "height": 4.5,
+  "floors": 1,
+  "windows": false,
+  "wallColor": "#c43a2f",
+  "roofColor": "#6a6c6e",
+  "windowColor": "#29343c",
+  "merge": true,
+  "wallMaterial": "metal",
+  "details": {
+    "parapet": {
+      "height": 0.25
+    },
+    "paint": [
+      {
+        "facing": [
+          "SE"
+        ],
+        "from": 0.12,
+        "to": 0.88,
+        "bottom": 0.6,
+        "top": 3.6,
+        "color": "#7c8184"
+      },
+      {
+        "facing": [
+          "SE"
+        ],
+        "from": 0.5,
+        "to": 0.72,
+        "bottom": 1.2,
+        "top": 3,
+        "color": "#9ea2a4"
+      }
+    ]
+  }
+}

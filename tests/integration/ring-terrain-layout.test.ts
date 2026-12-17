@@ -11,7 +11,7 @@ import type {
   TerrainGrid,
 } from '../../packages/contracts/src/index.js';
 
-it('keeps the seven authored city labels above their moved owner or public ground', async () => {
+it('keeps the eight authored city labels above their moved owner or public ground', async () => {
   const source = JSON.parse(await readFile('content/worlds/ring-block/world.json', 'utf8'));
   const cell = JSON.parse(await readFile('content/worlds/ring-block/cells/0_0.json', 'utf8'));
   const expansion = JSON.parse(
@@ -30,7 +30,7 @@ it('keeps the seven authored city labels above their moved owner or public groun
   };
   const before = structuredClone(source.landmarks);
   const actual = ringTerrainLandmarks(source.landmarks, owners, targets, grid);
-  expect(actual).toHaveLength(7);
+  expect(actual).toHaveLength(8);
   for (const label of actual) {
     const old = source.landmarks.find((l: Landmark) => l.id === label.id);
     expect(label.position).toEqual({

@@ -1,0 +1,76 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [
+      -25.97,
+      -11.3
+    ],
+    [
+      6.27,
+      -27.46
+    ],
+    [
+      25.96,
+      11.29
+    ],
+    [
+      -6.27,
+      27.45
+    ]
+  ],
+  "socle": 8.36,
+  "height": 13.6,
+  "floors": 4,
+  "windows": true,
+  "wallColor": "#d8c9a4",
+  "roofColor": "#5e6464",
+  "windowColor": "#29343c",
+  "merge": true,
+  "wallMaterial": "tile",
+  "windowLayout": {
+    "spacing": 1.9,
+    "width": 1.7,
+    "height": 1.7,
+    "frameColor": "#c9c4b2"
+  },
+  "details": {
+    "plinth": {
+      "height": 0.8,
+      "color": "#6e5d58"
+    },
+    "parapet": {
+      "height": 1.4,
+      "copingColor": "#8e2f2f"
+    },
+    "shopfront": {
+      "facing": [
+        "SE"
+      ],
+      "height": 3.6,
+      "glassColor": "#3c4c55",
+      "wallColor": "#b7a988",
+      "signColor": "#2e2b29"
+    },
+    "paint": [
+      {
+        "facing": [
+          "all"
+        ],
+        "from": 0,
+        "to": 1,
+        "bottom": 12.2,
+        "top": 13.6,
+        "color": "#8e2f2f"
+      }
+    ],
+    "roofSign": {
+      "facing": "SE",
+      "text": "ДОМ БЫТА",
+      "width": 11,
+      "height": 1.6,
+      "color": "#c9a24a",
+      "glow": true
+    }
+  },
+  "windowGlow": "office"
+}

@@ -1,0 +1,91 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [
+      17.7,
+      7.86
+    ],
+    [
+      -2.64,
+      18.05
+    ],
+    [
+      -7.02,
+      9.44
+    ],
+    [
+      -12.72,
+      12.29
+    ],
+    [
+      -20.25,
+      -2.46
+    ],
+    [
+      10.69,
+      -18.05
+    ],
+    [
+      20.25,
+      0.68
+    ],
+    [
+      15.32,
+      3.16
+    ]
+  ],
+  "socle": 3.95,
+  "height": 7.2,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#ddd8cc",
+  "roofColor": "#5e6464",
+  "windowColor": "#29343c",
+  "merge": true,
+  "wallMaterial": "brick",
+  "windowLayout": {
+    "spacing": 3.3,
+    "width": 1.4,
+    "height": 1.9,
+    "frameColor": "#f1efe8"
+  },
+  "details": {
+    "plinth": {
+      "height": 0.6,
+      "color": "#8a7f73"
+    },
+    "parapet": {
+      "height": 0.6,
+      "copingColor": "#c7c1b3"
+    },
+    "pilasters": {
+      "facing": [
+        "NW",
+        "SE"
+      ],
+      "every": 3.3,
+      "width": 0.5,
+      "depth": 0.08,
+      "color": "#a14b35"
+    },
+    "wallText": [
+      {
+        "facing": "NW",
+        "text": "ДОМ ОБУВИ",
+        "fromTop": 0.7,
+        "height": 0.8,
+        "width": 8,
+        "color": "#2c3e7a"
+      }
+    ],
+    "shopfront": {
+      "facing": [
+        "NW"
+      ],
+      "height": 3.4,
+      "glassColor": "#3b5260",
+      "wallColor": "#d2ccbe",
+      "signColor": "#25407e"
+    }
+  }
+}

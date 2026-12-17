@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-55717725",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коми научный центр",
+    "description": "Коммунистическая, 24: трёхэтажное здание президиума Коми научного центра в жёлтой штукатурке с белыми лопатками; перед ним сквер с ёлками и мемориал.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "institute"]
+  }
+}

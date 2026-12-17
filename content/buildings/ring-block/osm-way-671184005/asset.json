@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-671184005",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 22",
+    "description": "Трёхэтажный сталинский дом в выцветшей бежевой штукатурке под бордовой скатной крышей с трубами.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3"]
+  }
+}

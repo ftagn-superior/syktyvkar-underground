@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56433457",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Дом быта",
+    "description": "Первомайская, 72: четырёхэтажный дом быта с ленточным остеклением, бордовым поясом под крышей и золотыми буквами над фасадом; на первом этаже — кафе и магазины, к улице ведёт широкая лестница.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "landmark", "shopfront"]
+  }
+}

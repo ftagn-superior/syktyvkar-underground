@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1326450837",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 18",
+    "description": "Двухэтажное общественное здание в светлых фасадных панелях со светло-бежевым первым этажом, крупными окнами в тёмно-зелёных рамах и плоской крышей с парапетом.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "office"]
+  }
+}

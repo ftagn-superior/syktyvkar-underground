@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-110420958",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 27",
+    "description": "Двухэтажный деревянный жилой дом со спаренными окнами в светлых наличниках и скатной крышей с трубами.",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-2", "hipped-roof", "wood"]
+  }
+}

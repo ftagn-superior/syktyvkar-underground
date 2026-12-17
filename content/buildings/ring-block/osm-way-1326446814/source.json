@@ -1,0 +1,226 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-34.87, -7.25],
+    [-33.47, -2.94],
+    [13.67, -17.31],
+    [12.32, -21.33],
+    [19.61, -23.58],
+    [35.1, -15.9],
+    [38.31, -9.83],
+    [37.64, -9.5],
+    [47.95, 9.91],
+    [35.6, 15.9],
+    [24.76, -4.45],
+    [-28.83, 11.73],
+    [-26.48, 19.28],
+    [-39.46, 23.57],
+    [-47.96, -2.95]
+  ],
+  "socle": 3.02,
+  "height": 11.4,
+  "floors": 3,
+  "windows": true,
+  "wallColor": "#e5c194",
+  "roofColor": "#6b3e3a",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowLayout": {
+    "spacing": 3.4,
+    "width": 1.3,
+    "height": 1.65,
+    "frameColor": "#f1efe8"
+  },
+  "sections": [
+    {
+      "id": "west-wing",
+      "outline": [
+        [-48, -3],
+        [-34.9, -7.3],
+        [-28.72, 11.7],
+        [-28.8, 11.7],
+        [-26.5, 19.3],
+        [-39.5, 23.6]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.75,
+          "color": "#6b3337"
+        },
+        "hippedRoof": {
+          "height": 1.9,
+          "color": "#6b3e3a",
+          "chimneys": 1,
+          "chimneyColor": "#e5c194"
+        },
+        "pilasters": {
+          "facing": ["N"],
+          "every": 4.5,
+          "width": 0.65,
+          "depth": 0.14,
+          "color": "#f2eee4"
+        },
+        "paint": [
+          {
+            "facing": ["N", "W", "S"],
+            "from": 0,
+            "to": 1,
+            "bottom": 3.6,
+            "top": 3.9,
+            "color": "#f2eee4"
+          },
+          {
+            "facing": ["N", "W", "S"],
+            "from": 0,
+            "to": 1,
+            "bottom": 10.3,
+            "top": 11.4,
+            "color": "#f2eee4"
+          }
+        ]
+      },
+      "doors": [[-41.5, -5.2]]
+    },
+    {
+      "id": "center-bar",
+      "outline": [
+        [-33.5, -2.9],
+        [13.7, -17.3],
+        [18.61, -2.59],
+        [-28.72, 11.7]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.75,
+          "color": "#6b3337"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#6b3e3a",
+          "chimneys": 2,
+          "chimneyColor": "#e5c194"
+        },
+        "paint": [
+          {
+            "facing": ["N", "S"],
+            "from": 0,
+            "to": 1,
+            "bottom": 3.6,
+            "top": 3.9,
+            "color": "#f2eee4"
+          },
+          {
+            "facing": ["N", "S"],
+            "from": 0,
+            "to": 1,
+            "bottom": 10.3,
+            "top": 11.4,
+            "color": "#f2eee4"
+          }
+        ]
+      }
+    },
+    {
+      "id": "corner-pavilion",
+      "outline": [
+        [12.3, -21.3],
+        [19.6, -23.6],
+        [35.1, -15.9],
+        [38.3, -9.8],
+        [37.6, -9.5],
+        [24.8, -4.5],
+        [18.61, -2.59],
+        [13.7, -17.3]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.75,
+          "color": "#6b3337"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#6b3e3a"
+        },
+        "pilasters": {
+          "facing": ["NE"],
+          "every": 4.3,
+          "width": 0.65,
+          "depth": 0.14,
+          "color": "#f2eee4"
+        },
+        "shopfront": {
+          "facing": ["NE"],
+          "height": 3.6,
+          "glassColor": "#364652",
+          "wallColor": "#e5c194"
+        },
+        "paint": [
+          {
+            "facing": ["N", "NE", "SW"],
+            "from": 0,
+            "to": 1,
+            "bottom": 3.6,
+            "top": 3.9,
+            "color": "#f2eee4"
+          },
+          {
+            "facing": ["N", "NE", "SW"],
+            "from": 0,
+            "to": 1,
+            "bottom": 10.3,
+            "top": 11.4,
+            "color": "#f2eee4"
+          }
+        ]
+      },
+      "doors": [[27.5, -19.5]]
+    },
+    {
+      "id": "east-wing",
+      "outline": [
+        [37.6, -9.5],
+        [48, 9.9],
+        [35.6, 15.9],
+        [24.8, -4.5]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.75,
+          "color": "#6b3337"
+        },
+        "hippedRoof": {
+          "height": 1.9,
+          "color": "#6b3e3a",
+          "chimneys": 1,
+          "chimneyColor": "#e5c194"
+        },
+        "shopfront": {
+          "facing": ["NE"],
+          "height": 3.6,
+          "glassColor": "#364652",
+          "wallColor": "#e0c6af"
+        },
+        "paint": [
+          {
+            "facing": ["NE", "SE", "SW"],
+            "from": 0,
+            "to": 1,
+            "bottom": 3.6,
+            "top": 3.9,
+            "color": "#f2eee4"
+          },
+          {
+            "facing": ["NE", "SE", "SW"],
+            "from": 0,
+            "to": 1,
+            "bottom": 10.3,
+            "top": 11.4,
+            "color": "#f2eee4"
+          }
+        ]
+      },
+      "doors": [[42.8, 0.2]]
+    }
+  ],
+  "merge": true
+}

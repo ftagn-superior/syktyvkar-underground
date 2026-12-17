@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-112978609",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 28",
+    "description": "Одноэтажное историческое кирпичное здание бордово-терракотового цвета с белыми пилястрами, высоким серым цоколем, широким белым карнизом и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "hipped-roof", "landmark"]
+  }
+}

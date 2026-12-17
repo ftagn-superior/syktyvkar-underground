@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-79660821",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 30",
+    "description": "Четырёхэтажный сталинский жилой дом в светло-розовой штукатурке с более насыщенным первым этажом, межэтажным поясом и карнизом, пилястрами на боковом крыле, балконами и вальмовой крышей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-4",
+      "hipped-roof",
+      "shopfront"
+    ]
+  }
+}

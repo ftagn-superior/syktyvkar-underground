@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-80205035",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 19",
+    "description": "Четырёхэтажный кирпичный жилой дом на углу с улицей Бабушкина со светлой облицовкой и тёмно-бордовым цоколем первого этажа, остеклёнными балконами вдоль северо-западного фасада и вальмовой крышей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-4",
+      "hipped-roof",
+      "shopfront"
+    ]
+  }
+}

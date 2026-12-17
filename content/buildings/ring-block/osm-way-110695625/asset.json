@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-110695625",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 41",
+    "description": "Четырёхэтажное П-образное здание в светлой кремово-жёлтой штукатурке с тёмным кирпичным цоколем, более высокими боковыми крыльями, входом во внутреннем курдонёре со стороны улицы Советской и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "hipped-roof"]
+  }
+}

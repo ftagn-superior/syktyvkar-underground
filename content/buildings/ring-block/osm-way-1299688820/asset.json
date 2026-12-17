@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1299688820",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 21",
+    "description": "Двухэтажное оштукатуренное здание тёплого кремового тона с белыми пилястрами и карнизом, входом с козырьком со стороны улицы Советской и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "hipped-roof"]
+  }
+}

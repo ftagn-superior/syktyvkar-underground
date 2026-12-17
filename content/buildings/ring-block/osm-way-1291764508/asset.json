@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1291764508",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 46",
+    "description": "Длинный девятиэтажный панельный дом вдоль Коммунистической: светлые розовато-серые панели, столбики остеклённых лоджий, магазины в первом этаже со стороны улицы.",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-9", "shopfront"]
+  }
+}

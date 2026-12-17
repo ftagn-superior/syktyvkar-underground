@@ -1,0 +1,73 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [
+      -37.11,
+      -17.51
+    ],
+    [
+      -25.5,
+      -23.51
+    ],
+    [
+      -24.17,
+      -20.97
+    ],
+    [
+      9.2,
+      -38.23
+    ],
+    [
+      37.1,
+      14.97
+    ],
+    [
+      -7.87,
+      38.23
+    ]
+  ],
+  "socle": 5.95,
+  "height": 11.4,
+  "floors": 3,
+  "windows": true,
+  "wallColor": "#e8e8e6",
+  "roofColor": "#5e6464",
+  "windowColor": "#29343c",
+  "merge": true,
+  "wallMaterial": "metal",
+  "windowLayout": {
+    "spacing": 1.9,
+    "width": 1.7,
+    "height": 1.2,
+    "frameColor": "#d8dadb"
+  },
+  "details": {
+    "plinth": {
+      "height": 0.8,
+      "color": "#9b6f68"
+    },
+    "hippedRoof": {
+      "height": 3,
+      "color": "#a8302c"
+    },
+    "shopfront": {
+      "facing": [
+        "NW",
+        "SE"
+      ],
+      "height": 3.8,
+      "glassColor": "#4b6470",
+      "wallColor": "#c99a92",
+      "signColor": "#2a4fa0"
+    },
+    "roofSign": {
+      "facing": "NW",
+      "text": "УНИВЕРМАГ",
+      "width": 12,
+      "height": 1.4,
+      "color": "#2a4fa0",
+      "glow": true
+    }
+  },
+  "windowGlow": "office"
+}

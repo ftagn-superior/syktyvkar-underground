@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-117389711",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Павильон с панно «1941–1945»",
+    "description": "Одноэтажное торговое здание у Коммунистической: глухая красная стена к улице с серым панно в память о Великой Отечественной войне.",
+    "category": "buildings",
+    "tags": ["building", "floors-1", "mural"]
+  }
+}

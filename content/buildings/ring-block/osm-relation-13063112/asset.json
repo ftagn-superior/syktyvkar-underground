@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-relation-13063112",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 10",
+    "description": "Деловой центр в светлой керамической плитке с широкими лентами окон; на первом этаже — офисы связи и кафе с летней верандой.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "office", "shopfront"]
+  }
+}

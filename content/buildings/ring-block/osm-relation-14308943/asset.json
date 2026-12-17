@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-relation-14308943",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Дом правительства («Серый дом»)",
+    "description": "Коммунистическая, 8: восьмиэтажное здание Государственного совета и правительства Республики Коми на Стефановской площади — серый бетон, частые белые вертикальные рёбра, ленточные окна и сплошь остеклённый первый этаж.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-8", "government", "landmark"]
+  }
+}

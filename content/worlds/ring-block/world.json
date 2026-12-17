@@ -207,6 +207,15 @@
         "y": 35.1,
         "z": 643.02
       }
+    },
+    {
+      "id": "national-museum",
+      "name": "Национальный музей Республики Коми",
+      "position": {
+        "x": 1312.77,
+        "y": 17.73,
+        "z": -683.83
+      }
     }
   ],
   "cells": ["cells/0_0.json", "cells/expansion-buildings.json"],

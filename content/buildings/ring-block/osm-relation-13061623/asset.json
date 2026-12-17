@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-relation-13061623",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 18",
+    "description": "Длинный девятиэтажный панельный дом из белых панелей с остеклёнными лоджиями; в первом этаже — торговый центр и магазины, перед домом детская площадка.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-9", "shopfront"]
+  }
+}

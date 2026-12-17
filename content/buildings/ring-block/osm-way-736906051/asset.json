@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-736906051",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 142",
+    "description": "Двухэтажное жёлтое здание на углу с Коммунистической: белые лопатки, красноватый цоколь, скатная крыша.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2"]
+  }
+}

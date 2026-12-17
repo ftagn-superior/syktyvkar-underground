@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56433446",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Карла Маркса, 231",
+    "description": "Четырёхэтажный сталинский дом в светлой штукатурке со скатной крышей и трубами; со стороны Коммунистической — сквер Героев Советского Союза.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4"]
+  }
+}

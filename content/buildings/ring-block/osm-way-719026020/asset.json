@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-719026020",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 4/1",
+    "description": "Одноэтажная пристройка к дому № 4 в той же розовой штукатурке на гранитном цоколе.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1"]
+  }
+}

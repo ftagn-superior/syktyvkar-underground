@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-736906046",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 17А",
+    "description": "Девятиэтажная башня из белого облицовочного кирпича с красными углами и жёлтыми лоджиями; со стороны улицы — ювелирный магазин с рекламными щитами.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-9", "shopfront"]
+  }
+}

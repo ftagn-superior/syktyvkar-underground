@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-987927060",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Павильон «Coffee Like»",
+    "description": "Небольшой павильон-кофейня на Коммунистической (название по данным OpenStreetMap).",
+    "category": "buildings",
+    "tags": ["building", "floors-1", "shopfront"]
+  }
+}

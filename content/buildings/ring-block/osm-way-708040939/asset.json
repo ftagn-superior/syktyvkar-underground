@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708040939",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 23/1",
+    "description": "Двухэтажное общественное здание в светлой штукатурке, со стороны улицы почти полностью скрыто деревьями.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2"]
+  }
+}

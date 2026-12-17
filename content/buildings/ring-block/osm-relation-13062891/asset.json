@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-relation-13062891",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 11",
+    "description": "Пятиэтажное здание с бежевыми лопатками и коричневыми простенками между вертикальными рядами окон, высокий цоколь из серого камня и стеклянный входной тамбур.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "institute"]
+  }
+}

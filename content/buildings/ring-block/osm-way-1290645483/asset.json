@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1290645483",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 21",
+    "description": "Двухэтажное серое здание бывшего Коми пединститута с объёмными буквами на фасаде; по данным OpenStreetMap — на реконструкции.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2"]
+  }
+}

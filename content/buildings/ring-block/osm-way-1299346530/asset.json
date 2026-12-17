@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1299346530",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 4",
+    "description": "Шестиэтажное административное здание: нижние этажи розовые, верхние — жёлтые, белые вертикальные вставки, гранитный цоколь и синий карниз; на углу — аптека.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-6", "office", "shopfront"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56408791",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Администрация Главы Республики Коми",
+    "description": "Коммунистическая, 9: четырёхэтажное здание в стиле сталинского классицизма — жёлтая штукатурка, белые пилястры и наличники, тёмный гранитный цоколь, арочный главный вход со стороны Стефановской площади.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "government", "landmark"]
+  }
+}

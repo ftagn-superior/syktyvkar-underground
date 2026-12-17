@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1299691303",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 40",
+    "description": "Двухэтажный жёлтый ресторан на склоне к Кировскому парку: красная черепичная крыша с башенкой, кирпичный цоколь, остеклённая веранда.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2"]
+  }
+}

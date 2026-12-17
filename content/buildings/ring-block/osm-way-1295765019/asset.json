@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295765019",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 59",
+    "description": "Четырёхэтажный жёлтый дом с серо-голубыми лопатками и наличниками; рядом — угловая башня с куполом медицинского центра.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4"]
+  }
+}

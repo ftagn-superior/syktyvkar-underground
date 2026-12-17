@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-671184007",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 55",
+    "description": "Пятиэтажный сталинский дом: жёлтые этажи над оранжево-розовым первым этажом с магазинами и химчисткой, красные открытые балконы.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "shopfront"]
+  }
+}

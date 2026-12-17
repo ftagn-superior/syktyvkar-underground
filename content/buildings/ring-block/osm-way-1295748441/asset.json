@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295748441",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 24",
+    "description": "Новое трёхэтажное здание в духе купеческого особняка: светло-кремовые стены, тёмно-коричневый цоколь, высокие окна с золотистым остеклением и бордовая крыша с щипцами.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "shopfront"]
+  }
+}

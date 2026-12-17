@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1323560112",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 19",
+    "description": "Девятиэтажная башня из белого облицовочного кирпича с красными кирпичными углами и жёлтым остеклением лоджий; в первом этаже — аптека и ювелирный магазин.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-9", "shopfront"]
+  }
+}

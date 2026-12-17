@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1327171908",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Национальный музей, корпус на Коммунистической, 6",
+    "description": "Двухэтажный жёлтый особняк Национального музея Республики Коми: белые пилястры и лепные наличники высоких окон, входной ризалит.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "museum"]
+  }
+}

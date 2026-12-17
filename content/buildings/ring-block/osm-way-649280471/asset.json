@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-649280471",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 46/6",
+    "description": "Двухсветный торговый павильон перед домом 46: тёмные коричневато-лиловые стены, высокое тонированное остекление, светлая вывеска поверху.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "shop", "shopfront"]
+  }
+}

@@ -48,6 +48,18 @@ const MIN_AREA = 4;
 /** Заглубление низа коробки под самой низкой точкой рельефа и зазор пола над высшей, м. */
 const SINK = 0.3;
 const CLEARANCE = 0.08;
+/**
+ * Дома на границе старой области, которых в игре не было ни там, ни в расширении: под их
+ * контурами только голая основа, без зданий и объектов (снимок живой БД 17.12.2026).
+ * Ул. Коммунистическая, 46, 46/6, 37, 35 и 23Б.
+ */
+const BORDER_KEEP = new Set([
+  'way/1291764508',
+  'way/649280471',
+  'way/1292792662',
+  'way/1292795795',
+  'way/56724446',
+]);
 /** Навесы, руины и стадионы коробкой не изображаются. */
 const SKIPPED_TYPES = new Set([
   'roof',
@@ -229,7 +241,7 @@ interface Box {
   tagged: boolean;
 }
 
-function boxes(
+export function boxes(
   elements: OsmElement[],
   toGame: (g: OsmGeometry) => Point2,
   world: { west: number; east: number; north: number; south: number },
@@ -278,7 +290,8 @@ function boxes(
         max[0] >= OLD_MIN[0] &&
         min[0] <= OLD_MAX[0] &&
         max[1] >= OLD_MIN[1] &&
-        min[1] <= OLD_MAX[1]
+        min[1] <= OLD_MAX[1] &&
+        !BORDER_KEEP.has(`${element.type}/${element.id}`)
       ) {
         skipped.oldArea++;
         return;
@@ -319,7 +332,7 @@ function boxes(
 }
 
 /** Начало модели — центр охвата контура, округлённый до сантиметра. */
-function localise(ring: Point2[]) {
+export function localise(ring: Point2[]) {
   const xs = ring.map((p) => p[0]),
     zs = ring.map((p) => p[1]);
   const cx = round((Math.min(...xs) + Math.max(...xs)) / 2),
@@ -532,6 +545,7 @@ async function main() {
       snapshotSha256: createHash('sha256').update(bytes).digest('hex'),
       query,
       excludedRectangle: { min: OLD_MIN, max: OLD_MAX },
+      borderKept: [...BORDER_KEEP],
       height: `building:levels × ${LEVEL_HEIGHT} m; иначе height / ${LEVEL_HEIGHT}; иначе по типу building`,
       buildings: result.boxes.length,
       withLevels: tagged,
@@ -544,4 +558,4 @@ async function main() {
   );
 }
 
-await main();
+if (process.argv[1]?.endsWith('expansion-boxes.ts')) await main();

@@ -7024,6 +7024,26 @@
       }
     },
     {
+      "entityId": "osm-way-1291764508",
+      "assetId": "osm-way-1291764508",
+      "position": {
+        "x": -282.4,
+        "y": 0,
+        "z": 78.83
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "sourceRef": {
+        "provider": "osm",
+        "type": "way",
+        "id": "1291764508"
+      }
+    },
+    {
       "entityId": "osm-way-1292038048",
       "assetId": "osm-way-1292038048",
       "position": {
@@ -7281,6 +7301,46 @@
         "provider": "osm",
         "type": "way",
         "id": "1292790726"
+      }
+    },
+    {
+      "entityId": "osm-way-1292792662",
+      "assetId": "osm-way-1292792662",
+      "position": {
+        "x": -166.1,
+        "y": 0,
+        "z": 179.91
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "sourceRef": {
+        "provider": "osm",
+        "type": "way",
+        "id": "1292792662"
+      }
+    },
+    {
+      "entityId": "osm-way-1292795795",
+      "assetId": "osm-way-1292795795",
+      "position": {
+        "x": -129.1,
+        "y": 0,
+        "z": 161.5
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "sourceRef": {
+        "provider": "osm",
+        "type": "way",
+        "id": "1292795795"
       }
     },
     {
@@ -17924,6 +17984,26 @@
       }
     },
     {
+      "entityId": "osm-way-56724446",
+      "assetId": "osm-way-56724446",
+      "position": {
+        "x": 348.42,
+        "y": 0,
+        "z": -112.89
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "sourceRef": {
+        "provider": "osm",
+        "type": "way",
+        "id": "56724446"
+      }
+    },
+    {
       "entityId": "osm-way-56724451",
       "assetId": "osm-way-56724451",
       "position": {
@@ -19181,6 +19261,26 @@
         "provider": "osm",
         "type": "way",
         "id": "648982729"
+      }
+    },
+    {
+      "entityId": "osm-way-649280471",
+      "assetId": "osm-way-649280471",
+      "position": {
+        "x": -272.38,
+        "y": 0,
+        "z": 94.72
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "sourceRef": {
+        "provider": "osm",
+        "type": "way",
+        "id": "649280471"
       }
     },
     {

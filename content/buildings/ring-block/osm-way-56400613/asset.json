@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56400613",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 50А",
+    "description": "Четырёхэтажный жилой дом из светло-бежевого кирпича с остеклёнными лоджиями по южному фасаду и плоской крышей.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-4"]
+  }
+}

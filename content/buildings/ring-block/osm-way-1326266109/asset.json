@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1326266109",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 60 (Почта России)",
+    "description": "Четырёхэтажное сталинское здание Главпочтамта в кремовой штукатурке с белыми пилястрами, высоким серым цоколем, скатной крышей и вывеской «Почта России» со стороны угла.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "landmark", "office"]
+  }
+}

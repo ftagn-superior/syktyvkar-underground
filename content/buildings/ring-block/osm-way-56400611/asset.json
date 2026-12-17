@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56400611",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 54",
+    "description": "Общественное здание в светлой кремово-белой штукатурке с крупными квадратными окнами, белыми пилястрами, высоким классическим фризом, серым цоколем и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1"]
+  }
+}

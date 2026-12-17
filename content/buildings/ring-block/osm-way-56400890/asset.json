@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56400890",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Колледж искусств (Ленина, 51)",
+    "description": "Пятиэтажное учебное здание в светло-кремовой штукатурке с регулярными окнами в белых переплётах и серым цоколем; уличные фасады SE и SW на съёмке 2021 года закрыты строительными лесами.",
+    "category": "buildings",
+    "tags": ["building", "college", "documented-address", "floors-5"]
+  }
+}

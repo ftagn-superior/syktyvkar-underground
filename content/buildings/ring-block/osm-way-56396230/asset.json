@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56396230",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Ленина, 82",
+    "description": "Пятиэтажный кирпичный жилой дом на углу Ленина и Пушкина с выступающей одноэтажной торговой пристройкой и ярко-розовой полосой вывески со стороны Ленина, глухим юго-восточным торцом, балконами и скатной крышей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-5",
+      "hipped-roof",
+      "shopfront"
+    ]
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-25.06, -3.93],
+    [16.82, -27.01],
+    [19.31, -28.19],
+    [25.06, -16.3],
+    [-8.32, 1.27],
+    [-7.13, 3.24],
+    [1.45, 19.06],
+    [3.3, 22.38],
+    [-7.37, 28.18]
+  ],
+  "socle": 1.98,
+  "floors": 4,
+  "height": 14.2,
+  "windows": true,
+  "wallColor": "#dad5c8",
+  "roofColor": "#676b6d",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.1,
+    "width": 1.35,
+    "height": 1.8,
+    "frameColor": "#f1efe9",
+    "overrides": [
+      {
+        "facing": ["NE"],
+        "spacing": 3.2
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 1.1,
+      "color": "#7d726b"
+    },
+    "hippedRoof": {
+      "height": 1.8,
+      "color": "#676b6d"
+    },
+    "paint": [
+      {
+        "facing": ["SW"],
+        "from": 0,
+        "to": 0.07,
+        "bottom": 1.1,
+        "top": 14.2,
+        "color": "#9f614d"
+      }
+    ],
+    "wallText": [
+      {
+        "facing": "NW",
+        "text": "КОЛЛЕДЖ КУЛЬТУРЫ",
+        "at": 0.4,
+        "fromTop": 9.7,
+        "height": 0.65,
+        "width": 12,
+        "color": "#9c2d2d"
+      }
+    ]
+  },
+  "merge": true
+}

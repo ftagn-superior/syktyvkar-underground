@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1286753263",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Ленина, 73",
+    "description": "Пятиэтажное общественное здание на углу Ленина и Куратова: четыре этажа в светло-кремовой штукатурке с белыми лопатками, терракотовый цоколь, высокий остеклённый входной портал со стороны перекрёстка, тёмно-зелёная мансарда пятого этажа и двухэтажный дворовый корпус.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "hipped-roof", "multi-part", "public"]
+  }
+}

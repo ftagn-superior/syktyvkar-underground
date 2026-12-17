@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690337878",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Ленина, 75",
+    "description": "Восьмиэтажный панельный жилой дом в светло-серой бежеватой плитке с рядами остеклённых лоджий по длинным сторонам, центральной вертикальной полосой лестничных окон на торце и кирпичным входным тамбуром со стороны двора.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-8"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-79684806",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коми республиканский колледж культуры",
+    "description": "Ленина, 63: четырёхэтажное Г-образное учебное здание в светло-серой штукатурке на тёмно-сером каменном цоколе с вальмовой крышей, кирпичной лестничной вставкой на углу и красной надписью «КОЛЛЕДЖ КУЛЬТУРЫ» со стороны площади.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "education", "floors-4", "hipped-roof", "landmark"]
+  }
+}

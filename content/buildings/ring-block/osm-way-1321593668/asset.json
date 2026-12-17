@@ -7,8 +7,8 @@
   },
   "metadata": {
     "name": "Коммунистическая, 45",
-    "description": "Панельная пятиэтажка из светло-серых панелей, во дворе — подъезды с синими козырьками и балконы с разноцветными ограждениями.",
+    "description": "Панельная пятиэтажка из светло-серых панелей: вдоль улицы — пристроенные магазины и пекарня с зелёной вывеской, во дворе — подъезды и балконы.",
     "category": "buildings",
-    "tags": ["balconies", "building", "documented-address", "floors-5"]
+    "tags": ["balconies", "building", "documented-address", "floors-5", "shopfront"]
   }
 }

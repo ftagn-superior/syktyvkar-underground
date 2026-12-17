@@ -16,7 +16,7 @@
   "height": 15,
   "floors": 5,
   "windows": true,
-  "wallColor": "#dcc4be",
+  "wallColor": "#d8d6d0",
   "roofColor": "#5e6464",
   "windowColor": "#29343c",
   "merge": true,
@@ -28,7 +28,7 @@
     "frameColor": "#efefeb",
     "overrides": [
       {
-        "facing": ["SE"],
+        "facing": ["NW", "SE"],
         "none": true
       }
     ]

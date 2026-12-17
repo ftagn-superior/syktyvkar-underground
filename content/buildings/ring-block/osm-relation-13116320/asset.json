@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-relation-13116320",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Морозова, 2",
+    "description": "Кирпичная пятиэтажка напротив вокзала. Вдоль Коммунистической — серая облицовка магазина с зелёной вывеской, балконы на обеих длинных сторонах.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "shopfront"]
+  }
+}

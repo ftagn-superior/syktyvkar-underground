@@ -244,11 +244,13 @@ function readJson<T = any>(path: string): T {
 }
 
 function loadBuildings(): Building[] {
+  // Папка модели по каталогу: дома расширения лежат в expansion/<id>/.
+  const catalog = readJson(join(BUILDINGS_DIR, 'catalog.json')).assets as Record<string, string>;
   const placements = new Map<string, Vec>();
   for (const file of readdirSync(CELLS_DIR).filter((f) => f.endsWith('.json'))) {
     const cell = readJson(join(CELLS_DIR, file));
     for (const entry of cell.buildings ?? []) {
-      if (typeof entry.assetId !== 'string' || !entry.assetId.startsWith('osm-way-')) continue;
+      if (typeof entry.assetId !== 'string' || !entry.assetId.startsWith('osm-')) continue;
       const r = entry.rotation;
       if (r && (Math.abs(r.x) > 1e-6 || Math.abs(r.y) > 1e-6 || Math.abs(r.z) > 1e-6)) {
         throw new Error(`${entry.assetId}: повёрнутые здания пока не поддерживаются`);
@@ -259,7 +261,7 @@ function loadBuildings(): Building[] {
 
   const buildings: Building[] = [];
   for (const [id, position] of placements) {
-    const dir = join(BUILDINGS_DIR, id);
+    const dir = join(BUILDINGS_DIR, dirname(catalog[id] ?? `${id}/asset.json`));
     if (!existsSync(join(dir, 'source.json'))) continue;
     const source = readJson(join(dir, 'source.json'));
     const asset = readJson(join(dir, 'asset.json'));

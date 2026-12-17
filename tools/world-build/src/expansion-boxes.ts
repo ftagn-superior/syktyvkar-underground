@@ -409,8 +409,11 @@ async function main() {
   const catalog = JSON.parse(await readFile(CATALOG, 'utf8'));
   for (const [id, path] of Object.entries(catalog.assets as Record<string, string>))
     if (isGenerated(path)) delete catalog.assets[id];
-  for (const b of result.boxes)
-    if (Object.hasOwn(catalog.assets, b.id)) throw new Error(`Catalog already has ${b.id}`);
+  // Коробки, уже заменённые детальной моделью (тот же контур и цоколь внутри модели):
+  // экземпляр и высота seed остаются, файлы болванки не пишутся.
+  const detailed = new Set(
+    result.boxes.filter((b) => Object.hasOwn(catalog.assets, b.id)).map((b) => b.id),
+  );
   await rm(`${BUILDINGS}/${FOLDER}`, { recursive: true, force: true });
 
   const release = JSON.parse(await readFile(RELEASE, 'utf8'));
@@ -472,6 +475,13 @@ async function main() {
       merge: true,
       windowGlow: 'none',
     };
+    if (detailed.has(b.id)) {
+      ground.seedY[b.id] = base;
+      top = Math.max(top, Math.ceil(base + height + 2));
+      instances.push(instance);
+      levelCounts[b.levels] = (levelCounts[b.levels] ?? 0) + 1;
+      continue;
+    }
     const dir = `${BUILDINGS}/${FOLDER}/${b.id}`;
     await mkdir(dir, { recursive: true });
     await writeFile(`${dir}/source.json`, JSON.stringify(recipe) + '\n');

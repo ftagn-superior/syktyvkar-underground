@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-89626594",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Старовского, 57",
+    "description": "Панельная пятиэтажка торцом к Коммунистической: белые панели, серый первый этаж, открытые балконы.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5"]
+  }
+}

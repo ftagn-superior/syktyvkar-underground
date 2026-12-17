@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-146372922",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 46/7",
+    "description": "Двухэтажная пристройка с витринами вдоль улицы: ювелирный салон и магазины под одной вывеской, со двора — служебные входы.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "shopfront"]
+  }
+}

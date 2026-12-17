@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-89626588",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Морозова, 4",
+    "description": "Пятиэтажка из светлого кирпича на углу у вокзала. Первый этаж со стороны Коммунистической и торца занят пиццерией и магазином в ярко-оранжевой облицовке; балконы частично застеклены.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "shopfront"]
+  }
+}

@@ -176,14 +176,21 @@ function inspectKit(assetId: string, recipe: KitRecipe) {
 export async function inspectRingSupportModels() {
   const raw = await readFile(catalogFile);
   const full: { assets: Record<string, string> } = JSON.parse(raw.toString());
-  // Коробки расширения (expansion/, этап B) стоят без фундаментов и в авторинг опор
-  // рельефа не входят; хеш берётся от каталога без них — прежние байты не меняются.
-  const catalog = {
-    ...full,
-    assets: Object.fromEntries(
-      Object.entries(full.assets).filter(([, path]) => !path.startsWith('expansion/')),
-    ),
-  };
+  // Коробки расширения (expansion/, этап B) и их детальные замены с цоколем внутри модели
+  // (`socle`) стоят без фундаментов и в авторинг опор рельефа не входят; хеш берётся
+  // от каталога без них — прежние байты не меняются.
+  const ring: [string, string][] = [];
+  for (const [id, path] of Object.entries(full.assets)) {
+    if (path.startsWith('expansion/')) continue;
+    const descriptorFile = join(dirname(catalogFile), path);
+    const descriptor = JSON.parse(await readFile(descriptorFile, 'utf8'));
+    if (descriptor.source.kind === 'footprint') {
+      const recipeFile = join(dirname(descriptorFile), descriptor.source.file);
+      if (JSON.parse(await readFile(recipeFile, 'utf8')).socle !== undefined) continue;
+    }
+    ring.push([id, path]);
+  }
+  const catalog = { ...full, assets: Object.fromEntries(ring) };
   const bytes =
     Object.keys(catalog.assets).length === Object.keys(full.assets).length
       ? raw

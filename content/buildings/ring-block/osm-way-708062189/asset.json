@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708062189",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 59",
+    "description": "Г-образная кирпичная пятиэтажка. Вдоль улицы первый этаж занят конторами и магазинами с большими окнами; со двора — одноэтажная белая пристройка.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "shopfront"]
+  }
+}

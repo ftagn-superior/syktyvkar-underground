@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-669276131",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 41/1",
+    "description": "Одноэтажный магазин у Коммунистической: зелёная обшивка и сплошные витрины.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "shopfront"]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [
+      -3.86,
+      -0.57
+    ],
+    [
+      1.99,
+      -3.34
+    ],
+    [
+      3.86,
+      0.55
+    ],
+    [
+      -1.99,
+      3.33
+    ]
+  ],
+  "socle": 0.76,
+  "height": 3.2,
+  "floors": 1,
+  "windows": false,
+  "wallColor": "#e6e2d8",
+  "roofColor": "#6a6c6e",
+  "windowColor": "#29343c",
+  "merge": true,
+  "wallMaterial": "metal",
+  "details": {
+    "shopfront": {
+      "facing": [
+        "all"
+      ],
+      "height": 3,
+      "glassColor": "#3b5260",
+      "signColor": "#c8372d"
+    },
+    "parapet": {
+      "height": 0.25
+    }
+  }
+}

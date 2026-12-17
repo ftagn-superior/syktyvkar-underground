@@ -197,3 +197,27 @@ describe('окна зданий по контуру', () => {
     expect(Math.max(...v)).toBeCloseTo(3);
   });
 });
+
+describe('цоколь внутри модели (socle)', () => {
+  it('поднимает здание и ставит под ним сплошную призму с коллайдером', () => {
+    const plain = generateFootprint('socle-test', box);
+    const raised = generateFootprint('socle-test', { ...box, socle: 2.5 });
+    expect(raised.physics.bounds.min.y).toBeCloseTo(0);
+    expect(raised.physics.bounds.max.y).toBeCloseTo(plain.physics.bounds.max.y + 2.5);
+    const ids = raised.physics.colliders.map((c) => c.id);
+    expect(ids).toContain('socle-0');
+    const body = raised.physics.colliders.find((c) => c.id === 'body')!;
+    expect(body.position.y).toBeCloseTo(2.5);
+    // Окна поднимаются вместе с этажами.
+    const lowest = (r: typeof plain) =>
+      Math.min(
+        ...r.parts
+          .filter((p) => /windows/.test(p.partId))
+          .flatMap((p) => p.positions.filter((_, i) => i % 3 === 1)),
+      );
+    expect(lowest(raised)).toBeCloseTo(lowest(plain) + 2.5);
+    expect(() => generateFootprint('socle-test', { ...box, socle: 2, elevation: 1 })).toThrow(
+      'exclusive',
+    );
+  });
+});

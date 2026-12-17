@@ -1,0 +1,83 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [
+      31.21,
+      63.37
+    ],
+    [
+      -21.97,
+      -43.01
+    ],
+    [
+      -36.46,
+      -35.86
+    ],
+    [
+      -43.35,
+      -49.62
+    ],
+    [
+      -15.46,
+      -63.38
+    ],
+    [
+      -8.58,
+      -49.61
+    ],
+    [
+      -9.83,
+      -48.99
+    ],
+    [
+      43.34,
+      57.39
+    ]
+  ],
+  "socle": 4.67,
+  "height": 15,
+  "floors": 5,
+  "windows": true,
+  "wallColor": "#e0dfda",
+  "roofColor": "#5e6464",
+  "windowColor": "#29343c",
+  "merge": true,
+  "wallMaterial": "panel",
+  "windowLayout": {
+    "spacing": 2.6,
+    "width": 1.25,
+    "height": 1.45,
+    "frameColor": "#efefeb"
+  },
+  "details": {
+    "plinth": {
+      "height": 0.6,
+      "color": "#7d746a"
+    },
+    "parapet": {
+      "height": 0.35,
+      "copingColor": "#8d8a84"
+    },
+    "shopfront": {
+      "facing": [
+        "NW"
+      ],
+      "height": 3.4,
+      "glassColor": "#3b5260",
+      "wallColor": "#2f8a4c",
+      "signColor": "#2f9a45"
+    },
+    "balconies": [
+      {
+        "facing": [
+          "SW",
+          "NE"
+        ],
+        "every": 10,
+        "width": 2.6,
+        "color": "#dcdad3",
+        "glazing": "#84939c"
+      }
+    ]
+  }
+}

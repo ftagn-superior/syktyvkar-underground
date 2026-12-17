@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1291665548",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Павильон «Шаурма House»",
+    "description": "Небольшой торговый павильон у тротуара Коммунистической: витрины и вывеска кафе (название по данным OpenStreetMap).",
+    "category": "buildings",
+    "tags": ["building", "floors-1", "shopfront"]
+  }
+}

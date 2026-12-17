@@ -365,7 +365,7 @@ describe('детали фасадов и модели из конструкто�
     expect(() =>
       generateFootprint('test-sign', {
         ...base,
-        details: { roofSign: { facing: 'S', text: 'Ж', width: 6, height: 2, color: '#ffffff' } },
+        details: { roofSign: { facing: 'S', text: 'Щ', width: 6, height: 2, color: '#ffffff' } },
       }),
     ).toThrow(/glyph/);
   });

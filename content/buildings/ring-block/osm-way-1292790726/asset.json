@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1292790726",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 39",
+    "description": "Панельная пятиэтажка из жёлтых панелей с каменной крошкой, подъезды с синими козырьками и остеклённые балконы.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5"]
+  }
+}

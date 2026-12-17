@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-85585742",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 69",
+    "description": "Длинная кирпичная пятиэтажка красно-коричневого цвета. Весь первый этаж вдоль улицы — гипермаркет и магазины с синей лентой вывесок; у торца — остановка «Гостиница Сыктывкар».",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "shopfront"]
+  }
+}

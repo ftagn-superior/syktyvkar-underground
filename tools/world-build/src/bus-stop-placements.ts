@@ -116,7 +116,7 @@ export interface StopPlacementRow {
   instance?: StaticObjectInstance;
 }
 
-const box = (polygon: Polygon): Box => {
+export const box = (polygon: Polygon): Box => {
   const b = { minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
   for (const [x, z] of polygon) {
     b.minX = Math.min(b.minX, x);
@@ -131,15 +131,15 @@ const overlaps = (a: Box, b: Box, margin = 0) =>
   b.minX - margin <= a.maxX &&
   a.minZ - margin <= b.maxZ &&
   b.minZ - margin <= a.maxZ;
-const rectangle = (b: Box, margin = 0): Polygon => [
+export const rectangle = (b: Box, margin = 0): Polygon => [
   [b.minX - margin, b.minZ - margin],
   [b.maxX + margin, b.minZ - margin],
   [b.maxX + margin, b.maxZ + margin],
   [b.minX - margin, b.maxZ + margin],
 ];
-const yawOf = (q: StaticObjectInstance['rotation']) => 2 * Math.atan2(q.y, q.w);
+export const yawOf = (q: StaticObjectInstance['rotation']) => 2 * Math.atan2(q.y, q.w);
 /** Локальные X/Z модели в мировые при повороте вокруг Y, как у сервера. */
-const place = (polygon: Polygon, x: number, z: number, yaw: number): Polygon => {
+export const place = (polygon: Polygon, x: number, z: number, yaw: number): Polygon => {
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
   return polygon.map(([px, pz]) => [x + c * px + s * pz, z - s * px + c * pz]);
@@ -213,7 +213,7 @@ const segmentsCross = (a: Point, b: Point, c: Point, d: Point) => {
 };
 
 /** Простая сетка корзин 32 м для быстрого поиска соседей. */
-class Buckets<T extends { box: Box }> {
+export class Buckets<T extends { box: Box }> {
   private readonly cells = new Map<string, T[]>();
   constructor(private readonly size = 32) {}
   add(item: T) {
@@ -467,7 +467,7 @@ function blocked(footprint: Polygon, surfaces: { rings: Polygon[] }[]) {
 }
 const round = (v: number) => Math.round(v * 1000) / 1000;
 
-interface ReleaseManifest {
+export interface ReleaseManifest {
   bounds: { min: { x: number; z: number }; max: { x: number; z: number } };
   assets: Record<
     string,
@@ -493,10 +493,10 @@ interface ColliderFile {
       }
   )[];
 }
-async function readJson<T>(file: string): Promise<T> {
+export async function readJson<T>(file: string): Promise<T> {
   return JSON.parse(await readFile(file, 'utf8')) as T;
 }
-async function assetGeometry(
+export async function assetGeometry(
   release: string,
   manifest: ReleaseManifest,
   assetId: string,

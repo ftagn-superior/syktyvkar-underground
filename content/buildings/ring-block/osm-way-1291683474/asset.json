@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1291683474",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 48А",
+    "description": "Девятиэтажный панельный дом из светло-серых панелей; на юго-западной стороне — ряды остеклённых лоджий.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-9"]
+  }
+}

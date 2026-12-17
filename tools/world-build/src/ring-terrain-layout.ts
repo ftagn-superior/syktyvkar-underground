@@ -84,6 +84,7 @@ export function ringTerrainLandmarks(
     'banya-4': 'osm-way-111493596',
     'opera-theatre': 'osm-way-146724915',
     syktsu: 'osm-way-1258973447',
+    'railway-station': 'osm-way-695890558',
   };
   return landmarks.map((landmark) => {
     const ownerId = bindings[landmark.id];

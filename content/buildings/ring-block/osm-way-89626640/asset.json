@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-89626640",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Старовского, 32",
+    "description": "Двенадцатиэтажная белая панельная башня на углу с Коммунистической. В первом этаже — аптека и магазины, остеклённые лоджии на северо-западной стороне.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-12", "shopfront"]
+  }
+}

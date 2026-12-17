@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1321580789",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 53",
+    "description": "Кирпичная пятиэтажка у остановки «Торговый центр Аврора». Вдоль улицы — аптеки и магазины первого этажа, открытые балконы.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "shopfront"]
+  }
+}

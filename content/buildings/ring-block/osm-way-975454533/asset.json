@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-975454533",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 88",
+    "description": "Кирпичная пятиэтажка красно-коричневого цвета. Вдоль улицы — магазины первого этажа (аптека, салон связи), остеклённые балконы на уличном фасаде.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "shopfront"]
+  }
+}

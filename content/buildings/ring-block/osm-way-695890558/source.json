@@ -1,0 +1,309 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [
+      -20.19,
+      -25.92
+    ],
+    [
+      3.21,
+      -32.55
+    ],
+    [
+      9.48,
+      -10.69
+    ],
+    [
+      13.76,
+      -11.89
+    ],
+    [
+      17.08,
+      -0.31
+    ],
+    [
+      13.05,
+      0.84
+    ],
+    [
+      20.19,
+      25.76
+    ],
+    [
+      15.48,
+      27.1
+    ],
+    [
+      16.29,
+      29.94
+    ],
+    [
+      14.18,
+      30.54
+    ],
+    [
+      13.39,
+      27.79
+    ],
+    [
+      -3.42,
+      32.55
+    ]
+  ],
+  "socle": 2.24,
+  "height": 6,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#e6cf92",
+  "roofColor": "#3a5fa6",
+  "windowColor": "#29343c",
+  "merge": true,
+  "wallMaterial": "plaster",
+  "windowGlow": "office",
+  "sections": [
+    {
+      "id": "wings",
+      "outline": [
+        [
+          -20.19,
+          -25.92
+        ],
+        [
+          3.21,
+          -32.55
+        ],
+        [
+          9.48,
+          -10.69
+        ],
+        [
+          13.05,
+          0.84
+        ],
+        [
+          20.19,
+          25.76
+        ],
+        [
+          15.48,
+          27.1
+        ],
+        [
+          16.29,
+          29.94
+        ],
+        [
+          14.18,
+          30.54
+        ],
+        [
+          13.39,
+          27.79
+        ],
+        [
+          -3.42,
+          32.55
+        ]
+      ],
+      "floors": 2,
+      "height": 8.4,
+      "windowLayout": {
+        "spacing": 3.1,
+        "width": 1.5,
+        "height": 2,
+        "frameColor": "#f3efe4"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.7,
+          "color": "#9c8f78"
+        },
+        "pilasters": {
+          "facing": [
+            "E",
+            "N",
+            "S"
+          ],
+          "every": 6.2,
+          "width": 0.6,
+          "depth": 0.12,
+          "color": "#f3efe4"
+        },
+        "parapet": {
+          "height": 0.6,
+          "copingColor": "#3a5fa6"
+        }
+      }
+    },
+    {
+      "id": "hall",
+      "outline": [
+        [
+          13.76,
+          -11.89
+        ],
+        [
+          17.08,
+          -0.31
+        ],
+        [
+          1.7,
+          4.1
+        ],
+        [
+          -1.6,
+          -7.5
+        ]
+      ],
+      "floors": 1,
+      "height": 11,
+      "windowLayout": {
+        "spacing": 2.4,
+        "width": 1.6,
+        "height": 6.8,
+        "sill": 0.9,
+        "frameColor": "#f3efe4",
+        "overrides": [
+          {
+            "facing": [
+              "W",
+              "N",
+              "S"
+            ],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "pilasters": {
+          "facing": [
+            "E"
+          ],
+          "every": 2.4,
+          "width": 0.45,
+          "depth": 0.15,
+          "color": "#f3efe4"
+        },
+        "roofSlab": {
+          "thickness": 0.5,
+          "overhang": 0.4,
+          "color": "#3a5fa6"
+        },
+        "wallText": [
+          {
+            "facing": "E",
+            "text": "СЫКТЫВКАР",
+            "fromTop": 0.5,
+            "height": 1,
+            "width": 9,
+            "color": "#2d4f96",
+            "glow": true
+          }
+        ]
+      },
+      "doors": [
+        [
+          15.6,
+          -5.5
+        ],
+        [
+          16.4,
+          -2.7
+        ]
+      ]
+    },
+    {
+      "id": "tower",
+      "outline": [
+        [
+          7.77,
+          -1.04
+        ],
+        [
+          13.05,
+          -2.56
+        ],
+        [
+          11.53,
+          -7.84
+        ],
+        [
+          6.25,
+          -6.32
+        ]
+      ],
+      "elevation": 11,
+      "floors": 1,
+      "height": 19.5,
+      "wallColor": "#f3efe4",
+      "windowLayout": {
+        "spacing": 1.3,
+        "width": 0.75,
+        "height": 4.2,
+        "sill": 2.2,
+        "margin": 0.6,
+        "frameColor": "#f3efe4"
+      },
+      "details": {
+        "roofSlab": {
+          "thickness": 0.4,
+          "overhang": 0.35,
+          "color": "#3a5fa6"
+        }
+      }
+    },
+    {
+      "id": "lantern",
+      "outline": [
+        [
+          8.88,
+          -2.68
+        ],
+        [
+          11.43,
+          -3.42
+        ],
+        [
+          10.69,
+          -5.97
+        ],
+        [
+          8.14,
+          -5.23
+        ]
+      ],
+      "elevation": 19.5,
+      "floors": 1,
+      "height": 23,
+      "windows": false,
+      "wallColor": "#f3efe4"
+    },
+    {
+      "id": "spire",
+      "outline": [
+        [
+          9.6,
+          -4.02
+        ],
+        [
+          10.2,
+          -4.19
+        ],
+        [
+          10.03,
+          -4.79
+        ],
+        [
+          9.43,
+          -4.62
+        ]
+      ],
+      "elevation": 23,
+      "floors": 1,
+      "height": 31,
+      "windows": false,
+      "wallColor": "#4a4f57",
+      "roofColor": "#c9a23a"
+    }
+  ]
+}

@@ -97,6 +97,13 @@ export interface FootprintRecipe {
   /** Высота низа стен, например у перехода над аркой. Этажи считаются от неё. */
   elevation?: number;
   /**
+   * Цоколь внутри модели, м: здание поднимается на эту высоту, под ним — сплошная призма
+   * по тому же контуру от y = 0. Так стоят дома расширения без отдельного фундамента
+   * (модель закопана ниже рельефа, правило `embedded-footprint`). Не растягивается
+   * `heightScale`; цвет — `details.plinth.color`, иначе цвет стен.
+   */
+  socle?: number;
+  /**
    * Корпуса сложного здания: каждый — своя призма с собственными цветами, этажностью
    * и деталями. Незаданные поля берутся из рецепта; общий `outline` тогда не строится.
    */
@@ -171,6 +178,7 @@ export function generateFootprint(
   const built = recipe.sections?.length
     ? generateSections(assetId, recipe)
     : generatePrism(assetId, recipe);
+  if (recipe.socle !== undefined) addSocle(built, recipe);
   // Стёкла, переплёты и откосы окон не запекаются: их сотни, откосы затенены заранее.
   bakeLocalAo(built.parts.filter((part) => !NO_AO.test(part.partId)));
   // Слияние частей с цветами вершин: один меш на группу прозрачности вместо десятка.
@@ -179,6 +187,64 @@ export function generateFootprint(
     physics: built.physics,
     ...(built.lights.length ? { lights: built.lights } : {}),
   };
+}
+
+/** Контуры цоколя: корпуса, стоящие на земле (поднятые корпуса — башни, надстройки — нет). */
+export function socleOutlines(recipe: FootprintRecipe): Point2[][] {
+  return recipe.sections?.length
+    ? recipe.sections.filter((x) => !x.elevation).map((x) => x.outline)
+    : [recipe.outline];
+}
+
+/** Поднимает готовое здание на `socle` и ставит под ним сплошной цоколь с коллайдером. */
+function addSocle(
+  built: { parts: StaticMeshPart[]; physics: BuildingPhysicsAsset; lights: StaticLightSource[] },
+  recipe: FootprintRecipe,
+) {
+  const s = recipe.socle!;
+  if (!(Number.isFinite(s) && s >= 0.1 && s <= 30)) throw new Error('Invalid footprint socle');
+  if (recipe.elevation !== undefined)
+    throw new Error('Footprint socle and elevation are exclusive');
+  for (const part of built.parts)
+    for (let i = 1; i < part.positions.length; i += 3) part.positions[i] += s;
+  for (const light of built.lights) light.position.y += s;
+  for (const collider of built.physics.colliders) collider.position.y += s;
+  const part = meshPart('socle', 'wall', recipe.details?.plinth?.color ?? recipe.wallColor);
+  socleOutlines(recipe).forEach((outline, k) => {
+    const shape = triangulate(outline);
+    const ring = shape.points,
+      n = ring.length;
+    const vertices: number[] = [];
+    for (const [x, z] of ring) vertices.push(x, 0, z);
+    for (const [x, z] of ring) vertices.push(x, s, z);
+    const indices: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const [px, pz] = ring[i],
+        [qx, qz] = ring[j];
+      addFace(part, [
+        [px, 0, pz],
+        [px, s, pz],
+        [qx, s, qz],
+        [qx, 0, qz],
+      ]);
+      indices.push(i, n + i, n + j, i, n + j, j);
+    }
+    for (let t = 0; t < shape.triangles.length; t += 3) {
+      const [a, b, c] = shape.triangles.slice(t, t + 3);
+      indices.push(a, b, c, n + a, n + c, n + b);
+    }
+    built.physics.colliders.push({
+      id: `socle-${k}`,
+      kind: 'mesh',
+      position: { x: 0, y: 0, z: 0 },
+      ...fixed,
+      vertices,
+      indices,
+    });
+  });
+  built.parts.push(part);
+  built.physics.bounds = boundsOf(built.parts);
 }
 
 function generateSections(

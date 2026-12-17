@@ -64,13 +64,18 @@ interface Manifest {
 }
 
 const readJson = <T = any>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
+// Папка модели по каталогу: дома расширения лежат в expansion/<id>/.
+const CATALOG = readJson<{ assets: Record<string, string> }>(
+  join(BUILDINGS_DIR, 'catalog.json'),
+).assets;
+const modelDir = (id: string) => join(BUILDINGS_DIR, dirname(CATALOG[id] ?? `${id}/asset.json`));
 
 function loadPlacements(): Placement[] {
   const out: Placement[] = [];
   for (const file of readdirSync(CELLS_DIR).filter((f) => f.endsWith('.json'))) {
     for (const entry of readJson(join(CELLS_DIR, file)).buildings ?? []) {
-      if (typeof entry.assetId !== 'string' || !entry.assetId.startsWith('osm-way-')) continue;
-      const assetPath = join(BUILDINGS_DIR, entry.assetId, 'asset.json');
+      if (typeof entry.assetId !== 'string' || !entry.assetId.startsWith('osm-')) continue;
+      const assetPath = join(modelDir(entry.assetId), 'asset.json');
       if (!existsSync(assetPath)) continue;
       const r = entry.rotation;
       if (r && (Math.abs(r.x) > 1e-6 || Math.abs(r.y) > 1e-6 || Math.abs(r.z) > 1e-6))
@@ -78,7 +83,10 @@ function loadPlacements(): Placement[] {
       out.push({
         id: entry.assetId,
         x: entry.position.x,
-        y: entry.position.y ?? 0,
+        // Цоколь внутри модели закопан: пол первого этажа примерно на 0,4 м выше улицы.
+        y:
+          (entry.position.y ?? 0) -
+          Math.max(0, (readJson(join(modelDir(entry.assetId), 'source.json')).socle ?? 0) - 0.4),
         z: entry.position.z,
         name: readJson(assetPath).metadata?.name ?? entry.assetId,
       });
@@ -209,7 +217,7 @@ async function main() {
   const glbOf = (id: string) => {
     let glb = glbCache.get(id);
     if (!glb) {
-      const recipe = readJson<FootprintRecipe>(join(BUILDINGS_DIR, id, 'source.json'));
+      const recipe = readJson<FootprintRecipe>(join(modelDir(id), 'source.json'));
       glb = Buffer.from(encodeStaticGlb(generateFootprint(id, recipe).parts)).toString('base64');
       glbCache.set(id, glb);
     }

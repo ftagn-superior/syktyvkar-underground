@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1547201202",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 65",
+    "description": "Кирпичная пятиэтажка 1975 года красно-коричневого цвета. Весь первый этаж вдоль улицы занят аптеками, кафе и магазинами с разноцветными вывесками.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "shopfront"]
+  }
+}

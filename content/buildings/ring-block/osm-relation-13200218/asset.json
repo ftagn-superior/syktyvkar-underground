@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-relation-13200218",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "ТРЦ «Парма»",
+    "description": "Торгово-развлекательный центр на Коммунистической, 50: четыре этажа в плиточной облицовке серыми и коричневыми полосами, высокие стеклянные вставки и витрины магазинов вдоль улицы.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "mall", "shopfront"]
+  }
+}

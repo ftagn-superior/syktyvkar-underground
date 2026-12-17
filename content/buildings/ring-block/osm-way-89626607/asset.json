@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-89626607",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 91",
+    "description": "Одноэтажный торговый павильон: витрины на улицу с зелёной вывеской аптеки, глухие светлые стены со двора.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "shopfront"]
+  }
+}

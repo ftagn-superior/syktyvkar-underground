@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1291226455",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 88/1",
+    "description": "Одноэтажный павильон в серой плитке под зелёной вальмовой крышей: салон связи с красной вывеской и навесом над входом со стороны улицы.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "hipped-roof", "shopfront"]
+  }
+}

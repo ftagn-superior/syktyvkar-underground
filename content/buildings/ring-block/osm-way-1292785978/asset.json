@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1292785978",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 43",
+    "description": "Белая панельная пятиэтажка. На первом этаже со стороны улицы — магазин с зелёной вывеской, со двора — детская площадка и подъезды с синими козырьками.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "shopfront"]
+  }
+}

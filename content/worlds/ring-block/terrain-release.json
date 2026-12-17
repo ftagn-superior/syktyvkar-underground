@@ -12804,6 +12804,15 @@
             "y": 24.9343315,
             "z": -157.92
           }
+        },
+        {
+          "id": "railway-station",
+          "name": "Вокзал Сыктывкар",
+          "position": {
+            "x": -1288.76,
+            "y": 37.99660089500001,
+            "z": 643.02
+          }
         }
       ]
     },
@@ -31936,8 +31945,8 @@
     "extendToWorldBounds": true
   },
   "expected": {
-    "assetReleaseVersion": "7825f3cdbbed6390d1c6a87af7bdb153730f7f2e73a0991a55de3b4baf3455f3",
+    "assetReleaseVersion": "62d79864d2ed4c15c6911d2dba595f79108fe4e24e326c0aa3e9d89abaaae8d9",
     "seedVersion": "edaa584b7f50cb45b8ca8a1540a524997a35895e98a0daf987474b0ba316448b",
-    "mapVersion": "f6005433356dd6a50bec73aa962260f45b2ec9e0b0bf1f9d16e099858917e922"
+    "mapVersion": "6f72851bbc7d7e64ca66b61431ae4a8c8348e6512aea46cc2d9c00302f19111d"
   }
 }

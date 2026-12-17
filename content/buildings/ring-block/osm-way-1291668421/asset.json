@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1291668421",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "ТЦ «Аврора»",
+    "description": "Торговый центр на Коммунистической, 52: три высоких этажа в светло-серой плитке, большие витражи и витрины вдоль улицы, широкая лестница к главному входу.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "mall", "shopfront"]
+  }
+}

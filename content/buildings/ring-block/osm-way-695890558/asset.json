@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-695890558",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Вокзал Сыктывкар",
+    "description": "Железнодорожный вокзал на улице Морозова, 1, в конце Коммунистической. Кремовые двухэтажные крылья с белыми пилястрами и синей крышей, высокий центральный зал с синей надписью «СЫКТЫВКАР» и белая башня со шпилем. Фасад обращён к привокзальной площади.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "landmark", "multi-part", "station"]
+  }
+}

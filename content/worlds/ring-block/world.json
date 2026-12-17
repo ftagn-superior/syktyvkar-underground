@@ -198,6 +198,15 @@
         "y": 17.14,
         "z": -157.92
       }
+    },
+    {
+      "id": "railway-station",
+      "name": "Вокзал Сыктывкар",
+      "position": {
+        "x": -1288.76,
+        "y": 35.1,
+        "z": 643.02
+      }
     }
   ],
   "cells": ["cells/0_0.json", "cells/expansion-buildings.json"],

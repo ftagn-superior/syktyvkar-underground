@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1321592928",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 47",
+    "description": "Панельная пятиэтажка торцом к улице. На торце — советская мозаика с фигурой рабочего, под ней пристроенный магазин с красной вывеской.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "mural", "shopfront"]
+  }
+}

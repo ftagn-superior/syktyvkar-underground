@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-89626598",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 72",
+    "description": "Девятиэтажное общежитие из белых блоков с серым цоколем; на торцах — вертикальные ряды открытых балконов.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-9"]
+  }
+}

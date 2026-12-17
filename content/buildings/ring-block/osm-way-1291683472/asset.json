@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1291683472",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 48",
+    "description": "Длинный девятиэтажный панельный дом, отступающий от улицы за полосу берёз; остеклённые лоджии со стороны двора.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-9"]
+  }
+}

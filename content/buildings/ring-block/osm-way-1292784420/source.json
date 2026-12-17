@@ -1,0 +1,90 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [
+      -10.74,
+      20.09
+    ],
+    [
+      -12.12,
+      17.46
+    ],
+    [
+      -33.89,
+      28.46
+    ],
+    [
+      -43.06,
+      10.68
+    ],
+    [
+      33.88,
+      -28.46
+    ],
+    [
+      43.05,
+      -10.69
+    ],
+    [
+      15.84,
+      3.02
+    ],
+    [
+      17.21,
+      5.66
+    ]
+  ],
+  "socle": 4.18,
+  "height": 17,
+  "floors": 5,
+  "windows": true,
+  "wallColor": "#d8dadb",
+  "roofColor": "#5e6464",
+  "windowColor": "#29343c",
+  "merge": true,
+  "wallMaterial": "plaster",
+  "windowLayout": {
+    "spacing": 3,
+    "width": 1.6,
+    "height": 1.8,
+    "frameColor": "#f2f2ee"
+  },
+  "details": {
+    "plinth": {
+      "height": 0.9,
+      "color": "#9aa0a3"
+    },
+    "parapet": {
+      "height": 0.6,
+      "copingColor": "#c7cacb"
+    },
+    "pilasters": {
+      "facing": [
+        "NW"
+      ],
+      "every": 3,
+      "width": 0.4,
+      "depth": 0.05,
+      "color": "#eceeee"
+    },
+    "wallText": [
+      {
+        "facing": "NW",
+        "text": "ПОЛИКЛИНИКА",
+        "fromTop": 12.5,
+        "height": 0.9,
+        "width": 11,
+        "color": "#2856b0"
+      }
+    ],
+    "porch": {
+      "facing": "NW",
+      "width": 12,
+      "depth": 3,
+      "height": 3.1,
+      "wallColor": "#4a6573",
+      "roofColor": "#c9ccce",
+      "doorColor": "#38454d"
+    }
+  }
+}

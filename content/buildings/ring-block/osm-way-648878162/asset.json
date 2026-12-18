@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-648878162",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 108/2",
+    "description": "Одноэтажная подстанция из светлого силикатного кирпича без окон с металлической дверью и решётками вентиляции на северо-востоке (этажность снижена с 2 до 1 по Street View). Фасад NW не подтверждён (нет панорамы).",
+    "category": "buildings",
+    "tags": ["brick", "building", "documented-address", "floors-1", "substation"]
+  }
+}

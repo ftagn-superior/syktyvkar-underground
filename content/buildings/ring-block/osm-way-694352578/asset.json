@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-694352578",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Ленина, 100/2",
+    "description": "Одноэтажная хозяйственная постройка со светло-серыми стенами и тёмно-коричнево-бордовой скатной крышей (верх виден сквозь листву на кадре NW). Наличие окон и двери не подтверждено из-за листвы, фасады SW, NE и SE не подтверждены (нет панорамы).",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "hipped-roof"]
+  }
+}

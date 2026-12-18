@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1284413712",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 126/1",
+    "description": "Одноэтажное дворовое кирпичное здание светло-бежевого цвета: кадр NW перекрыт зданием Интернациональная, 110, SW.1 и SW.2 частично закрыты забором и листвой, фасады NE и SE без панорамы (детали не подтверждены).",
+    "category": "buildings",
+    "tags": ["brick", "building", "documented-address", "floors-1", "unconfirmed-streetview"]
+  }
+}

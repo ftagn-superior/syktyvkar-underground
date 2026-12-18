@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708084995",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Бабушкина, 19/5",
+    "description": "Одноэтажное дворовое здание светло-серо-бежевого цвета: фасад N (67 м) в основном закрыт листвой и деталями не различим, фасады E, S и W без панорамы (не подтверждено по Street View).",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "unconfirmed-streetview"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-671339118",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 108/3",
+    "description": "Трёхэтажное общественное здание в нейтральной отделке: единственный кадр NW (82.9 м, 60°) закрыт листвой деревьев, фасады NE, SE и SW без панорамы (не подтверждено по Street View).",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "office", "unconfirmed-streetview"]
+  }
+}

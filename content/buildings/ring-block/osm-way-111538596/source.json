@@ -1,0 +1,183 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [1.97, -10.42],
+    [3.06, -8.25],
+    [5.29, -9.34],
+    [10.67, 1.43],
+    [8.44, 2.52],
+    [9.54, 4.72],
+    [-2.02, 10.42],
+    [-3.11, 8.22],
+    [-5.29, 9.29],
+    [-10.67, -1.48],
+    [-8.49, -2.55],
+    [-9.58, -4.74]
+  ],
+  "socle": 1.82,
+  "windows": true,
+  "wallColor": "#9e4f3f",
+  "roofColor": "#335343",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "office",
+  "sections": [
+    {
+      "id": "nw",
+      "outline": [
+        [-9.58, -4.74],
+        [1.97, -10.42],
+        [3.06, -8.25],
+        [-8.49, -2.55]
+      ],
+      "floors": 3,
+      "height": 10.2,
+      "windowLayout": {
+        "spacing": 2.9,
+        "width": 1.45,
+        "height": 1.65,
+        "sill": 0.85,
+        "frameColor": "#efede7",
+        "overrides": [
+          {
+            "facing": ["NE", "SW", "SE"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.65,
+          "color": "#6e6a64"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#335343"
+        }
+      }
+    },
+    {
+      "id": "mid",
+      "outline": [
+        [-10.67, -1.48],
+        [5.29, -9.34],
+        [10.67, 1.43],
+        [-5.29, 9.29]
+      ],
+      "floors": 3,
+      "height": 10.2,
+      "doors": [[8.73, -2.45]],
+      "windowLayout": {
+        "spacing": 2.15,
+        "width": 1.25,
+        "height": 1.65,
+        "sill": 0.85,
+        "margin": 0.4,
+        "frameColor": "#efede7",
+        "overrides": [
+          {
+            "facing": ["NW", "SE"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.65,
+          "color": "#6e6a64"
+        },
+        "hippedRoof": {
+          "height": 2.2,
+          "color": "#335343",
+          "chimneys": 1,
+          "chimneyColor": "#8d857b"
+        },
+        "pilasters": {
+          "facing": ["NE", "SW"],
+          "every": 2.2,
+          "width": 0.35,
+          "depth": 0.12,
+          "color": "#95493a"
+        },
+        "wallText": [
+          {
+            "facing": "NE",
+            "text": "КПРФ",
+            "at": 0.36,
+            "fromTop": 6.7,
+            "height": 0.55,
+            "width": 2.1,
+            "color": "#d93a32"
+          }
+        ]
+      }
+    },
+    {
+      "id": "se",
+      "outline": [
+        [-3.11, 8.22],
+        [8.44, 2.52],
+        [9.54, 4.72],
+        [-2.02, 10.42]
+      ],
+      "floors": 3,
+      "height": 10.2,
+      "windowLayout": {
+        "spacing": 2.9,
+        "width": 1.45,
+        "height": 1.65,
+        "sill": 0.85,
+        "frameColor": "#efede7",
+        "overrides": [
+          {
+            "facing": ["NE", "SW", "NW"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.65,
+          "color": "#6e6a64"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#335343"
+        }
+      }
+    },
+    {
+      "id": "attic",
+      "outline": [
+        [-8.19, 1.89],
+        [7.6, -5.88],
+        [11, 0.91],
+        [-4.79, 8.68]
+      ],
+      "elevation": 10,
+      "floors": 1,
+      "height": 13,
+      "wallColor": "#b6967a",
+      "windowLayout": {
+        "spacing": 4.5,
+        "width": 1.45,
+        "height": 1.5,
+        "sill": 0.65,
+        "frameColor": "#efede7",
+        "overrides": [
+          {
+            "facing": ["NW", "SE"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "hippedRoof": {
+          "height": 1.5,
+          "color": "#335343"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-111538596",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 110",
+    "description": "Трёх-четырёхэтажное кирпичное здание из красно-коричневого кирпича с мезонином четвёртого этажа из светлого кирпича, пилястрами, входом и вывеской на северо-восточном фасаде и тёмно-зелёной скатной крышей. Торцы NW и SE не подтверждены (нет панорамы).",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "hipped-roof", "office", "pilasters"]
+  }
+}

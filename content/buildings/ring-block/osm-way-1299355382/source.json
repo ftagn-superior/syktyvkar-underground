@@ -1,0 +1,45 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [13.92, 10.23],
+    [8.15, 12.85],
+    [5.16, 6.4],
+    [-12.2, 14.23],
+    [-15.68, 6.63],
+    [-22.97, 9.84],
+    [-26.22, 2.8],
+    [-4.26, -7.34],
+    [-0.81, -0.1],
+    [10.08, -5.02],
+    [7.67, -10.28],
+    [16.38, -14.23],
+    [26.23, 7.26],
+    [14.93, 12.37]
+  ],
+  "socle": 3.21,
+  "floors": 2,
+  "height": 6,
+  "windows": true,
+  "wallColor": "#c8c4bc",
+  "roofColor": "#64676a",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowGlow": "window",
+  "windowLayout": {
+    "spacing": 3,
+    "width": 1.3,
+    "height": 1.4,
+    "frameColor": "#efede7"
+  },
+  "details": {
+    "plinth": {
+      "height": 0.45,
+      "color": "#848078"
+    },
+    "parapet": {
+      "height": 0.3,
+      "copingColor": "#98948c"
+    }
+  },
+  "merge": true
+}

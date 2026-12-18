@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1299355382",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Кирова, 38/2",
+    "description": "Двухэтажное дворовое здание в нейтральной отделке: все 5 уличных кадров с ул. Кирова полностью перекрыты передним зданием первой линии, остальные 7 фасадов без панорамы (не подтверждено по Street View).",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "unconfirmed-streetview"]
+  }
+}

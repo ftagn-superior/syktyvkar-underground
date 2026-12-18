@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708084993",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Бабушкина, 19/3",
+    "description": "Одноэтажное дворовое здание в нейтральной отделке: единственный кадр W (75.3 м) полностью закрыт деревьями и кустами, фасады N, E и S без панорамы (не подтверждено по Street View).",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "unconfirmed-streetview"]
+  }
+}

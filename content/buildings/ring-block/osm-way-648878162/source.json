@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-7.53, -0.41],
+    [4.04, -6.31],
+    [7.52, 0.41],
+    [-4.06, 6.3]
+  ],
+  "socle": 1.32,
+  "floors": 1,
+  "height": 3.8,
+  "windows": false,
+  "wallColor": "#cbc7bc",
+  "roofColor": "#666769",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "none",
+  "details": {
+    "plinth": {
+      "height": 0.4,
+      "color": "#85827b"
+    },
+    "parapet": {
+      "height": 0.3,
+      "copingColor": "#959189"
+    },
+    "paint": [
+      {
+        "facing": ["SE"],
+        "from": 0.55,
+        "to": 1,
+        "bottom": 0.4,
+        "top": 3.8,
+        "color": "#b98886"
+      }
+    ],
+    "garageDoors": {
+      "facing": ["NE"],
+      "width": 2.2,
+      "height": 2.4,
+      "every": 5,
+      "colors": ["#696d6b"]
+    }
+  },
+  "merge": true
+}

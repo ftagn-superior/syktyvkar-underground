@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-85585755",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Жилой дом, Коммунистическая 68",
+    "description": "Пятиэтажный панельный жилой дом с бежево-розоватыми панелями, тёмно-бордовым цоколем, глухим торцом SE со светлой полосой и балконами на NE. Фасады NW и SW без панорам не подтверждены.",
+    "category": "buildings",
+    "tags": ["building", "residential", "floors-5", "panel"]
+  }
+}

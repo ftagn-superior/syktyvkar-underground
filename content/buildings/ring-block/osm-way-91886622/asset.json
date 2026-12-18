@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-91886622",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Детский сад, Коммунистическая 75А",
+    "description": "Двухэтажное здание детского сада со светлым серо-кремовым фасадом, тёмно-зелёным цоколем, плоской крышей и широкими окнами. Внутренние дворы без панорам не подтверждены.",
+    "category": "buildings",
+    "tags": ["building", "public", "kindergarten", "floors-2"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-670340792",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Торговый павильон, Коммунистическая 70/1",
+    "description": "Двухэтажный торговый павильон со светлыми панелями первого этажа, витриной со стороны SE и бордовым мансардным вторым этажом. Фасады NE и NW без панорам не подтверждены.",
+    "category": "buildings",
+    "tags": ["building", "retail", "floors-2", "shopfront"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-89626616",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Жилой дом, Коммунистическая 84",
+    "description": "Пятиэтажный панельный жилой дом с розовато-серыми панелями, глухим торцом SE с тёпло-бежевыми декоративными вставками и балконами на продольных сторонах.",
+    "category": "buildings",
+    "tags": ["building", "residential", "floors-5", "panel"]
+  }
+}

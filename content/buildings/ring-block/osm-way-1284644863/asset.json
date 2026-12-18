@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1284644863",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 126 («Гранат»)",
+    "description": "Трёхэтажное общественное здание в тёплой жёлто-охристой штукатурке с цокольным первым этажом из тёмно-коричневой и серой отделки, широкой входной лестницей со стороны Интернациональной и тёмной вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "hipped-roof", "public", "shopfront"]
+  }
+}

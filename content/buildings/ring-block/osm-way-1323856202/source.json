@@ -1,0 +1,211 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [11.99, -53.61],
+    [23.66, 18.8],
+    [25.39, 29],
+    [16.58, 42.85],
+    [7, 45.52],
+    [-21.19, 53.6],
+    [-25.39, 39.15],
+    [2.8, 31.07],
+    [8.72, 21.16],
+    [-2.94, -51.23]
+  ],
+  "socle": 5.68,
+  "windows": true,
+  "wallColor": "#e0c2ba",
+  "roofColor": "#735852",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowGlow": "window",
+  "sections": [
+    {
+      "id": "east-wing",
+      "outline": [
+        [11.99, -53.61],
+        [23.66, 18.8],
+        [8.72, 21.16],
+        [-2.94, -51.23]
+      ],
+      "floors": 4,
+      "height": 13.6,
+      "windowLayout": {
+        "spacing": 3.4,
+        "width": 1.55,
+        "height": 1.5,
+        "frameColor": "#eceae4",
+        "overrides": [
+          {
+            "facing": ["S"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.7,
+          "color": "#7d7470"
+        },
+        "hippedRoof": {
+          "height": 2.2,
+          "color": "#735852"
+        },
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0.45,
+            "to": 0.8,
+            "bottom": 0,
+            "top": 13.6,
+            "color": "#ced6cb"
+          },
+          {
+            "facing": ["W"],
+            "from": 0.2,
+            "to": 0.55,
+            "bottom": 0,
+            "top": 13.6,
+            "color": "#ced6cb"
+          }
+        ],
+        "balconies": [
+          {
+            "facing": ["E"],
+            "at": [0.22, 0.56, 0.85],
+            "width": 4,
+            "depth": 0.9,
+            "color": "#8c695c",
+            "glazing": "#8a959c",
+            "fromFloor": 1
+          }
+        ],
+        "porch": {
+          "facing": "N",
+          "at": 0.5,
+          "width": 4.8,
+          "depth": 1.2,
+          "height": 3.2,
+          "wallColor": "#e0c2ba",
+          "roofColor": "#8c3b36",
+          "doorColor": "#d8d6d4"
+        }
+      }
+    },
+    {
+      "id": "corner",
+      "outline": [
+        [23.66, 18.8],
+        [25.39, 29],
+        [16.58, 42.85],
+        [7, 45.52],
+        [2.8, 31.07],
+        [8.72, 21.16]
+      ],
+      "floors": 4,
+      "height": 13.6,
+      "windowLayout": {
+        "spacing": 3.4,
+        "width": 1.55,
+        "height": 1.5,
+        "frameColor": "#eceae4",
+        "overrides": [
+          {
+            "facing": ["N", "NW", "W"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.7,
+          "color": "#7d7470"
+        },
+        "parapet": {
+          "height": 0.5,
+          "copingColor": "#735852"
+        },
+        "balconies": [
+          {
+            "facing": ["SE"],
+            "at": [0.5],
+            "width": 5.5,
+            "depth": 0.9,
+            "color": "#8c695c",
+            "glazing": "#d8dcd8",
+            "fromFloor": 1
+          }
+        ],
+        "porch": {
+          "facing": "SE",
+          "at": 0.5,
+          "width": 5,
+          "depth": 1.1,
+          "height": 3.4,
+          "wallColor": "#e0c2ba",
+          "roofColor": "#8c3b36",
+          "doorColor": "#d8d6d4"
+        }
+      }
+    },
+    {
+      "id": "south-wing",
+      "outline": [
+        [7, 45.52],
+        [-21.19, 53.6],
+        [-25.39, 39.15],
+        [2.8, 31.07]
+      ],
+      "floors": 4,
+      "height": 13.6,
+      "windowLayout": {
+        "spacing": 3.4,
+        "width": 1.55,
+        "height": 1.5,
+        "frameColor": "#eceae4",
+        "overrides": [
+          {
+            "facing": ["E"],
+            "none": true
+          },
+          {
+            "facing": ["W"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.7,
+          "color": "#7d7470"
+        },
+        "hippedRoof": {
+          "height": 2.2,
+          "color": "#735852"
+        },
+        "balconies": [
+          {
+            "facing": ["S"],
+            "at": [0.72],
+            "width": 4.8,
+            "depth": 0.9,
+            "color": "#8c695c",
+            "glazing": "#d8dcd8",
+            "fromFloor": 1
+          }
+        ],
+        "porch": {
+          "facing": "W",
+          "at": 0.5,
+          "width": 3.2,
+          "depth": 1.1,
+          "height": 3.2,
+          "wallColor": "#e0c2ba",
+          "roofColor": "#8c3b36",
+          "doorColor": "#d8d6d4"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

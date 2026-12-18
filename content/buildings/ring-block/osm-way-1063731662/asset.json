@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1063731662",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Павильон у дома 126 по Интернациональной улице",
+    "description": "Одноэтажный торговый павильон со светлыми рольставнями, тёмно-коричневым фризом по верху и остеклённой правой секцией со стороны Интернациональной улицы.",
+    "category": "buildings",
+    "tags": ["building", "floors-1", "shopfront"]
+  }
+}

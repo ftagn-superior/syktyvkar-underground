@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1326193825",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 131",
+    "description": "Пятиэтажное общественное здание с тёплой коричневато-бежевой оштукатуренной поверхностью, светлыми вертикальными пилястрами на уличном фасаде, бордово-коричневой мансардной полосой по верху и входным торговым порталом в центральной части.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "multi-part", "public", "shopfront"]
+  }
+}

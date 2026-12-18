@@ -31,6 +31,10 @@
       {
         "facing": ["SE"],
         "spacing": 5.5
+      },
+      {
+        "facing": ["SW"],
+        "spacing": 2.5
       }
     ]
   },

@@ -23,7 +23,13 @@
     "width": 1.15,
     "height": 1.5,
     "sill": 0.8,
-    "frameColor": "#ddd5c7"
+    "frameColor": "#ddd5c7",
+    "overrides": [
+      {
+        "facing": ["SW"],
+        "spacing": 2.4
+      }
+    ]
   },
   "sections": [
     {

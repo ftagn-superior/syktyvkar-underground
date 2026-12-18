@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1299561753",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Бабушкина, 5",
+    "description": "Двухэтажное деревянное здание в тёмно-зелёной окраске со светлыми оконными рамами, входом со стороны улицы Бабушкина, небольшой южной пристройкой и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "hipped-roof", "office", "public"]
+  }
+}

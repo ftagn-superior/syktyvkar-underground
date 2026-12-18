@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-671425333",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Бабушкина, 1",
+    "description": "Пятиэтажное оштукатуренное административное здание пыльно-розового тона со светлыми вертикальными пилястрами и карнизами, спаренными окнами, входом со стороны улицы Бабушкина и тёмно-бордовой мансардной вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "hipped-roof", "office", "public"]
+  }
+}

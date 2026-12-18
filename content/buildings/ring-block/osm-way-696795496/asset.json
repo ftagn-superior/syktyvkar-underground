@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-696795496",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Бабушкина, 38",
+    "description": "Семиэтажное двухсекционное общежитие в светло-серо-бежевой мелкой плитке с вертикальной колонкой остеклённых лоджий и более высокой западной секцией, открытыми балконами на торцах и одноэтажной торговой пристройкой со стороны улицы Бабушкина.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-7", "shopfront"]
+  }
+}

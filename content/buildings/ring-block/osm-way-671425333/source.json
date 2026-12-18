@@ -1,0 +1,133 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [14.14, -15.38],
+    [19.07, -0.34],
+    [15.8, 0.73],
+    [17.73, 6.65],
+    [-9.25, 15.37],
+    [-11.39, 8.81],
+    [-14.36, 9.77],
+    [-19.08, -4.66]
+  ],
+  "socle": 2.31,
+  "height": 16.5,
+  "floors": 5,
+  "windows": true,
+  "wallColor": "#a88a82",
+  "roofColor": "#7a3f3a",
+  "windowColor": "#2c353d",
+  "wallMaterial": "plaster",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.6,
+    "width": 0.9,
+    "height": 1.45,
+    "group": 2,
+    "gap": 0.25,
+    "frameColor": "#ebe6de",
+    "overrides": [
+      {
+        "facing": ["W", "E"],
+        "spacing": 5.5,
+        "group": 1,
+        "width": 1.25,
+        "margin": 3
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "north-main",
+      "outline": [
+        [-19.08, -4.66],
+        [14.14, -15.38],
+        [19.07, -0.34],
+        [15.8, 0.73],
+        [-11.39, 8.81],
+        [-14.36, 9.77]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.65,
+          "color": "#8a6b68"
+        },
+        "hippedRoof": {
+          "height": 2.5,
+          "color": "#7a3f3a"
+        },
+        "pilasters": {
+          "facing": ["N", "W"],
+          "every": 3.6,
+          "width": 0.75,
+          "depth": 0.14,
+          "color": "#bfb6b0"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 12.6,
+            "top": 13,
+            "color": "#bfb6b0"
+          },
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 15.6,
+            "top": 16.5,
+            "color": "#bfb6b0"
+          }
+        ]
+      },
+      "doors": [[8, -13.2]]
+    },
+    {
+      "id": "south-bar",
+      "outline": [
+        [-11.39, 8.81],
+        [15.8, 0.73],
+        [17.73, 6.65],
+        [-9.25, 15.37]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.65,
+          "color": "#8a6b68"
+        },
+        "hippedRoof": {
+          "height": 2.1,
+          "color": "#7a3f3a"
+        },
+        "pilasters": {
+          "facing": ["S"],
+          "every": 3.6,
+          "width": 0.75,
+          "depth": 0.14,
+          "color": "#bfb6b0"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 12.6,
+            "top": 13,
+            "color": "#bfb6b0"
+          },
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 15.6,
+            "top": 16.5,
+            "color": "#bfb6b0"
+          }
+        ]
+      }
+    }
+  ],
+  "merge": true
+}

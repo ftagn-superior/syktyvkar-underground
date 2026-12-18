@@ -1,0 +1,80 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-15.62, -1.09],
+    [10.51, -9.75],
+    [15.61, 5.44],
+    [9.5, 7.47],
+    [8.03, 3.12],
+    [-11.98, 9.75]
+  ],
+  "socle": 1.35,
+  "height": 6.8,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#5d786b",
+  "roofColor": "#69706d",
+  "windowColor": "#2c353d",
+  "wallMaterial": "wood",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.6,
+    "width": 1.25,
+    "height": 1.45,
+    "frameColor": "#eceae4"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "outline": [
+        [-15.62, -1.09],
+        [10.51, -9.75],
+        [14.16, 1.09],
+        [8.03, 3.12],
+        [-11.98, 9.75]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.55,
+          "color": "#6b6763"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#69706d",
+          "chimneys": 1,
+          "chimneyColor": "#8d5b4c"
+        }
+      },
+      "doors": [[4, -7]]
+    },
+    {
+      "id": "se-annex",
+      "outline": [
+        [8.03, 3.12],
+        [14.16, 1.09],
+        [15.61, 5.44],
+        [9.5, 7.47]
+      ],
+      "wallColor": "#9b8482",
+      "wallMaterial": "plaster",
+      "windowLayout": {
+        "spacing": 2.8,
+        "width": 1.15,
+        "height": 1.35,
+        "frameColor": "#eceae4"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.55,
+          "color": "#6b6763"
+        },
+        "hippedRoof": {
+          "height": 1.2,
+          "color": "#69706d"
+        }
+      },
+      "doors": [[8.8, 5.3]]
+    }
+  ],
+  "merge": true
+}

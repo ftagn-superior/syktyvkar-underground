@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1282467520",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Бабушкина, 31",
+    "description": "Многосекционный кирпичный жилой комплекс переменной этажности (7–10 этажей) в светло-кремовом и терракотово-красном кирпиче с тёмно-серым каменным первым этажом, десятиэтажной угловой башней, проездной аркой на востоке и остеклёнными лоджиями.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-10", "shopfront"]
+  }
+}

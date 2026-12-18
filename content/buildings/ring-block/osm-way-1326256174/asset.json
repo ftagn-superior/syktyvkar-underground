@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1326256174",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Бабушкина, 19",
+    "description": "Четырёхэтажное оштукатуренное офисное здание в светло-персиковых тонах со светлыми пилястрами и карнизами, центральным витражным остеклением по северному фасаду, эркерами и высокой красной мансардной вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "hipped-roof", "office", "public"]
+  }
+}

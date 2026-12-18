@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-8.46, -12.33],
+    [-4.37, -13.67],
+    [-2.23, -7.11],
+    [1.98, -8.47],
+    [8.45, 11.2],
+    [0.81, 13.66]
+  ],
+  "socle": 1.66,
+  "height": 6.8,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#5d786b",
+  "roofColor": "#69706d",
+  "windowColor": "#2c353d",
+  "wallMaterial": "wood",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.6,
+    "width": 1.25,
+    "height": 1.45,
+    "frameColor": "#eceae4"
+  },
+  "sections": [
+    {
+      "id": "north-wing",
+      "outline": [
+        [-8.46, -12.33],
+        [-4.37, -13.67],
+        [-2.23, -7.11],
+        [-6.32, -5.77]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.55,
+          "color": "#6b6763"
+        },
+        "hippedRoof": {
+          "height": 1.5,
+          "color": "#69706d"
+        }
+      }
+    },
+    {
+      "id": "south-wing",
+      "outline": [
+        [-6.32, -5.77],
+        [-2.23, -7.11],
+        [1.98, -8.47],
+        [8.45, 11.2],
+        [0.81, 13.66]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.55,
+          "color": "#6b6763"
+        },
+        "hippedRoof": {
+          "height": 1.6,
+          "color": "#69706d"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

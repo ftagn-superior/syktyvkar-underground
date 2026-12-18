@@ -1,0 +1,193 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [17.68, 18.42],
+    [-25.9, -2.93],
+    [-27.65, 0.59],
+    [-37.26, -4.12],
+    [-39.42, -4.3],
+    [-43.75, -3.13],
+    [-45.32, -6.6],
+    [-57.58, -4.26],
+    [-60.48, -19.24],
+    [-49.12, -21.41],
+    [-42.63, -22.76],
+    [-42.95, -24.01],
+    [-39.31, -24.73],
+    [-37.15, -24.75],
+    [-35.25, -24.27],
+    [-21.82, -17.93],
+    [5.26, -4.68],
+    [7.95, -4.48],
+    [40.5, -13.29],
+    [41.87, -8.31],
+    [53.58, -11.49],
+    [60.48, 13.63],
+    [19.42, 24.75]
+  ],
+  "socle": 5.6,
+  "height": 20.5,
+  "floors": 6,
+  "windows": true,
+  "wallColor": "#d4c3bd",
+  "roofColor": "#56595b",
+  "windowColor": "#2d3944",
+  "wallMaterial": "panel",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.1,
+    "width": 1.6,
+    "height": 1.6,
+    "frameColor": "#eceae4"
+  },
+  "sections": [
+    {
+      "id": "main-6f",
+      "outline": [
+        [17.68, 18.42],
+        [-25.9, -2.93],
+        [-27.65, 0.59],
+        [-37.26, -4.12],
+        [-39.42, -4.3],
+        [-43.75, -3.13],
+        [-45.32, -6.6],
+        [-57.58, -4.26],
+        [-60.48, -19.24],
+        [-49.12, -21.41],
+        [-42.63, -22.76],
+        [-42.95, -24.01],
+        [-39.31, -24.73],
+        [-37.15, -24.75],
+        [-35.25, -24.27],
+        [-21.82, -17.93],
+        [5.26, -4.68],
+        [7.95, -4.48]
+      ],
+      "height": 20.5,
+      "floors": 6,
+      "windowLayout": {
+        "spacing": 3.1,
+        "width": 1.6,
+        "height": 1.6,
+        "frameColor": "#eceae4",
+        "overrides": [
+          {
+            "facing": ["W"],
+            "spacing": 5.5,
+            "width": 1.8,
+            "margin": 3
+          },
+          {
+            "facing": ["E"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.9,
+          "color": "#7a5d58"
+        },
+        "parapet": {
+          "height": 0.8,
+          "copingColor": "#b5b1a9"
+        },
+        "paint": [
+          {
+            "facing": ["SW", "W", "N", "NE", "S"],
+            "from": 0,
+            "to": 1,
+            "bottom": 18.8,
+            "top": 21.3,
+            "color": "#ddd8cf"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.5,
+            "to": 1,
+            "bottom": 0.9,
+            "top": 18.8,
+            "color": "#e3e1db"
+          }
+        ],
+        "porch": {
+          "facing": "SW",
+          "at": 0.1,
+          "width": 9,
+          "depth": 2,
+          "height": 3.6,
+          "wallColor": "#cfc9c0",
+          "roofColor": "#8d9297",
+          "signColor": "#486d91",
+          "doorColor": "#3a3e44"
+        }
+      },
+      "doors": [[-51, -5.5]]
+    },
+    {
+      "id": "east-wing-3f",
+      "outline": [
+        [17.68, 18.42],
+        [7.95, -4.48],
+        [40.5, -13.29],
+        [41.87, -8.31],
+        [53.58, -11.49],
+        [60.48, 13.63],
+        [19.42, 24.75]
+      ],
+      "height": 11.2,
+      "floors": 3,
+      "windowLayout": {
+        "spacing": 3.2,
+        "width": 1.5,
+        "height": 1.8,
+        "frameColor": "#eceae4",
+        "overrides": [
+          {
+            "facing": ["S"],
+            "none": true
+          },
+          {
+            "facing": ["W"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 1.4,
+          "color": "#8d7b76"
+        },
+        "parapet": {
+          "height": 0.5,
+          "copingColor": "#56595b"
+        },
+        "pilasters": {
+          "facing": ["S", "N", "E"],
+          "every": 3.6,
+          "width": 0.45,
+          "depth": 0.14,
+          "color": "#e0ddd5"
+        },
+        "shopfront": {
+          "facing": ["S"],
+          "height": 3.1,
+          "glassColor": "#3a4b56",
+          "wallColor": "#8d7b76"
+        },
+        "paint": [
+          {
+            "facing": ["N", "E"],
+            "from": 0,
+            "to": 1,
+            "bottom": 7.4,
+            "top": 11.7,
+            "color": "#a35144"
+          }
+        ]
+      },
+      "doors": [[35, -11.8]]
+    }
+  ],
+  "merge": true
+}

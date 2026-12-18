@@ -1,0 +1,174 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-2.92, -10.84],
+    [-1.91, -7.26],
+    [16.33, -12.39],
+    [21.27, 4.96],
+    [4.52, 9.67],
+    [3.7, 6.81],
+    [-16.11, 12.38],
+    [-21.26, -5.68]
+  ],
+  "socle": 5.26,
+  "height": 21.6,
+  "floors": 7,
+  "windows": true,
+  "wallColor": "#ccc5bd",
+  "roofColor": "#565553",
+  "windowColor": "#2a333b",
+  "wallMaterial": "tile",
+  "windowLayout": {
+    "spacing": 3.6,
+    "width": 1.4,
+    "height": 1.55,
+    "frameColor": "#eceae4"
+  },
+  "sections": [
+    {
+      "id": "west-wing",
+      "outline": [
+        [-21.26, -5.68],
+        [-2.92, -10.84],
+        [-1.91, -7.26],
+        [3.7, 6.81],
+        [-16.11, 12.38]
+      ],
+      "height": 21.6,
+      "floors": 7,
+      "windowLayout": {
+        "spacing": 3.6,
+        "width": 1.4,
+        "height": 1.55,
+        "frameColor": "#eceae4",
+        "overrides": [
+          {
+            "facing": ["E"],
+            "none": true
+          },
+          {
+            "facing": ["W"],
+            "spacing": 11,
+            "margin": 1.5
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.65,
+          "color": "#7a726a"
+        },
+        "parapet": {
+          "height": 0.55,
+          "copingColor": "#a6a098"
+        },
+        "balconies": [
+          {
+            "facing": ["S"],
+            "at": [0.15],
+            "width": 3.4,
+            "depth": 0.35,
+            "color": "#ccc5bd",
+            "glazing": "#8fa2ad",
+            "fromFloor": 1
+          },
+          {
+            "facing": ["W"],
+            "at": [0.82],
+            "width": 2.2,
+            "depth": 1,
+            "color": "#ccc5bd",
+            "fromFloor": 2
+          }
+        ],
+        "paint": [
+          {
+            "facing": ["S"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0.65,
+            "top": 3.3,
+            "color": "#d7ccb4"
+          },
+          {
+            "facing": ["S"],
+            "from": 0.48,
+            "to": 1,
+            "bottom": 2.95,
+            "top": 3.4,
+            "color": "#6d2c2e"
+          }
+        ]
+      },
+      "doors": [[-6.5, 9.6]]
+    },
+    {
+      "id": "east-wing",
+      "outline": [
+        [-1.91, -7.26],
+        [16.33, -12.39],
+        [21.27, 4.96],
+        [4.52, 9.67],
+        [3.7, 6.81]
+      ],
+      "height": 19.6,
+      "floors": 7,
+      "windowLayout": {
+        "spacing": 3.6,
+        "width": 1.4,
+        "height": 1.55,
+        "frameColor": "#eceae4",
+        "overrides": [
+          {
+            "facing": ["W"],
+            "none": true
+          },
+          {
+            "facing": ["E"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.65,
+          "color": "#7a726a"
+        },
+        "parapet": {
+          "height": 0.55,
+          "copingColor": "#a6a098"
+        },
+        "shopfront": {
+          "facing": ["S"],
+          "height": 3.35,
+          "glassColor": "#364652",
+          "wallColor": "#d9ccb2",
+          "signColor": "#6d2c2e"
+        },
+        "wallText": [
+          {
+            "facing": "S",
+            "text": "ПЕЛЬМЕННАЯ",
+            "at": 0.52,
+            "fromTop": 16.9,
+            "height": 0.42,
+            "width": 11,
+            "color": "#efe9dc"
+          }
+        ],
+        "balconies": [
+          {
+            "facing": ["E"],
+            "at": [0.68],
+            "width": 2.5,
+            "depth": 1,
+            "color": "#ccc5bd",
+            "fromFloor": 1
+          }
+        ]
+      },
+      "doors": [[7.5, 8.8]]
+    }
+  ],
+  "merge": true
+}

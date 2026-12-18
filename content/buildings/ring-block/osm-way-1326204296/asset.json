@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1326204296",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Бабушкина, 21А",
+    "description": "Одноэтажное хозяйственное здание из красного кирпича с плоской кровлей и воротами со стороны южного двора.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1"]
+  }
+}

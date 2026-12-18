@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56659722",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 86",
+    "description": "Трёхэтажное здание из желтоватого кирпича на Советской, 86 с синим цоколем, синими входными тамбурами на дворовом фасаде, одноколонными торцами и шиферной вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "hipped-roof", "porch"]
+  }
+}

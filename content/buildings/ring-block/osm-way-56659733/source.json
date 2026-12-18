@@ -1,0 +1,86 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-9.86, -17.57],
+    [18.95, 7.09],
+    [9.86, 17.57],
+    [-18.96, -7.08]
+  ],
+  "socle": 2.72,
+  "height": 9,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#3e3d3b",
+  "roofColor": "#9ea3a6",
+  "windowColor": "#29343c",
+  "wallMaterial": "tile",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.6,
+    "width": 1.25,
+    "height": 1.6,
+    "frameColor": "#eceae4",
+    "overrides": [
+      {
+        "facing": ["SE", "NW"],
+        "spacing": 6.5,
+        "width": 1.25,
+        "margin": 3.5
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.35,
+      "color": "#b5b2ac"
+    },
+    "hippedRoof": {
+      "height": 2.3,
+      "color": "#9ea3a6",
+      "chimneys": 2,
+      "chimneyColor": "#8c9094"
+    },
+    "porch": {
+      "facing": "NE",
+      "at": 0.55,
+      "width": 6.5,
+      "depth": 1.4,
+      "height": 3.2,
+      "wallColor": "#d8d0c0",
+      "roofColor": "#454442",
+      "signColor": "#454442",
+      "doorColor": "#e6e4de"
+    },
+    "paint": [
+      {
+        "facing": ["NE", "SE", "SW", "NW"],
+        "from": 0,
+        "to": 1,
+        "bottom": 3.4,
+        "top": 5.5,
+        "color": "#a8322d"
+      },
+      {
+        "facing": ["NE", "SE", "SW", "NW"],
+        "from": 0,
+        "to": 1,
+        "bottom": 5.5,
+        "top": 9,
+        "color": "#d8d0c0"
+      }
+    ],
+    "wallText": [
+      {
+        "facing": "NE",
+        "text": "ВОСТОК СЕРВИС",
+        "at": 0.22,
+        "fromTop": 5.45,
+        "height": 0.5,
+        "width": 10,
+        "color": "#eceae4",
+        "glow": true
+      }
+    ]
+  },
+  "merge": true
+}

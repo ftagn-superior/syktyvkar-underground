@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56659732",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 63",
+    "description": "Четырёхэтажное общественное здание на Советской, 63 со светло-серыми панельными уличными фасадами, кирпичным дворовым фасадом, широкими трёхстворчатыми окнами, центральным входным тамбуром со стороны улицы и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "hipped-roof", "porch"]
+  }
+}

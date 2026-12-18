@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708095825",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 47А",
+    "description": "Одноэтажная оштукатуренная постройка светло-бежевого цвета со светло-серым цоколем, широким коричневым фризом под плоской кровлей и глухими уличными стенами.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "plaster"]
+  }
+}

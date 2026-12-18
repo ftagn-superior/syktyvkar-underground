@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295254248",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 34",
+    "description": "Девятиэтажный кирпичный жилой дом с остеклёнными лоджиями и одноэтажной торговой пристройкой со стороны юго-восточного угла на Советской улице.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-9",
+      "shopfront"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1517393227",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 52",
+    "description": "Десятиэтажный кирпичный жилой дом в светлом и охристом кирпиче с терракотовым первым этажом и верхним ярусом, витринами на северо-восточном фасаде и остеклёнными лоджиями.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-10",
+      "shopfront"
+    ]
+  }
+}

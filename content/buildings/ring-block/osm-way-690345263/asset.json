@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690345263",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 53 («Октябрь»)",
+    "description": "Двухэтажное общественное здание в тёплой кремово-жёлтой штукатурке с белыми колоннами и пилястрами на юго-западном и северо-западном фасадах, высоким светлым карнизом, входным тамбуром со стороны сквера и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "hipped-roof", "public"]
+  }
+}

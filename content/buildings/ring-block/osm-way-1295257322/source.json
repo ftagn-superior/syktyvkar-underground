@@ -1,0 +1,142 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [13.45, -2.46],
+    [14.16, -1.69],
+    [14.62, -0.74],
+    [14.86, 0.07],
+    [14.86, 1.02],
+    [14.58, 2.01],
+    [14.12, 3.13],
+    [2.96, 15.97],
+    [-14.54, 1.01],
+    [-13.37, -0.33],
+    [-14.86, -1.61],
+    [-2.41, -15.97]
+  ],
+  "socle": 2.04,
+  "height": 19.2,
+  "floors": 6,
+  "windows": true,
+  "wallColor": "#d8d4cf",
+  "roofColor": "#5c5a58",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowLayout": {
+    "spacing": 3.3,
+    "width": 1.45,
+    "height": 1.55,
+    "sill": 0.9,
+    "frameColor": "#edece6",
+    "overrides": [
+      {
+        "facing": ["SW"],
+        "spacing": 4.5,
+        "margin": 2
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.65,
+      "color": "#8a8682"
+    },
+    "parapet": {
+      "height": 0.45,
+      "copingColor": "#9e9792"
+    },
+    "shopfront": {
+      "facing": ["SE"],
+      "height": 3.3,
+      "glassColor": "#485963",
+      "wallColor": "#b05644",
+      "signColor": "#a63a3e"
+    },
+    "paint": [
+      {
+        "facing": ["NE"],
+        "from": 0,
+        "to": 0.34,
+        "bottom": 0.65,
+        "top": 16,
+        "color": "#b05644"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.34,
+        "to": 1,
+        "bottom": 9.6,
+        "top": 12.8,
+        "color": "#b05644"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0,
+        "to": 0.16,
+        "bottom": 0.65,
+        "top": 16,
+        "color": "#b05644"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.16,
+        "to": 0.85,
+        "bottom": 12.8,
+        "top": 16,
+        "color": "#b05644"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0,
+        "to": 1,
+        "bottom": 3.3,
+        "top": 16,
+        "color": "#b05644"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.33,
+        "to": 0.53,
+        "bottom": 3.3,
+        "top": 12.8,
+        "color": "#b05644"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.04,
+        "to": 0.1,
+        "bottom": 3.3,
+        "top": 16,
+        "color": "#b05644"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.65,
+        "to": 0.71,
+        "bottom": 3.3,
+        "top": 16,
+        "color": "#b05644"
+      }
+    ],
+    "balconies": [
+      {
+        "facing": ["NE"],
+        "at": [0.45],
+        "width": 3.8,
+        "color": "#b05644",
+        "glazing": "#8fa0a8",
+        "fromFloor": 1
+      },
+      {
+        "facing": ["SE"],
+        "at": [0.2],
+        "width": 3.8,
+        "color": "#d8d4cf",
+        "glazing": "#8fa0a8",
+        "fromFloor": 1
+      }
+    ]
+  },
+  "doors": [[11, -6]],
+  "merge": true
+}

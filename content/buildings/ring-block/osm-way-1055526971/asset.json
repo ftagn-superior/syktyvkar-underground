@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1055526971",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 36/1",
+    "description": "Одноэтажный торговый павильон в светло-серой панельной облицовке с пурпурным фризом, ленточными витринами на северо-восточном фасаде и тёмно-серым цоколем.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "panel", "shopfront"]
+  }
+}

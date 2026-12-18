@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-772400248",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 38/1",
+    "description": "Одноэтажный торговый павильон в светлом сайдинге со светло-голубым металлическим фризом, широкими витринными окнами вдоль Советской улицы и угловыми входами.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "shopfront", "siding"]
+  }
+}

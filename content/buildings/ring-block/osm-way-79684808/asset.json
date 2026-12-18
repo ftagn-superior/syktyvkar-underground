@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-79684808",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 49",
+    "description": "Двухэтажное общественное здание в тёплой кремовой штукатурке со светлыми пилястрами на центральном ризалите юго-западного фасада, светлым карнизом, входом с юго-восточной стороны и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "hipped-roof", "public"]
+  }
+}

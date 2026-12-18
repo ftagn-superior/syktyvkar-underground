@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-6.11, -0.62],
+    [-1.37, -5.94],
+    [6.1, 0.62],
+    [1.36, 5.94]
+  ],
+  "socle": 1.2,
+  "height": 3.1,
+  "floors": 1,
+  "windows": false,
+  "wallColor": "#ddd0c2",
+  "roofColor": "#56524e",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "details": {
+    "plinth": {
+      "height": 0.45,
+      "color": "#b7ac93"
+    },
+    "parapet": {
+      "height": 0.2,
+      "copingColor": "#56524e"
+    },
+    "paint": [
+      {
+        "facing": ["SW", "NW", "NE", "SE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 2.35,
+        "top": 3.1,
+        "color": "#86573e"
+      }
+    ]
+  },
+  "merge": true
+}

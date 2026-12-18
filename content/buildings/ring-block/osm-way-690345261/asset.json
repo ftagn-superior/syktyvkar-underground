@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690345261",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 59",
+    "description": "Трёхэтажное кирпичное здание школы светло-бежевого кирпичного оттенка с плоской крышей, широкими трёхстворчатыми окнами и входным портиком с навесом на юго-западном фасаде.",
+    "category": "buildings",
+    "tags": ["brick", "building", "documented-address", "floors-3", "public"]
+  }
+}

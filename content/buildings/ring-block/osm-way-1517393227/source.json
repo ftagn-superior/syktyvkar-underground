@@ -1,0 +1,121 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [13.02, 15.73],
+    [-3.89, 0.93],
+    [-6.77, -1.16],
+    [-7.75, -1.57],
+    [-8.97, -1.82],
+    [-11.42, -1.93],
+    [-12.79, -1.79],
+    [-14.17, -1.41],
+    [-17.16, -0.31],
+    [-22.43, -12.33],
+    [-14.68, -14.97],
+    [-13.78, -15.22],
+    [-12.68, -15.43],
+    [-10.07, -15.72],
+    [-8.83, -15.74],
+    [-6.59, -15.66],
+    [-5.4, -15.52],
+    [-2.29, -14.85],
+    [-0.3, -14.03],
+    [0.68, -13.49],
+    [1.82, -12.72],
+    [5.25, -9.95],
+    [22.42, 5.09]
+  ],
+  "socle": 1.91,
+  "height": 30.5,
+  "floors": 10,
+  "windows": true,
+  "wallColor": "#dcd7cf",
+  "roofColor": "#5c5a58",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowLayout": {
+    "spacing": 3.2,
+    "width": 1.45,
+    "height": 1.55,
+    "sill": 0.9,
+    "frameColor": "#edece6",
+    "overrides": [
+      {
+        "facing": ["W"],
+        "spacing": 6.5,
+        "margin": 2.5
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.75,
+      "color": "#cbc6be"
+    },
+    "parapet": {
+      "height": 0.55,
+      "copingColor": "#b06354"
+    },
+    "shopfront": {
+      "facing": ["NE"],
+      "height": 3.4,
+      "glassColor": "#485a64",
+      "wallColor": "#a85a4c",
+      "signColor": "#4c7c48"
+    },
+    "paint": [
+      {
+        "facing": ["N", "SE", "SW", "W"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0.75,
+        "top": 3.6,
+        "color": "#a85a4c"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.45,
+        "to": 0.72,
+        "bottom": 3.4,
+        "top": 27.5,
+        "color": "#cfa878"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.3,
+        "to": 0.55,
+        "bottom": 3.6,
+        "top": 27.5,
+        "color": "#cfa878"
+      },
+      {
+        "facing": ["N", "NE", "SE", "SW"],
+        "from": 0,
+        "to": 1,
+        "bottom": 27.5,
+        "top": 30.5,
+        "color": "#b06354"
+      }
+    ],
+    "balconies": [
+      {
+        "facing": ["NE"],
+        "at": [0.35],
+        "width": 4.5,
+        "color": "#dcd7cf",
+        "glazing": "#8fa0a8",
+        "fromFloor": 1
+      },
+      {
+        "facing": ["N"],
+        "at": [0.25],
+        "width": 3.6,
+        "color": "#dcd7cf",
+        "glazing": "#8fa0a8",
+        "fromFloor": 1
+      }
+    ]
+  },
+  "doors": [[-10, -5]],
+  "merge": true
+}

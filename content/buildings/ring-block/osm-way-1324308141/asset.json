@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1324308141",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 43",
+    "description": "Угловой сталинский жилой дом: трёхэтажные крылья и четырёхэтажный угловой корпус в тёплой кремовой штукатурке с белыми пилястрами, тёмным цоколем, открытыми балконами на третьем этаже и скатной крышей.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-4"]
+  }
+}

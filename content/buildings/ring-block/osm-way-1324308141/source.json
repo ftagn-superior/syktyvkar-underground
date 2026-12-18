@@ -1,0 +1,234 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-19.37, -20.51],
+    [-16.07, -2.96],
+    [-15.64, -1],
+    [-12.25, 1.5],
+    [-10.15, 0.95],
+    [33.59, -12.06],
+    [38.19, 4.27],
+    [-5.12, 17.16],
+    [-16.74, 20.51],
+    [-32.82, 11.27],
+    [-34.9, 0.53],
+    [-38.19, -17.02]
+  ],
+  "socle": 2.97,
+  "height": 10.8,
+  "floors": 3,
+  "windows": true,
+  "wallColor": "#e6cf98",
+  "roofColor": "#5c6161",
+  "windowColor": "#2c353d",
+  "wallMaterial": "plaster",
+  "windowLayout": {
+    "spacing": 3.8,
+    "width": 1.35,
+    "height": 1.65,
+    "frameColor": "#f1efe8",
+    "overrides": [
+      {
+        "facing": ["E"],
+        "spacing": 12,
+        "margin": 1.2
+      },
+      {
+        "facing": ["N"],
+        "spacing": 3.8
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.75,
+      "color": "#6b4741"
+    },
+    "hippedRoof": {
+      "height": 2,
+      "color": "#5c6161",
+      "chimneys": 3,
+      "chimneyColor": "#c9bfa8"
+    },
+    "pilasters": {
+      "facing": ["SW", "W", "S"],
+      "every": 5.5,
+      "width": 0.55,
+      "depth": 0.1,
+      "color": "#f2ecdc"
+    },
+    "paint": [
+      {
+        "facing": ["S", "SW", "W", "E"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0.75,
+        "top": 3.7,
+        "color": "#edd9aa"
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "east",
+      "outline": [
+        [-10.15, 0.95],
+        [33.59, -12.06],
+        [38.19, 4.27],
+        [-5.12, 17.16]
+      ],
+      "floors": 3,
+      "height": 10.8,
+      "details": {
+        "plinth": {
+          "height": 0.75,
+          "color": "#6b4741"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#5c6161",
+          "chimneys": 2,
+          "chimneyColor": "#c9bfa8"
+        },
+        "balconies": [
+          {
+            "facing": ["S"],
+            "every": 12,
+            "width": 2.4,
+            "color": "#9c8f7d",
+            "fromFloor": 2
+          }
+        ],
+        "pilasters": {
+          "facing": ["S"],
+          "every": 5.5,
+          "width": 0.55,
+          "depth": 0.1,
+          "color": "#f2ecdc"
+        },
+        "paint": [
+          {
+            "facing": ["S", "E"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0.75,
+            "top": 3.7,
+            "color": "#edd9aa"
+          }
+        ]
+      },
+      "doors": [
+        [26, 7.9],
+        [8, 13.3]
+      ]
+    },
+    {
+      "id": "corner",
+      "outline": [
+        [-16.07, -2.96],
+        [-15.64, -1],
+        [-12.25, 1.5],
+        [-10.15, 0.95],
+        [-5.12, 17.16],
+        [-16.74, 20.51],
+        [-32.82, 11.27],
+        [-34.9, 0.53]
+      ],
+      "floors": 4,
+      "height": 14.4,
+      "details": {
+        "plinth": {
+          "height": 0.75,
+          "color": "#6b4741"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#5c6161",
+          "chimneys": 1,
+          "chimneyColor": "#c9bfa8"
+        },
+        "balconies": [
+          {
+            "facing": ["SW"],
+            "at": [0.22],
+            "width": 2.4,
+            "color": "#9c8f7d",
+            "fromFloor": 2
+          }
+        ],
+        "pilasters": {
+          "facing": ["SW", "S", "W"],
+          "every": 5.5,
+          "width": 0.55,
+          "depth": 0.1,
+          "color": "#f2ecdc"
+        },
+        "paint": [
+          {
+            "facing": ["S", "SW", "W"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0.75,
+            "top": 3.7,
+            "color": "#edd9aa"
+          }
+        ]
+      },
+      "doors": [[-24.5, 16]]
+    },
+    {
+      "id": "west",
+      "outline": [
+        [-19.37, -20.51],
+        [-16.07, -2.96],
+        [-34.9, 0.53],
+        [-38.19, -17.02]
+      ],
+      "floors": 3,
+      "height": 10.8,
+      "details": {
+        "plinth": {
+          "height": 0.75,
+          "color": "#6b4741"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#5c6161",
+          "chimneys": 1,
+          "chimneyColor": "#c9bfa8"
+        },
+        "balconies": [
+          {
+            "facing": ["W"],
+            "at": [0.35, 0.72],
+            "width": 2.4,
+            "color": "#9c8f7d",
+            "fromFloor": 2
+          }
+        ],
+        "pilasters": {
+          "facing": ["W"],
+          "every": 5.5,
+          "width": 0.55,
+          "depth": 0.1,
+          "color": "#f2ecdc"
+        },
+        "paint": [
+          {
+            "facing": ["W"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0.75,
+            "top": 3.7,
+            "color": "#edd9aa"
+          }
+        ]
+      },
+      "doors": [
+        [-36.2, -6.5],
+        [-37.3, -12.5]
+      ]
+    }
+  ],
+  "merge": true
+}

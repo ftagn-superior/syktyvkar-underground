@@ -1,0 +1,423 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-1.4, -25.41],
+    [1.75, -27.03],
+    [4.31, -22.1],
+    [1.15, -20.52],
+    [5.08, -12.95],
+    [8.88, -14.92],
+    [10.85, -11.15],
+    [7.04, -9.09],
+    [10.74, -1.99],
+    [16.83, -5.09],
+    [20.95, 2.87],
+    [14.96, 6.09],
+    [23.07, 21.64],
+    [4.92, 30.98],
+    [4.19, 31.01],
+    [3.5, 30.86],
+    [2.72, 30.04],
+    [-11.93, 1.83],
+    [-11.96, 1.2],
+    [-11.73, 0.55],
+    [-11.35, -0.1],
+    [-10.56, -0.65],
+    [-8.97, -1.48],
+    [-10.05, -3.5],
+    [-16.08, -0.37],
+    [-23.06, -13.61],
+    [-10.6, -20.09],
+    [-7.1, -13.46],
+    [-5.91, -14.09],
+    [-6.34, -14.91],
+    [-6.56, -15.47],
+    [-6.56, -16.17],
+    [-6.46, -16.48],
+    [-6.2, -16.81],
+    [-4.67, -17.6],
+    [-10.69, -28.79],
+    [-4.31, -31.01]
+  ],
+  "socle": 1.75,
+  "height": 13.4,
+  "floors": 4,
+  "windows": true,
+  "windowGlow": "office",
+  "wallColor": "#dde1e0",
+  "roofColor": "#5e6464",
+  "windowColor": "#2c353d",
+  "wallMaterial": "siding",
+  "windowLayout": {
+    "spacing": 3.8,
+    "width": 1.7,
+    "height": 1.65,
+    "frameColor": "#f1efe8"
+  },
+  "sections": [
+    {
+      "id": "front",
+      "outline": [
+        [23.07, 21.64],
+        [4.92, 30.98],
+        [4.19, 31.01],
+        [3.5, 30.86],
+        [2.72, 30.04],
+        [-11.93, 1.83],
+        [-11.96, 1.2],
+        [-11.73, 0.55],
+        [-11.35, -0.1],
+        [-10.56, -0.65],
+        [-8.97, -1.48],
+        [6.5, 12]
+      ],
+      "floors": 4,
+      "height": 13.4,
+      "wallMaterial": "siding",
+      "wallColor": "#dde1e0",
+      "details": {
+        "plinth": {
+          "height": 0.7,
+          "color": "#7b7f84"
+        },
+        "parapet": {
+          "height": 1.4,
+          "copingColor": "#8d9096"
+        },
+        "paint": [
+          {
+            "facing": ["SW"],
+            "from": 0.03,
+            "to": 0.1,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.15,
+            "to": 0.22,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.27,
+            "to": 0.34,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.39,
+            "to": 0.46,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.52,
+            "to": 0.59,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.65,
+            "to": 0.72,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.78,
+            "to": 0.85,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.9,
+            "to": 0.97,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.12,
+            "to": 0.22,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.32,
+            "to": 0.42,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.52,
+            "to": 0.62,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.72,
+            "to": 0.82,
+            "bottom": 0.7,
+            "top": 13.4,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SW", "SE"],
+            "from": 0,
+            "to": 1,
+            "bottom": 13.4,
+            "top": 14.8,
+            "color": "#8a8e94"
+          }
+        ],
+        "wallText": [
+          {
+            "facing": "SW",
+            "text": "О П Т И К А",
+            "at": 0.5,
+            "fromTop": 10.7,
+            "height": 0.9,
+            "width": 23,
+            "color": "#2e6b3e"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tower",
+      "outline": [
+        [-8.97, -1.48],
+        [-10.05, -3.5],
+        [-16.08, -0.37],
+        [-23.06, -13.61],
+        [-10.6, -20.09],
+        [-7.1, -13.46],
+        [-5.91, -14.09],
+        [-6.34, -14.91],
+        [-6.56, -15.47],
+        [-6.56, -16.17],
+        [-6.46, -16.48],
+        [-6.2, -16.81],
+        [-4.67, -17.6]
+      ],
+      "floors": 5,
+      "height": 16.5,
+      "wallMaterial": "siding",
+      "wallColor": "#dde1e0",
+      "windowLayout": {
+        "spacing": 3.8,
+        "width": 1.6,
+        "height": 1.6,
+        "frameColor": "#f1efe8",
+        "overrides": [
+          {
+            "facing": ["SW"],
+            "spacing": 5.5,
+            "margin": 1.6
+          },
+          {
+            "facing": ["NW"],
+            "spacing": 5.2,
+            "margin": 1.5
+          },
+          {
+            "facing": ["SE"],
+            "spacing": 5
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.7,
+          "color": "#2e6b3e"
+        },
+        "parapet": {
+          "height": 1.2,
+          "copingColor": "#8d9096"
+        },
+        "paint": [
+          {
+            "facing": ["SW"],
+            "from": 0.17,
+            "to": 0.34,
+            "bottom": 3.3,
+            "top": 16.5,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.66,
+            "to": 0.83,
+            "bottom": 3.3,
+            "top": 16.5,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["NW"],
+            "from": 0.17,
+            "to": 0.34,
+            "bottom": 3.3,
+            "top": 16.5,
+            "color": "#8a8e94"
+          },
+          {
+            "facing": ["NW"],
+            "from": 0.66,
+            "to": 0.83,
+            "bottom": 3.3,
+            "top": 16.5,
+            "color": "#8a8e94"
+          }
+        ],
+        "shopfront": {
+          "facing": ["SW"],
+          "height": 3.2,
+          "glassColor": "#3b5260",
+          "wallColor": "#dde1e0",
+          "signColor": "#2e6b3e"
+        }
+      }
+    },
+    {
+      "id": "pier",
+      "outline": [
+        [-4.67, -17.6],
+        [-7.68, -23.2],
+        [-1.4, -25.41]
+      ],
+      "floors": 4,
+      "height": 13.2,
+      "windows": false,
+      "wallMaterial": "siding",
+      "wallColor": "#dde1e0",
+      "details": {
+        "plinth": {
+          "height": 0.7,
+          "color": "#7b7f84"
+        },
+        "parapet": {
+          "height": 1.4,
+          "copingColor": "#8d9096"
+        }
+      },
+      "doors": [[-5.3, -18.8]]
+    },
+    {
+      "id": "bridge",
+      "outline": [
+        [-7.68, -23.2],
+        [-10.69, -28.79],
+        [-4.31, -31.01],
+        [-1.4, -25.41]
+      ],
+      "elevation": 4.8,
+      "height": 11.4,
+      "floors": 2,
+      "wallMaterial": "plaster",
+      "wallColor": "#d9d3ca",
+      "windowLayout": {
+        "spacing": 5,
+        "width": 2.2,
+        "height": 1.5,
+        "frameColor": "#f1efe8",
+        "overrides": [
+          {
+            "facing": ["SW"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "parapet": {
+          "height": 0.6,
+          "copingColor": "#9b948e"
+        }
+      }
+    },
+    {
+      "id": "brick",
+      "outline": [
+        [-1.4, -25.41],
+        [1.75, -27.03],
+        [4.31, -22.1],
+        [1.15, -20.52],
+        [5.08, -12.95],
+        [8.88, -14.92],
+        [10.85, -11.15],
+        [7.04, -9.09],
+        [10.74, -1.99],
+        [14.96, 6.09],
+        [23.07, 21.64],
+        [6.5, 12],
+        [-8.97, -1.48],
+        [-4.67, -17.6]
+      ],
+      "floors": 4,
+      "height": 13.2,
+      "wallMaterial": "brick",
+      "wallColor": "#d4c29a",
+      "windowLayout": {
+        "spacing": 2.8,
+        "width": 1.35,
+        "height": 1.55,
+        "frameColor": "#f1efe8"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.9,
+          "color": "#8a8682"
+        },
+        "parapet": {
+          "height": 0.35,
+          "copingColor": "#9a958f"
+        }
+      },
+      "doors": [[2.5, -21]]
+    },
+    {
+      "id": "annex",
+      "outline": [
+        [10.74, -1.99],
+        [16.83, -5.09],
+        [20.95, 2.87],
+        [14.96, 6.09]
+      ],
+      "floors": 1,
+      "height": 3.4,
+      "windows": false,
+      "wallMaterial": "brick",
+      "wallColor": "#d4c29a",
+      "details": {
+        "plinth": {
+          "height": 0.8,
+          "color": "#8a8682"
+        },
+        "parapet": {
+          "height": 0.25
+        }
+      },
+      "doors": [[16.5, 5.2]]
+    }
+  ],
+  "merge": true
+}

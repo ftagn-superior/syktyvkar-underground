@@ -1,0 +1,79 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-11.75, -32.97],
+    [-0.84, -38.98],
+    [-4.74, -46.36],
+    [7.62, -52.84],
+    [45.13, 17.92],
+    [-21.65, 52.84],
+    [-45.13, 8.57],
+    [-28.95, 0.11],
+    [-23.76, 9.91],
+    [-28.23, 12.24],
+    [-20.09, 27.6],
+    [20.96, 6.15],
+    [15.47, -4.22],
+    [13.33, -3.12],
+    [12.26, -5.06],
+    [15.99, -7.09],
+    [14.31, -10.26],
+    [3.36, -4.54]
+  ],
+  "socle": 6.66,
+  "height": 14.8,
+  "floors": 4,
+  "windows": true,
+  "windowGlow": "office",
+  "wallColor": "#ead9a8",
+  "roofColor": "#5f6464",
+  "windowColor": "#2c353d",
+  "wallMaterial": "plaster",
+  "windowLayout": {
+    "spacing": 4,
+    "width": 1.55,
+    "height": 1.8,
+    "frameColor": "#f3efe4",
+    "overrides": [
+      {
+        "facing": ["NW"],
+        "spacing": 5.5,
+        "margin": 2.2
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 1.4,
+      "color": "#9e9592"
+    },
+    "hippedRoof": {
+      "height": 2.2,
+      "color": "#5f6464"
+    },
+    "pilasters": {
+      "facing": ["NE", "SE", "SW"],
+      "every": 4,
+      "width": 0.5,
+      "depth": 0.1,
+      "color": "#f3efe4"
+    },
+    "wallText": [
+      {
+        "facing": "SE",
+        "text": "ПОЧТА РОССИИ",
+        "at": 0.75,
+        "fromTop": 10.8,
+        "height": 0.65,
+        "width": 8.5,
+        "color": "#264385"
+      }
+    ]
+  },
+  "doors": [
+    [-6, -35],
+    [25, 22],
+    [-20, -18]
+  ],
+  "merge": true
+}

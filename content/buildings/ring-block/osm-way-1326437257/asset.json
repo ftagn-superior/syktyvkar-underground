@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1326437257",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 49",
+    "description": "Многочастное здание с аптекой и оптикой: уличные четырёх- и пятиэтажные корпуса в светлом вертикальном сайдинге с серыми оконными простенками, вывеской «Оптика», проездной аркой к соседнему дому и четырёхэтажным кирпичным дворовым крылом.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "office", "shopfront"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1336849199",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 221",
+    "description": "Двухэтажный частный дом из красно-терракотового кирпича с белыми оконными переплётами и высокой скатной кровлей серо-оливкового оттенка с кирпичной трубой (северо-западный фасад скрыт за соседним домом).",
+    "category": "buildings",
+    "tags": ["brick", "building", "documented-address", "floors-1", "hipped-roof", "house"]
+  }
+}

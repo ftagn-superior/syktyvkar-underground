@@ -1,0 +1,81 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-7.76, 3.02],
+    [-3.59, -7.05],
+    [-0.25, -5.68],
+    [0.59, -7.7],
+    [5.36, -5.75],
+    [4.43, -3.5],
+    [7.75, -2.14],
+    [3.68, 7.69]
+  ],
+  "socle": 0.77,
+  "windows": true,
+  "wallColor": "#dbd7cd",
+  "roofColor": "#963e3c",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "window",
+  "sections": [
+    {
+      "id": "main",
+      "outline": [
+        [-7.76, 3.02],
+        [-3.59, -7.05],
+        [-0.25, -5.68],
+        [4.43, -3.5],
+        [7.75, -2.14],
+        [3.68, 7.69]
+      ],
+      "floors": 2,
+      "height": 5.5,
+      "windowLayout": {
+        "spacing": 4.3,
+        "width": 1.35,
+        "height": 1.5,
+        "frameColor": "#efede7"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#9c9890"
+        },
+        "hippedRoof": {
+          "height": 3.1,
+          "color": "#963e3c",
+          "chimneys": 1,
+          "chimneyColor": "#963e3c"
+        }
+      }
+    },
+    {
+      "id": "north-bay",
+      "outline": [
+        [-0.25, -5.68],
+        [0.59, -7.7],
+        [5.36, -5.75],
+        [4.43, -3.5]
+      ],
+      "floors": 1,
+      "height": 3.2,
+      "windowLayout": {
+        "spacing": 3.2,
+        "width": 1.15,
+        "height": 1.35,
+        "frameColor": "#efede7"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#9c9890"
+        },
+        "hippedRoof": {
+          "height": 1.4,
+          "color": "#963e3c"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

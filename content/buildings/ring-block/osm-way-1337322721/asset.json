@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1337322721",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Одноэтажное деревянное строение",
+    "description": "Небольшое одноэтажное деревянное строение с плоской кровлей (на панорамах 2012–2016 годов скрыто деревянным забором, деревьями и стройматериалами; детали стен не подтверждены).",
+    "category": "buildings",
+    "tags": ["building", "floors-1", "utility", "wood"]
+  }
+}

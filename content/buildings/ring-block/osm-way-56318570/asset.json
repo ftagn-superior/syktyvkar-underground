@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56318570",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 176",
+    "description": "Пятиэтажный панельный жилой дом со светлым оштукатуренным первым этажом, балконами по северо-восточному фасаду и парапетом.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-5",
+      "panel",
+      "parapet"
+    ]
+  }
+}

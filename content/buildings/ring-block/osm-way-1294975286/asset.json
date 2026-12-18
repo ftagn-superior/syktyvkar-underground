@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1294975286",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 160",
+    "description": "Четырёхэтажное панельное здание с широкими ленточными окнами и примыкающей одноэтажной пристройкой в светлом сайдинге с входным тамбуром.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "panel", "parapet"]
+  }
+}

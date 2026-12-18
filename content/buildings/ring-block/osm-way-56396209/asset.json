@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56396209",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 166",
+    "description": "Девятиэтажный угловой кирпичный жилой дом в светлом силикатном кирпиче с терракотово-красным поясом верхнего этажа, высоким техническим парапетом, остеклёнными лоджиями и торговым цокольным ярусом.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-9",
+      "parapet"
+    ]
+  }
+}

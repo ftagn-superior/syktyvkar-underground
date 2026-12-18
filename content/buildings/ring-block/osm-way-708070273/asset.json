@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708070273",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Одноэтажная пристройка у Интернациональной, 160",
+    "description": "Одноэтажное здание в светло-сером сайдинге с высоким ленточным остеклением по северо-восточному фасаду и глухой задней стеной.",
+    "category": "buildings",
+    "tags": ["building", "floors-1", "parapet", "siding"]
+  }
+}

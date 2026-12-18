@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-relation-13063044",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 167 (Школа)",
+    "description": "Школьный комплекс из трёхэтажного восточного и двухэтажных основного и западного корпусов в терракотово-оранжевой штукатурке со светлыми пилястрами, широким белым фризом, серым цоколем и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "hipped-roof", "plaster", "school"]
+  }
+}

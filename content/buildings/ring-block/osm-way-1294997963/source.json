@@ -1,0 +1,211 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [26.35, 23.83],
+    [16.39, 29.13],
+    [14.12, 24.93],
+    [-2.45, 33.73],
+    [-9.04, 21.49],
+    [-2.63, 18.09],
+    [-26.36, -26.02],
+    [-11.86, -33.72],
+    [10.06, 7.03],
+    [15.68, 3.95]
+  ],
+  "socle": 2.1,
+  "height": 17.5,
+  "floors": 5,
+  "windows": true,
+  "wallColor": "#dde2e5",
+  "roofColor": "#5c5a5c",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.8,
+    "width": 0.9,
+    "height": 1.55,
+    "sill": 0.85,
+    "group": 2,
+    "gap": 0.25,
+    "frameColor": "#ebe9e4"
+  },
+  "sections": [
+    {
+      "id": "main-5",
+      "outline": [
+        [-4.43, 14.74],
+        [-26.36, -26.02],
+        [-11.86, -33.72],
+        [10.06, 7.03]
+      ],
+      "floors": 5,
+      "height": 16.5,
+      "wallColor": "#dde2e5",
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#6b2f2e"
+        },
+        "parapet": {
+          "height": 1.5,
+          "copingColor": "#9c9a98"
+        },
+        "paint": [
+          {
+            "facing": ["NE", "NW"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.6,
+            "color": "#6b2f2e"
+          },
+          {
+            "facing": ["NE"],
+            "from": 0.3,
+            "to": 0.46,
+            "bottom": 2.75,
+            "top": 3.6,
+            "color": "#2b59a8"
+          },
+          {
+            "facing": ["NE"],
+            "from": 0.16,
+            "to": 0.29,
+            "bottom": 2.75,
+            "top": 3.6,
+            "color": "#d8a944"
+          }
+        ]
+      },
+      "doors": [
+        [-9, -28],
+        [6.5, 0.5]
+      ]
+    },
+    {
+      "id": "se-4-conn",
+      "outline": [
+        [-4.43, 14.74],
+        [10.06, 7.03],
+        [10.93, 10.89],
+        [-2.63, 18.09]
+      ],
+      "floors": 4,
+      "height": 14.6,
+      "wallColor": "#dde2e5",
+      "windowLayout": {
+        "spacing": 4,
+        "width": 1.4,
+        "height": 1.55,
+        "sill": 0.85,
+        "group": 1,
+        "frameColor": "#ebe9e4",
+        "overrides": [
+          {
+            "facing": ["NE"],
+            "spacing": 6.5,
+            "margin": 1.5
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.5,
+          "color": "#6b2f2e"
+        },
+        "parapet": {
+          "height": 0.4,
+          "copingColor": "#682d2d"
+        }
+      }
+    },
+    {
+      "id": "se-4",
+      "outline": [
+        [-2.63, 18.09],
+        [10.93, 10.89],
+        [14.12, 24.93],
+        [-2.45, 33.73],
+        [-9.04, 21.49]
+      ],
+      "floors": 4,
+      "height": 14.6,
+      "wallColor": "#dde2e5",
+      "windowLayout": {
+        "spacing": 4,
+        "width": 1.4,
+        "height": 1.55,
+        "sill": 0.85,
+        "group": 1,
+        "frameColor": "#ebe9e4",
+        "overrides": [
+          {
+            "facing": ["NE"],
+            "spacing": 6.5,
+            "margin": 1.5
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.5,
+          "color": "#6b2f2e"
+        },
+        "hippedRoof": {
+          "height": 2.3,
+          "color": "#682d2d"
+        }
+      },
+      "doors": [[-5.7, 27.6]]
+    },
+    {
+      "id": "bank-1",
+      "outline": [
+        [10.06, 7.03],
+        [15.68, 3.95],
+        [26.35, 23.83],
+        [16.39, 29.13],
+        [14.12, 24.93]
+      ],
+      "floors": 1,
+      "height": 4.4,
+      "wallColor": "#d9d8dc",
+      "windowLayout": {
+        "spacing": 2.2,
+        "width": 1.8,
+        "height": 1.75,
+        "sill": 1.25,
+        "group": 1,
+        "frameColor": "#ebe9e4",
+        "overrides": [
+          {
+            "facing": ["SW", "NW"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 1.15,
+          "color": "#7d4a46"
+        },
+        "parapet": {
+          "height": 0.35,
+          "copingColor": "#6b2f2e"
+        },
+        "paint": [
+          {
+            "facing": ["NE", "SE"],
+            "from": 0,
+            "to": 1,
+            "bottom": 3.25,
+            "top": 4.75,
+            "color": "#6b2f2e"
+          }
+        ]
+      }
+    }
+  ],
+  "merge": true
+}

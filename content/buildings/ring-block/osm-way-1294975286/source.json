@@ -1,0 +1,117 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [37.63, -14.59],
+    [0.86, 6.15],
+    [6.98, 17.07],
+    [-20.94, 32.84],
+    [-37.63, 3.25],
+    [-22.2, -5.52],
+    [27.15, -32.84]
+  ],
+  "socle": 4.35,
+  "height": 14.5,
+  "floors": 4,
+  "windows": true,
+  "wallColor": "#aaa69c",
+  "roofColor": "#5b5c5e",
+  "windowColor": "#29343c",
+  "wallMaterial": "panel",
+  "windowGlow": "office",
+  "sections": [
+    {
+      "id": "main-4",
+      "outline": [
+        [-9.49, -12.55],
+        [27.15, -32.84],
+        [37.63, -14.59],
+        [0.86, 6.15]
+      ],
+      "floors": 4,
+      "height": 14.5,
+      "wallColor": "#aaa69c",
+      "wallMaterial": "panel",
+      "windowLayout": {
+        "spacing": 4.6,
+        "width": 3.1,
+        "height": 1.55,
+        "sill": 0.9,
+        "frameColor": "#eae7e1",
+        "overrides": [
+          {
+            "facing": ["NW"],
+            "spacing": 5,
+            "width": 2.2
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.65,
+          "color": "#8d7e78"
+        },
+        "parapet": {
+          "height": 0.4,
+          "copingColor": "#9c9894"
+        }
+      }
+    },
+    {
+      "id": "annex-1",
+      "outline": [
+        [-9.49, -12.55],
+        [0.86, 6.15],
+        [6.98, 17.07],
+        [-20.94, 32.84],
+        [-37.63, 3.25],
+        [-22.2, -5.52]
+      ],
+      "floors": 1,
+      "height": 4.2,
+      "wallColor": "#dcdbe0",
+      "wallMaterial": "siding",
+      "windowLayout": {
+        "spacing": 6.5,
+        "width": 1.6,
+        "height": 1.1,
+        "sill": 1.7,
+        "frameColor": "#ebe9e5",
+        "overrides": [
+          {
+            "facing": ["SE", "NW"],
+            "none": true
+          },
+          {
+            "facing": ["SW"],
+            "spacing": 18,
+            "width": 1.5,
+            "height": 1,
+            "sill": 1.7,
+            "margin": 3
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#8d8b8e"
+        },
+        "parapet": {
+          "height": 0.25,
+          "copingColor": "#a85c4f"
+        },
+        "porch": {
+          "facing": "SW",
+          "at": 0.54,
+          "width": 4.2,
+          "depth": 1.8,
+          "height": 2.9,
+          "wallColor": "#dcdbe0",
+          "roofColor": "#d5d4d8",
+          "doorColor": "#ebe9e5"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

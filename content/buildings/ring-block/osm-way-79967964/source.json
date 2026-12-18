@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-3.6, -17.81],
+    [13.4, 12.37],
+    [3.6, 17.81],
+    [-13.4, -12.36]
+  ],
+  "socle": 1.81,
+  "height": 6.1,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#9a5f42",
+  "roofColor": "#5c5d5a",
+  "windowColor": "#29343c",
+  "wallMaterial": "wood",
+  "windowLayout": {
+    "spacing": 5.5,
+    "width": 1,
+    "height": 1.35,
+    "sill": 0.75,
+    "group": 2,
+    "gap": 0.25,
+    "frameColor": "#e4dcd0",
+    "overrides": [
+      {
+        "facing": ["SE", "NW"],
+        "spacing": 4.5,
+        "group": 1
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.55,
+      "color": "#b6b4b2"
+    },
+    "hippedRoof": {
+      "height": 2.2,
+      "color": "#5c5d5a",
+      "chimneys": 2,
+      "chimneyColor": "#8f8a85"
+    }
+  },
+  "merge": true
+}

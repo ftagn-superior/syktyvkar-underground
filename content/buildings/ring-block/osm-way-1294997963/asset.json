@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1294997963",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 152",
+    "description": "Пятиэтажное общественное здание в светлой штукатурке с бордовым первым этажом, спаренными окнами, пристроенным четырёхэтажным крылом со скатной крышей и одноэтажным остеклённым банковским выступом.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "office", "parapet", "shopfront"]
+  }
+}

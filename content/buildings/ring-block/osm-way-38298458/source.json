@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [8.37, 15.38],
+    [9.6, 13.83],
+    [1.96, 7.8],
+    [0.73, 9.34],
+    [-10.12, 0.77],
+    [-8.86, -0.79],
+    [-16.12, -6.54],
+    [-17.38, -4.96],
+    [-23.58, -9.86],
+    [-14.98, -20.6],
+    [-10.48, -17.04],
+    [-8.95, -18.96],
+    [2.15, -10.2],
+    [0.62, -8.29],
+    [7.88, -2.56],
+    [9.28, -4.29],
+    [21.21, 5.12],
+    [19.82, 6.87],
+    [23.59, 9.85],
+    [14.98, 20.6]
+  ],
+  "socle": 2.99,
+  "height": 28,
+  "floors": 9,
+  "windows": true,
+  "wallColor": "#c8ccd0",
+  "roofColor": "#5b5c5e",
+  "windowColor": "#29343c",
+  "wallMaterial": "panel",
+  "windowLayout": {
+    "spacing": 3.4,
+    "width": 1.6,
+    "height": 1.5,
+    "sill": 0.9,
+    "frameColor": "#ebe9e4",
+    "overrides": [
+      {
+        "facing": ["NW", "SE"],
+        "none": true
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 1.5,
+      "color": "#6d5c58"
+    },
+    "parapet": {
+      "height": 1.5,
+      "copingColor": "#b8bcc0"
+    },
+    "balconies": [
+      {
+        "facing": ["NE"],
+        "at": [0.3, 0.7],
+        "width": 5.5,
+        "depth": 0.95,
+        "color": "#bcbab8",
+        "glazing": "#9aa8b2",
+        "fromFloor": 0
+      }
+    ]
+  },
+  "merge": true
+}

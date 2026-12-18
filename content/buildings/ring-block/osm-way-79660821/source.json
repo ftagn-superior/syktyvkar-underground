@@ -14,7 +14,7 @@
   "height": 14.4,
   "floors": 4,
   "windows": true,
-  "wallColor": "#e2c3be",
+  "wallColor": "#e4dfd7",
   "roofColor": "#5c5e60",
   "windowColor": "#29343c",
   "wallMaterial": "plaster",
@@ -53,7 +53,7 @@
           "height": 1.9,
           "color": "#5c5e60",
           "chimneys": 3,
-          "chimneyColor": "#e2c3be"
+          "chimneyColor": "#e4dfd7"
         },
         "paint": [
           {
@@ -126,14 +126,14 @@
           "height": 1.8,
           "color": "#5c5e60",
           "chimneys": 1,
-          "chimneyColor": "#e2c3be"
+          "chimneyColor": "#e4dfd7"
         },
         "pilasters": {
           "facing": ["NE"],
           "every": 4.5,
           "width": 0.55,
           "depth": 0.1,
-          "color": "#ebd5d2"
+          "color": "#f0ebe4"
         },
         "paint": [
           {

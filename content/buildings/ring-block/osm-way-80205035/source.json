@@ -10,7 +10,7 @@
   "height": 12.6,
   "floors": 4,
   "windows": true,
-  "wallColor": "#b99278",
+  "wallColor": "#b4a283",
   "roofColor": "#4f5254",
   "windowColor": "#29343c",
   "wallMaterial": "brick",
@@ -36,7 +36,7 @@
       "height": 2,
       "color": "#4f5254",
       "chimneys": 2,
-      "chimneyColor": "#b99278"
+      "chimneyColor": "#b4a283"
     },
     "shopfront": {
       "facing": ["NW"],

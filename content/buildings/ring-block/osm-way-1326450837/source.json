@@ -42,29 +42,11 @@
     "parapet": {
       "height": 0.45,
       "copingColor": "#909692"
-    },
-    "paint": [
-      {
-        "facing": ["NE"],
-        "from": 0,
-        "to": 0.85,
-        "bottom": 0.45,
-        "top": 3.7,
-        "color": "#d6bfba"
-      },
-      {
-        "facing": ["SE"],
-        "from": 0.15,
-        "to": 1,
-        "bottom": 0.45,
-        "top": 3.7,
-        "color": "#d6bfba"
-      }
-    ]
+    }
   },
   "doors": [
     [12.5, -4.5],
-    [-3.8, 16.2]
+    [5.5, 11.5]
   ],
   "merge": true
 }

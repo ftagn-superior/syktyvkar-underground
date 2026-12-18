@@ -1,0 +1,124 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-18.22, 0.32],
+    [-20.72, 3.13],
+    [-25.81, -3.35],
+    [-5.58, -19.11],
+    [-0.87, -14.85],
+    [25.81, 8.12],
+    [18.13, 16.97],
+    [10.99, 10.85],
+    [3.77, 19.1]
+  ],
+  "socle": 2.69,
+  "windows": true,
+  "wallColor": "#b58d74",
+  "roofColor": "#646668",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "window",
+  "sections": [
+    {
+      "id": "tower",
+      "outline": [
+        [-18.22, 0.32],
+        [-11, -7.93],
+        [10.99, 10.85],
+        [3.77, 19.1]
+      ],
+      "floors": 9,
+      "height": 27,
+      "windowLayout": {
+        "spacing": 2.8,
+        "width": 1.4,
+        "height": 1.45,
+        "frameColor": "#eceae4",
+        "overrides": [
+          {
+            "facing": ["NW"],
+            "spacing": 4.6
+          },
+          {
+            "facing": ["SE"],
+            "spacing": 6.5
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.8,
+          "color": "#7d7570"
+        },
+        "parapet": {
+          "height": 0.5,
+          "copingColor": "#9c958e"
+        },
+        "balconies": [
+          {
+            "facing": ["SW"],
+            "at": [0.38, 0.58],
+            "width": 3.4,
+            "depth": 0.9,
+            "color": "#a38068",
+            "glazing": "#88969e",
+            "fromFloor": 2
+          },
+          {
+            "facing": ["NE"],
+            "at": [0.18, 0.82],
+            "width": 3.6,
+            "depth": 0.9,
+            "color": "#a38068",
+            "glazing": "#88969e",
+            "fromFloor": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "annex",
+      "outline": [
+        [-18.22, 0.32],
+        [-20.72, 3.13],
+        [-25.81, -3.35],
+        [-5.58, -19.11],
+        [-0.87, -14.85],
+        [25.81, 8.12],
+        [18.13, 16.97],
+        [10.99, 10.85],
+        [-11, -7.93]
+      ],
+      "floors": 1,
+      "height": 4.4,
+      "wallMaterial": "tile",
+      "wallColor": "#cc8f46",
+      "windowGlow": "office",
+      "details": {
+        "plinth": {
+          "height": 0.4,
+          "color": "#7d7570"
+        },
+        "parapet": {
+          "height": 0.3,
+          "copingColor": "#b37b3a"
+        },
+        "shopfront": {
+          "facing": ["NE", "NW"],
+          "height": 3.9,
+          "glassColor": "#3d515c",
+          "wallColor": "#cc8f46",
+          "signColor": "#2d4785"
+        },
+        "pilasters": {
+          "facing": ["NE", "NW"],
+          "every": 5.5,
+          "width": 0.38,
+          "depth": 0.1,
+          "color": "#593529"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

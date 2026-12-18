@@ -1,0 +1,213 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-20.03, 18.24],
+    [-25.05, 7.83],
+    [-32.62, 5.6],
+    [-22.29, -28.95],
+    [17.82, -17.12],
+    [18.36, -18.95],
+    [32.61, -14.76],
+    [22.04, 20.63],
+    [14.15, 18.3],
+    [16.26, 11.24],
+    [8.09, 8.83],
+    [6.39, 14.51],
+    [-2.44, 11.91],
+    [-6.82, 26.59],
+    [-11.79, 28.95],
+    [-17.54, 17.06]
+  ],
+  "socle": 2.48,
+  "windows": true,
+  "wallColor": "#d4c8af",
+  "roofColor": "#5f6365",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowGlow": "office",
+  "sections": [
+    {
+      "id": "hall",
+      "outline": [
+        [-25.05, 7.83],
+        [-32.62, 5.6],
+        [-22.29, -28.95],
+        [-5.2, -23.91],
+        [-15.5, 10.6]
+      ],
+      "floors": 2,
+      "height": 8.6,
+      "windowLayout": {
+        "spacing": 1.8,
+        "width": 1.15,
+        "height": 3.1,
+        "sill": 0.35,
+        "frameColor": "#f1eee6",
+        "overrides": [
+          {
+            "facing": ["E", "SW"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.6,
+          "color": "#787169"
+        },
+        "parapet": {
+          "height": 1.1,
+          "copingColor": "#b5aa95"
+        },
+        "shopfront": {
+          "facing": ["W", "S"],
+          "height": 3.5,
+          "glassColor": "#3d515c",
+          "wallColor": "#c9bda4",
+          "signColor": "#3c4047"
+        },
+        "pilasters": {
+          "facing": ["W", "S"],
+          "every": 3.6,
+          "width": 0.45,
+          "depth": 0.14,
+          "color": "#cfc2a8"
+        }
+      }
+    },
+    {
+      "id": "stage",
+      "outline": [
+        [-5.2, -23.91],
+        [17.82, -17.12],
+        [10.2, 8.3],
+        [8.09, 8.83],
+        [6.39, 14.51],
+        [-15.5, 10.6]
+      ],
+      "floors": 4,
+      "height": 14.5,
+      "windows": false,
+      "wallColor": "#d7c89c",
+      "details": {
+        "plinth": {
+          "height": 0.8,
+          "color": "#9c7d6e"
+        },
+        "parapet": {
+          "height": 0.4,
+          "copingColor": "#8d8a84"
+        }
+      }
+    },
+    {
+      "id": "east",
+      "outline": [
+        [17.82, -17.12],
+        [18.36, -18.95],
+        [32.61, -14.76],
+        [24.2, 13.4],
+        [16.26, 11.24],
+        [10.2, 8.3]
+      ],
+      "floors": 2,
+      "height": 7.4,
+      "wallColor": "#dcd0b4",
+      "windowLayout": {
+        "spacing": 3.2,
+        "width": 1.5,
+        "height": 1.4,
+        "frameColor": "#efede7"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.6,
+          "color": "#9c7d6e"
+        },
+        "parapet": {
+          "height": 0.4,
+          "copingColor": "#8d8a84"
+        }
+      }
+    },
+    {
+      "id": "annex",
+      "outline": [
+        [16.26, 11.24],
+        [24.2, 13.4],
+        [22.04, 20.63],
+        [14.15, 18.3]
+      ],
+      "floors": 1,
+      "height": 3.3,
+      "windows": false,
+      "wallMaterial": "brick",
+      "wallColor": "#b37a68",
+      "details": {
+        "garageDoors": {
+          "facing": ["S", "W", "E"],
+          "width": 2.6,
+          "height": 2.5,
+          "every": 3.4,
+          "colors": ["#964549", "#5a433d"]
+        }
+      }
+    },
+    {
+      "id": "bridge-base",
+      "outline": [
+        [-2.44, 11.91],
+        [-6.82, 26.59],
+        [-11.79, 28.95],
+        [-17.54, 17.06],
+        [-15.5, 10.6]
+      ],
+      "floors": 2,
+      "height": 7.6,
+      "wallColor": "#d9ceba",
+      "windowLayout": {
+        "spacing": 2.6,
+        "width": 1.4,
+        "height": 1.4,
+        "frameColor": "#efede7"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.6,
+          "color": "#9c7d6e"
+        },
+        "parapet": {
+          "height": 0.4,
+          "copingColor": "#b5aa95"
+        }
+      }
+    },
+    {
+      "id": "bridge",
+      "outline": [
+        [-17.54, 17.06],
+        [-20.03, 18.24],
+        [-25.05, 7.83],
+        [-15.5, 10.6]
+      ],
+      "elevation": 3.4,
+      "floors": 1,
+      "height": 7.6,
+      "wallColor": "#ddd6c7",
+      "windowLayout": {
+        "spacing": 2,
+        "width": 1.5,
+        "height": 1.6,
+        "sill": 0.8,
+        "frameColor": "#efede7"
+      },
+      "details": {
+        "parapet": {
+          "height": 0.5,
+          "copingColor": "#c9c4b8"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

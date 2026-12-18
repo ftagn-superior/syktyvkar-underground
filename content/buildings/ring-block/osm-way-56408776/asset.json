@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56408776",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Ленина, 80",
+    "description": "Пятиэтажный кирпичный жилой дом вдоль улицы Ленина со встроенным магазином в серо-коричневой облицовке и зелёной полосой вывески на первом этаже, колоннами балконов и скатной крышей с трубами.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-5", "hipped-roof"]
+  }
+}

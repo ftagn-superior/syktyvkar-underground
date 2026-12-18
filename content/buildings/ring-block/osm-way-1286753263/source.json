@@ -1,0 +1,203 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [17.38, 21.63],
+    [7.77, 31.82],
+    [-14.33, 12.39],
+    [-14.33, 4.37],
+    [-17.38, 4.37],
+    [-17.38, -8.99],
+    [-14.19, -8.99],
+    [-14.19, -15.47],
+    [6.57, -31.83],
+    [15.8, -20.99]
+  ],
+  "socle": 1.77,
+  "windows": true,
+  "wallColor": "#ded4bc",
+  "roofColor": "#355649",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowGlow": "office",
+  "sections": [
+    {
+      "id": "north",
+      "outline": [
+        [-14.19, -8.99],
+        [-14.19, -15.47],
+        [6.57, -31.83],
+        [15.8, -20.99],
+        [16.2, -10],
+        [-6, -10]
+      ],
+      "floors": 5,
+      "height": 16,
+      "windowLayout": {
+        "spacing": 2.9,
+        "width": 1.4,
+        "height": 1.65,
+        "frameColor": "#efede7"
+      },
+      "details": {
+        "plinth": {
+          "height": 1,
+          "color": "#8a5348"
+        },
+        "paint": [
+          {
+            "facing": ["NW", "NE", "W", "E"],
+            "from": 0,
+            "to": 1,
+            "bottom": 12.6,
+            "top": 16,
+            "color": "#355649"
+          }
+        ],
+        "pilasters": {
+          "facing": ["NW", "W", "E"],
+          "every": 3.5,
+          "width": 0.4,
+          "depth": 0.1,
+          "color": "#eae4d4"
+        },
+        "porch": {
+          "facing": "NW",
+          "at": 0.15,
+          "width": 4.5,
+          "depth": 1.6,
+          "height": 3.6,
+          "wallColor": "#8a5348",
+          "roofColor": "#355649",
+          "doorColor": "#5c3c31"
+        }
+      }
+    },
+    {
+      "id": "center",
+      "outline": [
+        [-17.38, 4.37],
+        [-17.38, -8.99],
+        [-6, -10],
+        [8, -10],
+        [8, 6],
+        [-6, 6]
+      ],
+      "floors": 5,
+      "height": 16.5,
+      "wallColor": "#e2d8bd",
+      "windowLayout": {
+        "spacing": 2.9,
+        "width": 1.4,
+        "height": 1.7,
+        "frameColor": "#efede7"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.8,
+          "color": "#8a5348"
+        },
+        "parapet": {
+          "height": 0.6,
+          "copingColor": "#ded4bc"
+        },
+        "shopfront": {
+          "facing": ["W"],
+          "height": 5.8,
+          "glassColor": "#3c505a",
+          "wallColor": "#e2d8bd"
+        },
+        "pilasters": {
+          "facing": ["W"],
+          "every": 3.4,
+          "width": 0.45,
+          "depth": 0.12,
+          "color": "#eae4d4"
+        }
+      }
+    },
+    {
+      "id": "south",
+      "outline": [
+        [16.5, 6],
+        [17.38, 21.63],
+        [7.77, 31.82],
+        [-14.33, 12.39],
+        [-14.33, 4.37],
+        [8, 6]
+      ],
+      "floors": 5,
+      "height": 16,
+      "windowLayout": {
+        "spacing": 2.9,
+        "width": 1.4,
+        "height": 1.65,
+        "frameColor": "#efede7",
+        "overrides": [
+          {
+            "facing": ["SE"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 1,
+          "color": "#8a5348"
+        },
+        "paint": [
+          {
+            "facing": ["SW", "SE", "W", "E"],
+            "from": 0,
+            "to": 1,
+            "bottom": 12.6,
+            "top": 16,
+            "color": "#355649"
+          }
+        ],
+        "pilasters": {
+          "facing": ["SW", "W", "E"],
+          "every": 3.5,
+          "width": 0.4,
+          "depth": 0.1,
+          "color": "#eae4d4"
+        }
+      }
+    },
+    {
+      "id": "east-annex",
+      "outline": [
+        [8, -10],
+        [16.2, -10],
+        [16.5, 6],
+        [8, 6]
+      ],
+      "floors": 2,
+      "height": 6.8,
+      "wallColor": "#ded4bc",
+      "windowLayout": {
+        "spacing": 2.9,
+        "width": 1.4,
+        "height": 1.5,
+        "frameColor": "#efede7"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.8,
+          "color": "#8a5348"
+        },
+        "parapet": {
+          "height": 0.4,
+          "copingColor": "#355649"
+        },
+        "garageDoors": {
+          "facing": ["E"],
+          "width": 2.8,
+          "height": 2.6,
+          "every": 5,
+          "colors": ["#dcd8d0"]
+        }
+      }
+    }
+  ],
+  "merge": true
+}

@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1350881258",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Ленина, 78",
+    "description": "Девятиэтажный кирпичный жилой дом с остеклёнными лоджиями и одноэтажной встроенно-пристроенной торговой частью в охристо-оранжевой плитке с тёмно-коричневыми пилястрами и синей полосой вывесок со стороны Ленина и Куратова.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-9",
+      "multi-part",
+      "shopfront"
+    ]
+  }
+}

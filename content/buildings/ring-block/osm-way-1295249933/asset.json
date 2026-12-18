@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295249933",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Ленина, 75А",
+    "description": "Трёхэтажное серо-панельное здание во дворе у Ленина, 75 с охристой вертикальной полосой, оранжевым входным тамбуром с северо-запада, скатной крышей и крытым надземным переходом к соседнему восьмиэтажному дому.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "hipped-roof", "multi-part"]
+  }
+}

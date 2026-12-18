@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708093149",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Ленина, 77/1",
+    "description": "Одноэтажное хозяйственное здание из светлого силикатного кирпича под ржаво-коричневой скатной крышей с металлическими техническими дверями.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "hipped-roof", "utility"]
+  }
+}

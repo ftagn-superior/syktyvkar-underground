@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56396231",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 100",
+    "description": "Двухэтажное здание со светлой плиточной облицовкой, регулярными окнами в светлых переплётах и плоской тёмной кровлей с парапетом (часть дворовых фасадов SE и SW закрыта оградой и зеленью).",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "office"]
+  }
+}

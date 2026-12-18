@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-626266922",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Домны Каликовой, 24/1",
+    "description": "Двухэтажный детский сад из светлого жёлто-песчаного силикатного кирпича с бордово-красной вальмовой крышей, крупными окнами в белых переплётах, входным крыльцом на северо-западе и глухим торцом юго-западного крыла.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "hipped-roof", "kindergarten"]
+  }
+}

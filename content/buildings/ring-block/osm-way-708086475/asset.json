@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708086475",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 63/1",
+    "description": "Одноэтажный кирпичный гаражный ряд из красного кирпича с невысокой скатной кровлей и пятью воротами вдоль северо-восточного фасада (юго-западный фасад без панорамы).",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "garage", "hipped-roof"]
+  }
+}

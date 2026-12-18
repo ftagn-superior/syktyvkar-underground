@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708086474",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Куратова, 8",
+    "description": "Одноэтажная трансформаторная подстанция из светлого силикатного кирпича с полосой красного кирпича под кровлей, металлическим парапетом и тёмными дверями на северо-западном и северо-восточном фасадах.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "substation"]
+  }
+}

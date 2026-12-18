@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-79657641",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 47А",
+    "description": "Двухэтажное оштукатуренное общественное здание тёплого кремово-персикового цвета с белыми оконными переплётами и вертикальным витражом лестничной клетки на юго-западном фасаде (фасады NW, NE и SE скрыты оградой, зеленью или без панорамы).",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "office"]
+  }
+}

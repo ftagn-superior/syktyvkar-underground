@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56408771",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 83",
+    "description": "Пятиэтажный панельный жилой дом в светло-розовой и серо-белой окраске с магазинами и общим крыльцом по юго-западному фасаду, светлой полосой пятого этажа и плоской крышей с парапетом.",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-5", "porch", "shopfront"]
+  }
+}

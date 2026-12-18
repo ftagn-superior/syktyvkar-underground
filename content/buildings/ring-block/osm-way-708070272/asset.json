@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708070272",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 85/2",
+    "description": "Одноэтажный торговый павильон в светло-серых композитных кассетах с панорамными витринами и тёмным фризом вывесок по юго-западному фасаду и служебной дверью со двора.",
+    "category": "buildings",
+    "tags": ["building", "commercial", "documented-address", "floors-1", "shopfront"]
+  }
+}

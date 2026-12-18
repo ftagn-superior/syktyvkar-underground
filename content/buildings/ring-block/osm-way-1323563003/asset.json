@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1323563003",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 85",
+    "description": "Восьмиэтажный панельный жилой дом с коричнево-бежевым торцом, остеклёнными лоджиями и одноэтажной торговой пристройкой с магазином «Магнит» и пиццерией «Додо Пицца».",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-8",
+      "roof-sign",
+      "shopfront"
+    ]
+  }
+}

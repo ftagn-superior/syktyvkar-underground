@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-648879687",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 56 «Драматический театр»",
+    "description": "Трёхэтажный академический театр драмы в тёплой персиково-кремовой штукатурке с белым колонным портиком на северо-восточном фасаде, тёмно-бордовым каменным цоколем и объёмной надписью «Театр драмы».",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "porch", "public", "theatre"]
+  }
+}

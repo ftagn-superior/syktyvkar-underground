@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-696795501",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 51",
+    "description": "Девятиэтажный панельный жилой дом в светло-серой мелкоформатной плитке с глухим южным торцом, протяжёнными остеклёнными лоджиями по западному и восточному фасадам и плоской крышей с парапетом.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-9"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1282138510",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 54 «Институт геологии»",
+    "description": "Пятиэтажный научный комплекс в светлой бежево-серой панельной облицовке с вертикальными рёбрами-пилястрами, высоким коричневым металлическим фризом крыши и одноэтажным западным переходом-галереей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "office", "pilasters", "public"]
+  }
+}

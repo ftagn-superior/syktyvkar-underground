@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1294957830",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 80",
+    "description": "Двухэтажное коммерческое здание со сложным планом; на панорамах 2021 года скрыто забором стройплощадки, растительностью и отсутствующим ракурсом, оформлено в нейтральной светло-серой штукатурке.",
+    "category": "buildings",
+    "tags": ["building", "commercial", "documented-address", "floors-2"]
+  }
+}

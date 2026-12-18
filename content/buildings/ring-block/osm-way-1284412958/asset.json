@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1284412958",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 53",
+    "description": "Пятиэтажный панельный жилой дом в тёпло-серой облицовке с приглушённо-бордовым торговым первым этажом на юго-западной стороне, узкой полосой козырька, открытыми балконами во дворе и вальмовой крышей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-5",
+      "hipped-roof",
+      "shopfront"
+    ]
+  }
+}

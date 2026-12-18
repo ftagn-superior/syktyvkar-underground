@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-relation-13128646",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 62 «Торговый Двор»",
+    "description": "Восьмиэтажный полукруглый торгово-деловой комплекс в серых композитных панелях с ленточным остеклением, жёлтым козырьком на восточном крыле, вывеской «Торговый Двор» и двухэтажной торговой галереей.",
+    "category": "buildings",
+    "tags": [
+      "building",
+      "commercial",
+      "documented-address",
+      "floors-8",
+      "office",
+      "roof-sign",
+      "shopfront"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56396211",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 115",
+    "description": "Пятиэтажный кирпичный жилой дом в охристо-бежевой кладке со светлой обшивкой первого этажа, магазинами на юго-западном фасаде и тёмной вальмовой крышей с трубами.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-5",
+      "hipped-roof",
+      "shopfront"
+    ]
+  }
+}

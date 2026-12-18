@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56433433",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 60",
+    "description": "Пятиэтажный кирпичный жилой дом в тёплой коричнево-охристой кладке со светло-кремовым первым этажом, балконами и остеклёнными лоджиями на продольных фасадах и вальмовой крышей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-5",
+      "hipped-roof"
+    ]
+  }
+}

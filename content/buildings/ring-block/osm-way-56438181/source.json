@@ -1,0 +1,103 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [8.48, 1.4],
+    [7.18, 2.03],
+    [8.59, 4.9],
+    [13.88, 6.65],
+    [12.08, 11.97],
+    [12.92, 13.68],
+    [14.23, 13.05],
+    [27.7, 40.34],
+    [15.14, 46.45],
+    [1.75, 19.34],
+    [-0.63, 20.5],
+    [-6.82, 7.96],
+    [-4.44, 6.8],
+    [-14.49, -13.57],
+    [-17.08, -12.31],
+    [-23.27, -24.86],
+    [-20.69, -26.12],
+    [-27.71, -40.34],
+    [-15.14, -46.45],
+    [-7.68, -31.34],
+    [-8.85, -30.76],
+    [-7.55, -28.13],
+    [-2.66, -26.49],
+    [-4.32, -21.59],
+    [-3.28, -19.47],
+    [-2.11, -20.05]
+  ],
+  "socle": 6.64,
+  "height": 15.64,
+  "floors": 3,
+  "windows": true,
+  "wallColor": "#d8beb0",
+  "roofColor": "#56595b",
+  "windowColor": "#364752",
+  "wallMaterial": "panel",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 2.3,
+    "width": 1.75,
+    "height": 1.85,
+    "frameColor": "#e6e2dc",
+    "overrides": [
+      {
+        "facing": ["SW"],
+        "spacing": 3.8,
+        "width": 1.4,
+        "height": 1.5
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.9,
+      "color": "#78464a"
+    },
+    "parapet": {
+      "height": 0.5,
+      "copingColor": "#9c8c84"
+    },
+    "paint": [
+      {
+        "facing": ["NE", "SE", "N", "E", "NW"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0.9,
+        "top": 6.5,
+        "color": "#5b3237"
+      },
+      {
+        "facing": ["NE", "N", "E"],
+        "from": 0,
+        "to": 1,
+        "bottom": 6.5,
+        "top": 9.8,
+        "color": "#d8c8b6"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0.9,
+        "top": 9.8,
+        "color": "#5b3237"
+      }
+    ],
+    "wallText": [
+      {
+        "facing": "NE",
+        "text": "СЕВЕРНЫЙ БАНК",
+        "at": 0.5,
+        "fromTop": 0.55,
+        "height": 0.85,
+        "width": 14,
+        "color": "#463a38"
+      }
+    ]
+  },
+  "doors": [[20, 26]],
+  "merge": true
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56438181",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская, 68 «Северный Народный Банк»",
+    "description": "Трёхэтажное здание банка со ступенчатым планом, тёмно-бордовой облицовкой первых двух этажей, светло-бежевым нависающим третьим этажом с ленточным остеклением и объёмной фасадной вывеской.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "office", "public"]
+  }
+}

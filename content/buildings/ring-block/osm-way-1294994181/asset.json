@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1294994181",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 158",
+    "description": "Девятиэтажный жилой дом в светло-розовой и серо-зелёной плитке с гладким оштукатуренным цокольным ярусом первых этажей, входным козырьком на восточном фасаде и парапетом.",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-9", "parapet", "tile"]
+  }
+}

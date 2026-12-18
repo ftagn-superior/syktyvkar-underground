@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1296294163",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 157",
+    "description": "Разноэтажное административно-торговое здание: девятиэтажный корпус с вертикальными светлыми пилонами и цокольным торговым этажом, пятиэтажное панельно-штукатурное крыло с входными группами и витринами и двухэтажный переход над проездом.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-9", "office", "parapet", "shopfront"]
+  }
+}

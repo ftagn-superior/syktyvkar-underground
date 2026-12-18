@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56396225",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 179/1",
+    "description": "Одноэтажное торговое здание с оштукатуренным розово-светлым уличным фасадом, цветным фризом вывесок и кирпичными глухими боковыми и дворовыми стенами.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "parapet", "retail"]
+  }
+}

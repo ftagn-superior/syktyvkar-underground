@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56408773",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 160А",
+    "description": "Трёхэтажное здание из светлого и терракотово-бежевого кирпича с белыми переплётами окон, светлым цоколем, входным крыльцом и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "brick", "floors-3", "hipped-roof"]
+  }
+}

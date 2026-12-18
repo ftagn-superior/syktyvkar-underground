@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690337024",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 179",
+    "description": "Пятиэтажный панельный жилой дом с остеклёнными и открытыми балконами на юго-западном фасаде, сине-жёлтой и зелёной отделкой торгового первого этажа и синим геометрическим орнаментом на глухом юго-восточном простенке.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-5",
+      "panel",
+      "parapet"
+    ]
+  }
+}

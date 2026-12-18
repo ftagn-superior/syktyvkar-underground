@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-38298458",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 172",
+    "description": "Девятиэтажный многосекционный панельный жилой дом с каменным тёмно-серым цоколем, протяжёнными остеклёнными лоджиями по северо-восточному фасаду, глухими торцами и техническим парапетом.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-9",
+      "panel",
+      "parapet"
+    ]
+  }
+}

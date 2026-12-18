@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56318584",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 174 (Министерство труда)",
+    "description": "Четырёхэтажное административное здание с облицовкой из светлой плитки и горизонтальными тёмно-коричневыми поясами в уровне окон, широким остеклённым входным тамбуром и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "hipped-roof", "public", "tile"]
+  }
+}

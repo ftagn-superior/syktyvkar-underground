@@ -1,0 +1,109 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-2.96, 11.32],
+    [2.92, 8.08],
+    [-7.18, -10.03],
+    [-12.45, -7.13],
+    [-20.31, -21.22],
+    [-7.72, -28.16],
+    [-3.02, -19.73],
+    [2.79, -22.93],
+    [20.3, 8.48],
+    [14.35, 11.75],
+    [19.49, 20.97],
+    [6.43, 28.16]
+  ],
+  "socle": 2.66,
+  "height": 14,
+  "floors": 4,
+  "windows": true,
+  "wallColor": "#e3d398",
+  "roofColor": "#585c5e",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowLayout": {
+    "spacing": 3.4,
+    "width": 1.35,
+    "height": 1.65,
+    "frameColor": "#f0ece2"
+  },
+  "sections": [
+    {
+      "id": "nw-wing",
+      "outline": [
+        [-12.45, -7.13],
+        [-20.31, -21.22],
+        [-7.72, -28.16],
+        [-3.02, -19.73],
+        [2.79, -22.93],
+        [5.95, -17.26],
+        [-7.18, -10.03]
+      ],
+      "height": 14.2,
+      "floors": 4,
+      "details": {
+        "plinth": {
+          "height": 0.75,
+          "color": "#6b534e"
+        },
+        "hippedRoof": {
+          "height": 1.8,
+          "color": "#585c5e",
+          "chimneys": 1,
+          "chimneyColor": "#e3d398"
+        }
+      }
+    },
+    {
+      "id": "center",
+      "outline": [
+        [-7.18, -10.03],
+        [5.95, -17.26],
+        [16.05, 0.85],
+        [2.92, 8.08]
+      ],
+      "height": 12.8,
+      "floors": 4,
+      "details": {
+        "plinth": {
+          "height": 0.75,
+          "color": "#6b534e"
+        },
+        "hippedRoof": {
+          "height": 1.6,
+          "color": "#585c5e"
+        }
+      },
+      "doors": [[-2.15, -0.95]]
+    },
+    {
+      "id": "se-wing",
+      "outline": [
+        [-2.96, 11.32],
+        [2.92, 8.08],
+        [16.05, 0.85],
+        [20.3, 8.48],
+        [14.35, 11.75],
+        [19.49, 20.97],
+        [6.43, 28.16]
+      ],
+      "height": 14.2,
+      "floors": 4,
+      "details": {
+        "plinth": {
+          "height": 0.75,
+          "color": "#6b534e"
+        },
+        "hippedRoof": {
+          "height": 1.8,
+          "color": "#585c5e",
+          "chimneys": 1,
+          "chimneyColor": "#e3d398"
+        }
+      },
+      "doors": [[-1.5, 14]]
+    }
+  ],
+  "merge": true
+}

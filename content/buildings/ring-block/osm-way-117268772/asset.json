@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-117268772",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 26",
+    "description": "Четырёхэтажный сталинский жилой дом в тёплой кремово-охристой штукатурке с серым цоколем, межэтажным поясом, развитым карнизом, входным тамбуром и балконами со стороны улицы Советской и вальмовой крышей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-4",
+      "hipped-roof",
+      "shopfront"
+    ]
+  }
+}

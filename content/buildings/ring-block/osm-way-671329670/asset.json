@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-671329670",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 35",
+    "description": "Шестиэтажный кирпичный жилой дом с балконами с третьего по шестой этаж вдоль улицы Советской, разнородной отделкой первого этажа и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-6", "hipped-roof"]
+  }
+}

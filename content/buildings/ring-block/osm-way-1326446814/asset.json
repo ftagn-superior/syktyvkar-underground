@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1326446814",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 16",
+    "description": "Трёхэтажный сталинский жилой и торговый угловой дом в тёплой персиково-кремовой штукатурке с тёмно-бордовым цоколем, белыми пилястрами на портиках и угловых фасадах, межэтажным поясом, классическим карнизом, витринами первого этажа и вальмовой крышей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "building",
+      "documented-address",
+      "floors-3",
+      "hipped-roof",
+      "landmark",
+      "shopfront"
+    ]
+  }
+}

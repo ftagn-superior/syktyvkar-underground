@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690345356",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Пушкина, 9",
+    "description": "Двухэтажный деревянный жилой дом серо-голубой окраски со светлыми лопатками и белыми наличниками спаренных окон, дворовыми ризалитами с входом под козырьком и вальмовой крышей с трубами.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "building",
+      "documented-address",
+      "floors-2",
+      "hipped-roof",
+      "multi-part",
+      "porch",
+      "wood"
+    ]
+  }
+}

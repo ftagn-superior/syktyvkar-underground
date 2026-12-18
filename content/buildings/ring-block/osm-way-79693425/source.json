@@ -1,0 +1,66 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-5.12, -9.96],
+    [10.89, 2.82],
+    [5.11, 9.95],
+    [-10.9, -2.83]
+  ],
+  "socle": 0.84,
+  "height": 6,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#a8b0ae",
+  "roofColor": "#7b888d",
+  "windowColor": "#29343c",
+  "wallMaterial": "siding",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 4.5,
+    "width": 1.1,
+    "height": 0.9,
+    "frameColor": "#6b5244",
+    "overrides": [
+      {
+        "facing": ["NE", "SE"],
+        "none": true
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.35,
+      "color": "#666360"
+    },
+    "hippedRoof": {
+      "height": 2.2,
+      "color": "#7b888d"
+    },
+    "paint": [
+      {
+        "facing": ["all"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0,
+        "top": 3.1,
+        "color": "#754b42"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.25,
+        "to": 0.45,
+        "bottom": 3.2,
+        "top": 4.3,
+        "color": "#4f6b8c"
+      }
+    ],
+    "garageDoors": {
+      "facing": ["SW"],
+      "width": 3.2,
+      "height": 2.7,
+      "every": 4.8,
+      "colors": ["#5c4038"]
+    }
+  },
+  "merge": true
+}

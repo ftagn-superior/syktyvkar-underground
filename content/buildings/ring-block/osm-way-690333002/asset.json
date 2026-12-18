@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690333002",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Куратова, 1",
+    "description": "Трёхэтажный кирпичный жилой дом из светлого силикатного кирпича с оранжево-охристым первым этажом, застеклённым вертикальным эркером на северо-западном фасаде и светло-оливковой вальмовой крышей; дворовые фасады не подтверждены.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-3",
+      "hipped-roof"
+    ]
+  }
+}

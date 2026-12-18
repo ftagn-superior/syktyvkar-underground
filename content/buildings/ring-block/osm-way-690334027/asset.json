@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690334027",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Пушкина, 6",
+    "description": "Девятиэтажный многоквартирный жилой дом в светло-бежевой керамической плитке с двумя колоннами окон на торцах, вертикальными рядами застеклённых лоджий на продольных фасадах и плоской крышей с зеленовато-серым плиточным парапетом.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-9",
+      "parapet",
+      "tile"
+    ]
+  }
+}

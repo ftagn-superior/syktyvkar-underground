@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690580589",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Пушкина, 21",
+    "description": "Пятиэтажный кирпичный жилой дом охристо-коричневого кирпича с оштукатуренным светлым первым этажом и коммерческими входами со стороны улицы, колоннами застеклённых балконов на продольных фасадах и вальмовой крышей с трубами.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-5",
+      "hipped-roof",
+      "porch"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1289101675",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Пушкина, 23 — Прокуратура Республики Коми",
+    "description": "Комплекс Прокуратуры Республики Коми: четырёхэтажное крыло со стороны улицы Пушкина с тёмно-бордовым входным портиком, фронтоном и светлыми вентпанелями с тёмно-бордовыми вертикальными полосами и восьмиэтажный дворовый корпус той же отделки.",
+    "category": "buildings",
+    "tags": [
+      "building",
+      "documented-address",
+      "floors-8",
+      "government",
+      "multi-part",
+      "panel",
+      "parapet",
+      "porch"
+    ]
+  }
+}

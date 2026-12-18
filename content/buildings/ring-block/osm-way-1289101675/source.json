@@ -1,0 +1,303 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [14.86, 22.11],
+    [9.74, 28.3],
+    [-12.77, 9.68],
+    [-9.33, 5.65],
+    [-27.2, -9.68],
+    [-14.5, -24.51],
+    [-5.98, -17.71],
+    [-4.26, -19.8],
+    [-6.17, -21.39],
+    [-0.31, -28.31],
+    [9.07, -20.65],
+    [10.98, -19],
+    [18.88, -28.19],
+    [27.2, -21.27],
+    [17.95, -10.23],
+    [19.37, -8.88],
+    [16.78, -5.76],
+    [15.23, -6.92],
+    [0.56, 9.86]
+  ],
+  "socle": 3.51,
+  "windows": true,
+  "wallColor": "#dcd7ca",
+  "roofColor": "#66696c",
+  "windowColor": "#2d373f",
+  "wallMaterial": "panel",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.2,
+    "width": 1.45,
+    "height": 1.5,
+    "frameColor": "#eae7e0"
+  },
+  "sections": [
+    {
+      "id": "front-sw",
+      "outline": [
+        [-9.17, 5.39],
+        [-9.33, 5.65],
+        [-27.2, -9.68],
+        [-14.5, -24.51],
+        [3.39, -9.79]
+      ],
+      "floors": 4,
+      "height": 14.2,
+      "details": {
+        "plinth": {
+          "height": 0.6,
+          "color": "#593b3f"
+        },
+        "parapet": {
+          "height": 0.6,
+          "copingColor": "#767a7d"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.5,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["NW", "SW"],
+            "from": 0.14,
+            "to": 0.24,
+            "bottom": 3.5,
+            "top": 14.2,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["NW", "SW"],
+            "from": 0.36,
+            "to": 0.46,
+            "bottom": 3.5,
+            "top": 14.2,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["NW", "SW"],
+            "from": 0.58,
+            "to": 0.68,
+            "bottom": 3.5,
+            "top": 14.2,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["NW", "SW"],
+            "from": 0.8,
+            "to": 0.9,
+            "bottom": 3.5,
+            "top": 14.2,
+            "color": "#593b3f"
+          }
+        ]
+      }
+    },
+    {
+      "id": "front-center",
+      "outline": [
+        [3.39, -9.79],
+        [-5.98, -17.71],
+        [-4.26, -19.8],
+        [-6.17, -21.39],
+        [-0.31, -28.31],
+        [9.07, -20.65],
+        [10.98, -19],
+        [10.98, -19]
+      ],
+      "floors": 4,
+      "height": 14.6,
+      "details": {
+        "plinth": {
+          "height": 0.6,
+          "color": "#593b3f"
+        },
+        "parapet": {
+          "height": 1,
+          "copingColor": "#dcd7ca"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.5,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["NW", "NE"],
+            "from": 0.18,
+            "to": 0.3,
+            "bottom": 3.5,
+            "top": 13.5,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["NW", "NE"],
+            "from": 0.44,
+            "to": 0.56,
+            "bottom": 3.5,
+            "top": 13.5,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["NW", "NE"],
+            "from": 0.7,
+            "to": 0.82,
+            "bottom": 3.5,
+            "top": 13.5,
+            "color": "#593b3f"
+          }
+        ],
+        "porch": {
+          "facing": "NW",
+          "at": 0.5,
+          "width": 7.5,
+          "depth": 1,
+          "height": 3.5,
+          "wallColor": "#593b3f",
+          "roofColor": "#593b3f",
+          "doorColor": "#3a2c2e"
+        }
+      }
+    },
+    {
+      "id": "tall-ne",
+      "outline": [
+        [10.98, -19],
+        [18.88, -28.19],
+        [27.2, -21.27],
+        [17.95, -10.23],
+        [19.37, -8.88],
+        [16.78, -5.76],
+        [15.23, -6.92],
+        [6.77, -13.92]
+      ],
+      "floors": 8,
+      "height": 26.8,
+      "details": {
+        "plinth": {
+          "height": 0.6,
+          "color": "#593b3f"
+        },
+        "parapet": {
+          "height": 0.8,
+          "copingColor": "#767a7d"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.5,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["NE", "SE"],
+            "from": 0.15,
+            "to": 0.35,
+            "bottom": 3.5,
+            "top": 26.8,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["NE", "SE"],
+            "from": 0.65,
+            "to": 0.85,
+            "bottom": 3.5,
+            "top": 26.8,
+            "color": "#593b3f"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tall-center",
+      "outline": [
+        [6.77, -13.92],
+        [15.23, -6.92],
+        [0.56, 9.86],
+        [-7.43, 3.25]
+      ],
+      "floors": 8,
+      "height": 26.8,
+      "details": {
+        "plinth": {
+          "height": 0.6,
+          "color": "#593b3f"
+        },
+        "parapet": {
+          "height": 0.8,
+          "copingColor": "#767a7d"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.5,
+            "color": "#593b3f"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tall-sw",
+      "outline": [
+        [-7.43, 3.25],
+        [0.56, 9.86],
+        [14.86, 22.11],
+        [9.74, 28.3],
+        [-12.77, 9.68]
+      ],
+      "floors": 8,
+      "height": 26.8,
+      "details": {
+        "plinth": {
+          "height": 0.6,
+          "color": "#593b3f"
+        },
+        "parapet": {
+          "height": 0.8,
+          "copingColor": "#767a7d"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.5,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["SW", "SE", "NE"],
+            "from": 0.18,
+            "to": 0.34,
+            "bottom": 3.5,
+            "top": 26.8,
+            "color": "#593b3f"
+          },
+          {
+            "facing": ["SW", "SE", "NE"],
+            "from": 0.62,
+            "to": 0.78,
+            "bottom": 3.5,
+            "top": 26.8,
+            "color": "#593b3f"
+          }
+        ]
+      }
+    }
+  ],
+  "merge": true
+}

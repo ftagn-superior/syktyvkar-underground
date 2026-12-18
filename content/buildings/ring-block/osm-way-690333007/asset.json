@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690333007",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Пушкина, 2",
+    "description": "Двухэтажный Г-образный деревянный жилой дом терракотово-красной окраски со светлыми угловыми лопатками, белыми оконными переплётами и вальмовой крышей с кирпичными трубами.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "building",
+      "documented-address",
+      "floors-2",
+      "hipped-roof",
+      "multi-part",
+      "wood"
+    ]
+  }
+}

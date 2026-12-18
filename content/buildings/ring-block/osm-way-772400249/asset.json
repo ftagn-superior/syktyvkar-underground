@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-772400249",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская улица, 38",
+    "description": "Пятиэтажный панельный жилой дом с бледно-розовыми фасадами, застеклёнными балконами и лоджиями на продольных стенах, глухими торцами (северо-восточный торец с тёплой коричневой отделкой и панно) и вальмовой крышей с трубами.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-5",
+      "hipped-roof",
+      "panel"
+    ]
+  }
+}

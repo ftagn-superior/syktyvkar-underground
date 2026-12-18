@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690337870",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Пушкина, 16",
+    "description": "Двухэтажный деревянный жилой дом выветренного коричневого дерева со светлыми оконными наличниками, вертикальными пилястрами-лопатками, деревянными входами на юго-восточном и северо-восточном фасадах и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-2", "hipped-roof", "wood"]
+  }
+}

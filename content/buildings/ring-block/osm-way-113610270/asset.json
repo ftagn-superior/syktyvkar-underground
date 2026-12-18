@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-113610270",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Пушкина, 7",
+    "description": "Восьмиэтажный кирпичный жилой дом терракотово-красного кирпича со светлым плиточным цокольным этажом, белыми эркерными колоннами застеклённых лоджий, входным тамбуром со стороны улицы, глухими торцами и мансардным серо-голубым этажом под скатной крышей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-8",
+      "hipped-roof",
+      "porch"
+    ]
+  }
+}

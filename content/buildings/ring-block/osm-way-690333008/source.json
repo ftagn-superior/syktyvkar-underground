@@ -1,0 +1,128 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [14.46, -6.19],
+    [-2.77, 14.81],
+    [-5.87, 12.32],
+    [-8.89, 16],
+    [-14.4, 11.54],
+    [-11.38, 7.86],
+    [-14.47, 5.35],
+    [2.76, -15.65],
+    [5.47, -13.46],
+    [7.55, -16],
+    [13.83, -10.93],
+    [11.75, -8.38]
+  ],
+  "socle": 2.44,
+  "windows": true,
+  "wallColor": "#dad7cb",
+  "roofColor": "#9e4844",
+  "windowColor": "#29343c",
+  "wallMaterial": "siding",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.6,
+    "width": 1.25,
+    "height": 1.3,
+    "frameColor": "#eceae4"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "outline": [
+        [14.46, -6.19],
+        [-2.77, 14.81],
+        [-14.47, 5.35],
+        [2.76, -15.65]
+      ],
+      "floors": 2,
+      "height": 6.6,
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#78716b"
+        },
+        "hippedRoof": {
+          "height": 2.6,
+          "color": "#9e4844",
+          "chimneys": 1,
+          "chimneyColor": "#9c4c46"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.3,
+            "color": "#b5968a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sw-bay",
+      "outline": [
+        [-5.87, 12.32],
+        [-8.89, 16],
+        [-14.4, 11.54],
+        [-11.38, 7.86]
+      ],
+      "floors": 2,
+      "height": 6.2,
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#78716b"
+        },
+        "parapet": {
+          "height": 0.3,
+          "copingColor": "#9e4844"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.3,
+            "color": "#b5968a"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ne-bay",
+      "outline": [
+        [5.47, -13.46],
+        [7.55, -16],
+        [13.83, -10.93],
+        [11.75, -8.38]
+      ],
+      "floors": 2,
+      "height": 6.2,
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#78716b"
+        },
+        "parapet": {
+          "height": 0.3,
+          "copingColor": "#9e4844"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.3,
+            "color": "#b5968a"
+          }
+        ]
+      }
+    }
+  ],
+  "merge": true
+}

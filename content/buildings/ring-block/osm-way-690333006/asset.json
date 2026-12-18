@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690333006",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Куратова, 3",
+    "description": "Пятиэтажный кирпичный жилой дом в белом силикатном и оранжево-охристом кирпиче (первый и пятый этажи и эркерные пояса) на высоком сером цоколе с колоннами застеклённых эркеров и плоской крышей с парапетом; дворовый юго-восточный фасад за зеленью не подтверждён.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-5",
+      "parapet"
+    ]
+  }
+}

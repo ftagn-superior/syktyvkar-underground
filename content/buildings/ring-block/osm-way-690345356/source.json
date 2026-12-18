@@ -1,0 +1,139 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-20.35, 8.95],
+    [4.86, -21.95],
+    [20.35, -9.49],
+    [15.64, -3.71],
+    [10.9, -7.52],
+    [-5.21, 12.25],
+    [0.18, 16.58],
+    [-4.2, 21.95]
+  ],
+  "socle": 1.33,
+  "windows": true,
+  "wallColor": "#7f8d96",
+  "roofColor": "#6b5952",
+  "windowColor": "#29343c",
+  "wallMaterial": "wood",
+  "windowGlow": "window",
+  "windowLayout": {
+    "spacing": 5.2,
+    "width": 1,
+    "height": 1.25,
+    "group": 2,
+    "gap": 0.3,
+    "frameColor": "#eae7e0",
+    "overrides": [
+      {
+        "facing": ["NE", "SW"],
+        "spacing": 5,
+        "group": 1
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "main",
+      "outline": [
+        [-20.35, 8.95],
+        [4.86, -21.95],
+        [15.57, -13.23],
+        [-5.21, 12.25],
+        [-9.59, 17.6]
+      ],
+      "floors": 2,
+      "height": 6.8,
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#6e655f"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#6b5952",
+          "chimneys": 2,
+          "chimneyColor": "#8c5a4a"
+        },
+        "pilasters": {
+          "facing": ["all"],
+          "every": 10,
+          "width": 0.38,
+          "depth": 0.1,
+          "color": "#999d9e"
+        },
+        "paint": [
+          {
+            "facing": ["NW"],
+            "from": 0.34,
+            "to": 0.52,
+            "bottom": 0,
+            "top": 6.8,
+            "color": "#947b6c"
+          }
+        ],
+        "porch": {
+          "facing": "SE",
+          "at": 0.12,
+          "width": 2.8,
+          "depth": 0.9,
+          "height": 2.8,
+          "wallColor": "#7f8d96",
+          "roofColor": "#5c3f37",
+          "doorColor": "#b58d72"
+        }
+      }
+    },
+    {
+      "id": "ne-risalit",
+      "outline": [
+        [10.9, -7.52],
+        [0.22, -16.26],
+        [4.86, -21.95],
+        [20.35, -9.49],
+        [15.64, -3.71]
+      ],
+      "floors": 2,
+      "height": 6.8,
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#6e655f"
+        },
+        "parapet": {
+          "height": 0.3,
+          "copingColor": "#6b5952"
+        }
+      }
+    },
+    {
+      "id": "sw-risalit",
+      "outline": [
+        [-9.59, 17.6],
+        [-5.21, 12.25],
+        [0.18, 16.58],
+        [-4.2, 21.95]
+      ],
+      "floors": 2,
+      "height": 6.8,
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#6e655f"
+        },
+        "parapet": {
+          "height": 0.3,
+          "copingColor": "#6b5952"
+        },
+        "pilasters": {
+          "facing": ["SE", "SW"],
+          "every": 6.5,
+          "width": 0.38,
+          "depth": 0.1,
+          "color": "#999d9e"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

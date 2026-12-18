@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690333008",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Пушкина, 2/1",
+    "description": "Двухэтажное административное здание со светло-кремовым сайдингом второго этажа, розовато-кирпичной отделкой первого этажа и красно-коричневой скатной крышей.",
+    "category": "buildings",
+    "tags": [
+      "building",
+      "documented-address",
+      "floors-2",
+      "hipped-roof",
+      "multi-part",
+      "office",
+      "siding"
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1331895299",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Пушкина, 3",
+    "description": "Многосекционный пяти- и шестиэтажный кирпичный жилой дом сложного плана: юго-западный и юго-восточный корпуса красного кирпича с проездной аркой, остеклёнными лоджиями и серо-голубой мансардой и северо-восточные корпуса в светлой плитке с красным цоколем и входным крыльцом.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "arch",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-6",
+      "hipped-roof",
+      "multi-part",
+      "porch"
+    ]
+  }
+}

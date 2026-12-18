@@ -1,0 +1,95 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-3.36, -1.36],
+    [-22.33, -16.59],
+    [-11.24, -30.22],
+    [22.33, -3.26],
+    [-4.93, 30.22],
+    [-19.53, 18.49]
+  ],
+  "socle": 2.48,
+  "windows": true,
+  "wallColor": "#9c4b37",
+  "roofColor": "#5c524d",
+  "windowColor": "#29343c",
+  "wallMaterial": "wood",
+  "windowGlow": "window",
+  "windowLayout": {
+    "spacing": 4.2,
+    "width": 1.4,
+    "height": 1.25,
+    "frameColor": "#e6e2da",
+    "overrides": [
+      {
+        "facing": ["SW"],
+        "spacing": 11.5
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "se-wing",
+      "outline": [
+        [-3.36, -1.36],
+        [7.7, -14.96],
+        [22.33, -3.26],
+        [-4.93, 30.22],
+        [-19.53, 18.49]
+      ],
+      "floors": 2,
+      "height": 6.8,
+      "doors": [[-1.5, 25]],
+      "details": {
+        "plinth": {
+          "height": 0.5,
+          "color": "#786e66"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#5c524d",
+          "chimneys": 2,
+          "chimneyColor": "#8a5244"
+        },
+        "pilasters": {
+          "facing": ["all"],
+          "every": 10,
+          "width": 0.35,
+          "depth": 0.1,
+          "color": "#cfc9c2"
+        }
+      }
+    },
+    {
+      "id": "nw-wing",
+      "outline": [
+        [-22.33, -16.59],
+        [-11.24, -30.22],
+        [7.7, -14.96],
+        [-3.36, -1.36]
+      ],
+      "floors": 2,
+      "height": 6.8,
+      "details": {
+        "plinth": {
+          "height": 0.5,
+          "color": "#786e66"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#5c524d",
+          "chimneys": 1,
+          "chimneyColor": "#8a5244"
+        },
+        "pilasters": {
+          "facing": ["all"],
+          "every": 10,
+          "width": 0.35,
+          "depth": 0.1,
+          "color": "#cfc9c2"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

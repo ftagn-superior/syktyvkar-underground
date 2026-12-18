@@ -1,0 +1,105 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-14.31, 5.52],
+    [2.9, -14.98],
+    [14.31, -5.53],
+    [-2.89, 14.98]
+  ],
+  "socle": 3.4,
+  "height": 25,
+  "floors": 8,
+  "windows": true,
+  "wallColor": "#aa5c46",
+  "roofColor": "#758086",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "window",
+  "windowLayout": {
+    "spacing": 4.2,
+    "width": 1.4,
+    "height": 1.45,
+    "frameColor": "#eae7e0",
+    "overrides": [
+      {
+        "facing": ["NE", "SW"],
+        "none": true
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 2.6,
+      "color": "#dbd6ce"
+    },
+    "hippedRoof": {
+      "height": 2.2,
+      "color": "#758086"
+    },
+    "paint": [
+      {
+        "facing": ["all"],
+        "from": 0,
+        "to": 1,
+        "bottom": 21.8,
+        "top": 25,
+        "color": "#758086"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.14,
+        "to": 0.42,
+        "bottom": 2.6,
+        "top": 24.5,
+        "color": "#dbd6ce"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.62,
+        "to": 0.9,
+        "bottom": 2.6,
+        "top": 24.5,
+        "color": "#dbd6ce"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.35,
+        "to": 0.68,
+        "bottom": 2.6,
+        "top": 24.5,
+        "color": "#dbd6ce"
+      }
+    ],
+    "balconies": [
+      {
+        "facing": ["NW"],
+        "at": [0.28, 0.76],
+        "width": 5.5,
+        "depth": 0.9,
+        "color": "#dbd6ce",
+        "glazing": "#95a0a6",
+        "fromFloor": 0
+      },
+      {
+        "facing": ["SE"],
+        "at": [0.51],
+        "width": 5.5,
+        "depth": 0.9,
+        "color": "#dbd6ce",
+        "glazing": "#95a0a6",
+        "fromFloor": 0
+      }
+    ],
+    "porch": {
+      "facing": "NW",
+      "at": 0.52,
+      "width": 4.2,
+      "depth": 1,
+      "height": 3.3,
+      "wallColor": "#dbd6ce",
+      "roofColor": "#aa5c46",
+      "doorColor": "#4e3c36"
+    }
+  },
+  "merge": true
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-694351626",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 110",
+    "description": "Девятиэтажный кирпичный жилой дом с техническим этажом в светлой кладке с терракотовыми и жёлтыми акцентами, остеклёнными эркерами лоджий и синими входными козырьками.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-9"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-987268029",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональный переулок, 1",
+    "description": "Десятиэтажный жилой дом в нейтральном кирпичном исполнении (на панорамах 2016 года участок закрыт деревьями и оградой, детали фасадов не подтверждены).",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-10"]
+  }
+}

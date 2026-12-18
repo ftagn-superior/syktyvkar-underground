@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-694351737",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 84 (Стоматологическая поликлиника)",
+    "description": "Четырёхэтажное общественное здание в светло-бежевой керамической плитке с вертикальными терракотовыми акцентами, высоким светлым парапетом, серым цоколем и входным крыльцом со стороны улицы Ленина.",
+    "category": "buildings",
+    "tags": ["building", "clinic", "documented-address", "floors-4", "office"]
+  }
+}

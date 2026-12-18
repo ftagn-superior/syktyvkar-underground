@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1519544883",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 111",
+    "description": "Кирпичный жилой дом переменной этажности (8 этажей, юго-восточная часть 6) с высоким техническим парапетом, серым рустованным первым этажом, жёлтой нижней и светло-серой верхней кладкой, полукруглыми остеклёнными эркерами и портиком входа со стороны улицы Ленина.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-8", "shopfront"]
+  }
+}

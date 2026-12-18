@@ -24,7 +24,7 @@
       {
         "facing": ["NW", "SE"],
         "spacing": 2,
-        "margin": 8.2
+        "margin": 8.0
       }
     ]
   },
@@ -82,6 +82,6 @@
       "doorColor": "#e8e4dc"
     }
   },
-  "doors": [[-16, -21]],
+  "doors": [[-21.6, -19.0]],
   "merge": true
 }

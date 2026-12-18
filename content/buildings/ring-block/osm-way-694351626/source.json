@@ -38,7 +38,7 @@
         "to": 1,
         "bottom": 18,
         "top": 19,
-        "color": "#c47868"
+        "color": "#c99a8a"
       },
       {
         "facing": ["W", "E"],
@@ -46,15 +46,7 @@
         "to": 0.92,
         "bottom": 18,
         "top": 27,
-        "color": "#c47868"
-      },
-      {
-        "facing": ["W", "E"],
-        "from": 0.48,
-        "to": 0.92,
-        "bottom": 0.45,
-        "top": 18,
-        "color": "#d6aa68"
+        "color": "#c99a8a"
       },
       {
         "facing": ["N"],
@@ -70,13 +62,13 @@
         "facing": ["W", "E"],
         "at": [0.68],
         "width": 5.2,
-        "color": "#c47868",
+        "color": "#c99a8a",
         "glazing": "#7d8e99",
         "fromFloor": 1
       },
       {
         "facing": ["S"],
-        "at": [0.25],
+        "at": [0.8],
         "width": 3.8,
         "color": "#d6aa68",
         "glazing": "#7d8e99",

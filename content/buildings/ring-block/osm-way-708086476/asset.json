@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708086476",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коми республиканская филармония",
+    "description": "Ленина, 61: двухсветный общественный корпус с непрерывным верхним остеклением и колоннадой первого этажа на перекрёстке Ленина и Бабушкина, высокая светло-охристая сценическая коробка со двора и переход ко второму этажу соседнего корпуса.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "landmark", "multi-part", "public"]
+  }
+}

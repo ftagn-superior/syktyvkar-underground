@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690337879",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица Ленина, 77",
+    "description": "Пятиэтажный дом из светлого силикатного кирпича вдоль улицы Ленина с колоннами преимущественно остеклённых балконов на уличном и дворовом фасадах и скатной крышей с трубами.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-5", "hipped-roof"]
+  }
+}

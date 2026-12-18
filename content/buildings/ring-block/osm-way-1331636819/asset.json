@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1331636819",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 25",
+    "description": "Кирова, 25: двухэтажный деревянный дом в розово-терракотовой обшивке со светлыми наличниками, угловым портиком входа на юго-западном углу и серой вальмовой крышей. Юго-восточный дворовый торец (SE) без панорамы не подтверждён.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "hipped-roof", "wood"]
+  }
+}

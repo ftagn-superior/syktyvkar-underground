@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-707877298",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Часовня (Кирова, 60/1)",
+    "description": "Кирова, 60/1: белокаменная часовня-арка с тёмно-гранитным цоколем и золотистой шатровой крышей. По кадрам Street View (S, N) реальная часовня стоит на площадке примерно в 5 м восточнее контура OSM; контур и положение сохранены без изменений.",
+    "category": "buildings",
+    "tags": [
+      "building",
+      "chapel",
+      "documented-address",
+      "floors-1",
+      "hipped-roof",
+      "landmark",
+      "plaster"
+    ]
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-5.93, -24.54],
+    [23.32, -1.76],
+    [5.65, 20.61],
+    [3.39, 18.85],
+    [-1.1, 24.54],
+    [-6.47, 20.36],
+    [-1.71, 14.32],
+    [-23.32, -2.51]
+  ],
+  "socle": 0.98,
+  "floors": 2,
+  "height": 7.4,
+  "windows": true,
+  "windowGlow": "office",
+  "wallColor": "#dad5c5",
+  "roofColor": "#66696b",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "sections": [
+    {
+      "id": "main",
+      "outline": [
+        [-5.93, -24.54],
+        [23.32, -1.76],
+        [5.65, 20.61],
+        [3.39, 18.85],
+        [1.69, 17.34],
+        [-0.01, 15.83],
+        [-1.71, 14.32],
+        [-23.32, -2.51]
+      ],
+      "windowLayout": {
+        "spacing": 3.7,
+        "width": 1.65,
+        "height": 1.6,
+        "sill": 0.85,
+        "frameColor": "#e6e3da",
+        "overrides": [
+          {
+            "facing": ["SE"],
+            "spacing": 5.5
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.5,
+          "color": "#807a74"
+        },
+        "parapet": {
+          "height": 0.75,
+          "copingColor": "#8f928f"
+        },
+        "paint": [
+          {
+            "facing": ["NW"],
+            "from": 0.42,
+            "to": 0.54,
+            "bottom": 3,
+            "top": 3.75,
+            "color": "#2e4d7a"
+          },
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 7.1,
+            "top": 8.15,
+            "color": "#d5d5c8"
+          }
+        ]
+      },
+      "doors": [
+        [-2, -21],
+        [15, -8],
+        [-12.5, 6]
+      ]
+    },
+    {
+      "id": "sw-annex",
+      "outline": [
+        [3.39, 18.85],
+        [-1.1, 24.54],
+        [-6.47, 20.36],
+        [-1.71, 14.32],
+        [-0.01, 15.83],
+        [1.69, 17.34]
+      ],
+      "windowLayout": {
+        "spacing": 4.1,
+        "width": 1.5,
+        "height": 1.5,
+        "sill": 0.85,
+        "frameColor": "#e6e3da"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.5,
+          "color": "#807a74"
+        },
+        "parapet": {
+          "height": 0.75,
+          "copingColor": "#8f928f"
+        },
+        "paint": [
+          {
+            "facing": ["NW"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0.5,
+            "top": 3.3,
+            "color": "#9c6343"
+          },
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 7.1,
+            "top": 8.15,
+            "color": "#d5d5c8"
+          }
+        ]
+      },
+      "doors": [[-4, 22]]
+    }
+  ],
+  "merge": true
+}

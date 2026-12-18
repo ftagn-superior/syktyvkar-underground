@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-146795461",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 33",
+    "description": "Кирова, 33: двухэтажный деревянный дом в тёплой красновато-коричневой обшивке со светлыми наличниками, скатной тёмной крышей и небольшой пристройкой со светло-охристой обшивкой на юго-востоке. Дворовый фасад NE скрыт гаражом и не подтверждён.",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-2", "hipped-roof", "wood"]
+  }
+}

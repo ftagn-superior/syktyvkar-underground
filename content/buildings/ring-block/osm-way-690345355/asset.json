@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690345355",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 60 (детский сад)",
+    "description": "Кирова, 60: двухэтажное здание детского сада из тёплого бежево-розоватого кирпича со светлым цоколем, большими белыми окнами и светло-серой вальмовой крышей. Дворовые фасады SW, NW, SW2 без панорамы и части под листвой не подтверждены.",
+    "category": "buildings",
+    "tags": [
+      "brick",
+      "building",
+      "documented-address",
+      "floors-2",
+      "hipped-roof",
+      "kindergarten",
+      "public"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1285562676",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 133 (БЦ «Авалон»)",
+    "description": "Разноэтажный деловой комплекс и отель «Авалон» (до 9 этажей) с облицовкой из светлых серо-розоватых фасадных панелей, витражным остеклением, первым этажом из коричневого полированного камня и красной крышной вывеской.",
+    "category": "buildings",
+    "tags": [
+      "building",
+      "documented-address",
+      "floors-9",
+      "multi-part",
+      "office",
+      "shopfront",
+      "signage"
+    ]
+  }
+}

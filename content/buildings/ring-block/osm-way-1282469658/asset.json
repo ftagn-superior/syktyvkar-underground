@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1282469658",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 108",
+    "description": "Пятиэтажное административное здание с серо-бежевыми стенами, ленточными окнами, светло-серым поясом первого этажа, широким парадным крыльцом со стороны Интернациональной и трёхэтажным переходом к соседнему корпусу.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "multi-part", "office", "public"]
+  }
+}

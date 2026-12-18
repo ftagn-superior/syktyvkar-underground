@@ -1,0 +1,210 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-26.72, -37.56],
+    [-12.12, -40.74],
+    [-1.15, -19.51],
+    [0.31, -20.3],
+    [0.9, -19.23],
+    [2.73, -20.15],
+    [16.98, 7.65],
+    [15.2, 8.52],
+    [16.02, 10.19],
+    [14.55, 10.9],
+    [26.72, 34.45],
+    [14.39, 40.73]
+  ],
+  "socle": 4.39,
+  "windows": true,
+  "wallColor": "#a8a397",
+  "roofColor": "#5c5856",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowGlow": "office",
+  "sections": [
+    {
+      "id": "nw",
+      "outline": [
+        [-26.72, -37.56],
+        [-12.12, -40.74],
+        [-1.15, -19.51],
+        [0.31, -20.3],
+        [0.9, -19.23],
+        [2.73, -20.15],
+        [-13.19, -11.79]
+      ],
+      "floors": 5,
+      "height": 15.5,
+      "windowLayout": {
+        "spacing": 3.1,
+        "width": 1.75,
+        "height": 1.55,
+        "frameColor": "#e6e4de",
+        "overrides": [
+          {
+            "facing": ["SE"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.9,
+          "color": "#6b5a5c"
+        },
+        "pilasters": {
+          "facing": ["SW"],
+          "every": 5.9,
+          "width": 0.55,
+          "depth": 0.14,
+          "color": "#e2dad2"
+        },
+        "paint": [
+          {
+            "facing": ["SW", "N"],
+            "from": 0,
+            "to": 1,
+            "bottom": 13.8,
+            "top": 15.5,
+            "color": "#8a4b47"
+          }
+        ]
+      }
+    },
+    {
+      "id": "center",
+      "outline": [
+        [-13.19, -11.79],
+        [2.73, -20.15],
+        [16.98, 7.65],
+        [15.2, 8.52],
+        [16.02, 10.19],
+        [14.55, 10.9],
+        [2.15, 17.42]
+      ],
+      "floors": 5,
+      "height": 15.5,
+      "windowLayout": {
+        "spacing": 3.1,
+        "width": 1.75,
+        "height": 1.55,
+        "frameColor": "#e6e4de",
+        "overrides": [
+          {
+            "facing": ["SE", "NW"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.9,
+          "color": "#6b5a5c"
+        },
+        "shopfront": {
+          "facing": ["SW"],
+          "height": 3.4,
+          "glassColor": "#384b54",
+          "wallColor": "#dcd7cf",
+          "signColor": "#e6e1d9",
+          "depth": 0.4
+        },
+        "pilasters": {
+          "facing": ["SW"],
+          "every": 5.9,
+          "width": 0.55,
+          "depth": 0.14,
+          "color": "#e2dad2"
+        },
+        "paint": [
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 0.25,
+            "bottom": 0,
+            "top": 13.8,
+            "color": "#b7b2a9"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 1,
+            "bottom": 13.8,
+            "top": 15.5,
+            "color": "#8a4b47"
+          }
+        ]
+      }
+    },
+    {
+      "id": "se",
+      "outline": [
+        [2.15, 17.42],
+        [14.55, 10.9],
+        [26.72, 34.45],
+        [14.39, 40.73]
+      ],
+      "floors": 5,
+      "height": 15.5,
+      "windowLayout": {
+        "spacing": 3.1,
+        "width": 1.75,
+        "height": 1.55,
+        "frameColor": "#e6e4de",
+        "overrides": [
+          {
+            "facing": ["NW"],
+            "none": true
+          },
+          {
+            "facing": ["SE"],
+            "spacing": 8.5,
+            "margin": 1.5
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.9,
+          "color": "#6b5a5c"
+        },
+        "pilasters": {
+          "facing": ["SW"],
+          "every": 5.9,
+          "width": 0.55,
+          "depth": 0.14,
+          "color": "#e2dad2"
+        },
+        "porch": {
+          "facing": "SW",
+          "at": 0.62,
+          "width": 3.2,
+          "depth": 1.2,
+          "height": 3.3,
+          "wallColor": "#dcd7cf",
+          "roofColor": "#8a4b47",
+          "doorColor": "#5c3c31"
+        },
+        "paint": [
+          {
+            "facing": ["SW", "SE"],
+            "from": 0,
+            "to": 1,
+            "bottom": 13.8,
+            "top": 15.5,
+            "color": "#8a4b47"
+          },
+          {
+            "facing": ["NE"],
+            "from": 0,
+            "to": 0.35,
+            "bottom": 13.8,
+            "top": 15.5,
+            "color": "#8a4b47"
+          }
+        ]
+      }
+    }
+  ],
+  "merge": true
+}

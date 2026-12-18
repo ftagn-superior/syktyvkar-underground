@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-4.22, -2.79],
+    [0.11, -5.04],
+    [4.21, 2.78],
+    [-0.12, 5.03]
+  ],
+  "socle": 0.99,
+  "floors": 1,
+  "height": 3.4,
+  "windows": false,
+  "wallColor": "#d8d6d4",
+  "roofColor": "#4f4a48",
+  "windowColor": "#29343c",
+  "wallMaterial": "siding",
+  "windowGlow": "office",
+  "details": {
+    "parapet": {
+      "height": 0.25,
+      "copingColor": "#5c3b36"
+    },
+    "paint": [
+      {
+        "facing": ["all"],
+        "from": 0,
+        "to": 1,
+        "bottom": 2.5,
+        "top": 3.4,
+        "color": "#5c3b36"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.65,
+        "to": 0.95,
+        "bottom": 0.15,
+        "top": 2.5,
+        "color": "#3b3231"
+      }
+    ]
+  },
+  "merge": true
+}

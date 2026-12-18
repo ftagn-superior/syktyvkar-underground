@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1231408188",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 98",
+    "description": "Десятиэтажный оштукатуренный жилой дом светло-кремового цвета с терракотово-красными остеклёнными эркерами-лоджиями и красной вальмовой мансардной крышей.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-10", "hipped-roof"]
+  }
+}

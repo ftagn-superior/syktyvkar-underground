@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1323856202",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 106",
+    "description": "Угловой оштукатуренный жилой дом Г-образного плана с четырёхэтажными крыльями и пятиэтажной угловой частью, светлой серовато-кремовой и светло-серо-зелёной окраской фасадов, остеклёнными балконами, угловым входным тамбуром и вальмовой крышей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-5",
+      "hipped-roof",
+      "multi-part"
+    ]
+  }
+}

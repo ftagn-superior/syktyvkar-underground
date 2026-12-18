@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690337026",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Пушкина, 30",
+    "description": "Пятиэтажный жилой дом из светлого силикатного кирпича с двумя входами на торцах и плоской крышей, цоколь уточнён по фактическому рельефу.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "residential"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56418886",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Пушкина, 53",
+    "description": "Девятиэтажный одноподъездный жилой дом сложного плана в светлой кремово-серой керамической плитке с остеклёнными лоджиями по фасадам и входным тамбуром со стороны юго-востока.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-9", "residential"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-694352579",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Пушкина, 39",
+    "description": "Пятиэтажный кирпичный жилой дом в тёплом терракотово-коричневом кирпиче со светлым цоколем, невысокой скатной кровлей, глухими торцами и остеклёнными балконами по продольным фасадам.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "hipped-roof", "residential"]
+  }
+}

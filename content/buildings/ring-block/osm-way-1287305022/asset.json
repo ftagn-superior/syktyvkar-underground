@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1287305022",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Пушкина, 47",
+    "description": "Пятиэтажный кирпичный жилой дом в тёплом терракотово-охристом кирпиче с невысокой скатной кровлей, входными крыльцами со стороны двора, магазинами на первом этаже по улице Пушкина и с северо-восточного торца, а также надземным переходом над проездом с юго-запада.",
+    "category": "buildings",
+    "tags": [
+      "building",
+      "documented-address",
+      "floors-5",
+      "hipped-roof",
+      "multi-part",
+      "residential",
+      "shopfront"
+    ]
+  }
+}

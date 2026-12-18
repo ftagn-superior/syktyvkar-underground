@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56318573",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Пушкина, 38",
+    "description": "Девятиэтажный одноподъездный жилой дом сложного плана в светлой розовато-серой керамической плитке с остеклёнными лоджиями и кирпичным входным тамбуром со стороны северо-запада.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-9", "residential"]
+  }
+}

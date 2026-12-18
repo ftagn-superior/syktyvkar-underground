@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1343551210",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Пушкина, 36",
+    "description": "Пятиэтажный кирпичный жилой дом в тёплом жёлто-розоватом кирпиче с остеклёнными балконами, магазинами на первом этаже по улице Пушкина и одноэтажной торговой пристройкой «Дом обуви» с северо-востока.",
+    "category": "buildings",
+    "tags": [
+      "building",
+      "documented-address",
+      "floors-5",
+      "multi-part",
+      "residential",
+      "shopfront",
+      "signage"
+    ]
+  }
+}

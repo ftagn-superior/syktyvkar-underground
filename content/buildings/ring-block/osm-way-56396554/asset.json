@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56396554",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Пушкина, 64",
+    "description": "Пятиэтажный панельный жилой дом в светло-серо-бежевых панелях с рельефным цоколем, остеклёнными балконами по обоим продольным фасадам и четырьмя подъездами со стороны двора.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "panel", "residential"]
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-31.4, 52.63],
+    [-32.06, 53.38],
+    [-36.21, 50.05],
+    [-47.73, 39.81],
+    [36.22, -53.38],
+    [47.73, -43.15],
+    [-35.5, 49.26]
+  ],
+  "socle": 6.69,
+  "windows": true,
+  "wallColor": "#b8967b",
+  "roofColor": "#5e5a56",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "window",
+  "sections": [
+    {
+      "id": "main",
+      "outline": [
+        [36.22, -53.38],
+        [47.73, -43.15],
+        [-35.5, 49.26],
+        [-36.21, 50.05],
+        [-47.73, 39.81]
+      ],
+      "floors": 5,
+      "height": 14.8,
+      "windowLayout": {
+        "spacing": 2.9,
+        "width": 1.35,
+        "height": 1.4,
+        "sill": 0.8,
+        "frameColor": "#dcd9d3",
+        "overrides": [
+          {
+            "facing": ["SW", "NE"],
+            "spacing": 3.4,
+            "margin": 1.4
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.9,
+          "color": "#9c9288"
+        },
+        "hippedRoof": {
+          "height": 1.5,
+          "color": "#5e5a56",
+          "chimneys": 3,
+          "chimneyColor": "#a27b62"
+        },
+        "balconies": [
+          {
+            "facing": ["NW"],
+            "at": [0.22, 0.45, 0.68, 0.88],
+            "width": 3,
+            "depth": 0.9,
+            "color": "#c2bdb6",
+            "glazing": "#8c9296",
+            "fromFloor": 1
+          },
+          {
+            "facing": ["NE"],
+            "at": [0.25],
+            "width": 3.2,
+            "depth": 0.9,
+            "color": "#e0ddd8",
+            "glazing": "#8c9296",
+            "fromFloor": 1
+          }
+        ],
+        "paint": [
+          {
+            "facing": ["NW"],
+            "from": 0,
+            "to": 0.2,
+            "bottom": 0,
+            "top": 3.2,
+            "color": "#dcd8d2"
+          },
+          {
+            "facing": ["NW"],
+            "from": 0,
+            "to": 0.18,
+            "bottom": 2.5,
+            "top": 3.2,
+            "color": "#c8524a"
+          },
+          {
+            "facing": ["NW"],
+            "from": 0.4,
+            "to": 0.6,
+            "bottom": 0,
+            "top": 3.2,
+            "color": "#dcd8d2"
+          },
+          {
+            "facing": ["NE"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.2,
+            "color": "#dcd8d2"
+          },
+          {
+            "facing": ["NE"],
+            "from": 0.05,
+            "to": 0.95,
+            "bottom": 2.5,
+            "top": 3.2,
+            "color": "#b84444"
+          }
+        ]
+      },
+      "doors": [
+        [24, -17],
+        [8, 1],
+        [-8, 19],
+        [-24, 36.5],
+        [40, -50]
+      ]
+    },
+    {
+      "id": "bridge",
+      "outline": [
+        [-31.4, 52.63],
+        [-32.06, 53.38],
+        [-36.21, 50.05],
+        [-35.5, 49.26]
+      ],
+      "elevation": 3.4,
+      "floors": 4,
+      "height": 14.8,
+      "windowLayout": {
+        "spacing": 2.6,
+        "width": 1.6,
+        "height": 1.4,
+        "sill": 0.7,
+        "frameColor": "#dcd9d3"
+      },
+      "details": {
+        "parapet": {
+          "height": 0.3,
+          "copingColor": "#5e5a56"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

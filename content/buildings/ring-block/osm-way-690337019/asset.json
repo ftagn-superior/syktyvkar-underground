@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690337019",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Пушкина, 30/1",
+    "description": "Двухэтажное общественное здание в светло-розовой штукатурке с белыми пилястрами, входным крыльцом и красно-терракотовой мансардной крышей, цоколь уточнён по фактическому рельефу.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "hipped-roof", "office"]
+  }
+}

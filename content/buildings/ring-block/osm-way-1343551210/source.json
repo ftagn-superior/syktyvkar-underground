@@ -1,0 +1,159 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [6.99, -41.82],
+    [23.34, -28.35],
+    [16.9, -20.79],
+    [17.77, -20.09],
+    [18.38, -20.78],
+    [28.98, -11.49],
+    [-18.37, 41.83],
+    [-28.98, 32.52],
+    [13.3, -15.06],
+    [5.29, -21.8],
+    [1.44, -17.25],
+    [-7.47, -24.79]
+  ],
+  "socle": 2.62,
+  "windows": true,
+  "wallColor": "#bea386",
+  "roofColor": "#5b5855",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "window",
+  "sections": [
+    {
+      "id": "main",
+      "outline": [
+        [18.38, -20.78],
+        [28.98, -11.49],
+        [-18.37, 41.83],
+        [-28.98, 32.52]
+      ],
+      "floors": 5,
+      "height": 15.2,
+      "windowLayout": {
+        "spacing": 2.8,
+        "width": 1.35,
+        "height": 1.45,
+        "sill": 0.8,
+        "frameColor": "#dcd9d3",
+        "overrides": [
+          {
+            "facing": ["SW"],
+            "spacing": 4.5,
+            "margin": 1.5
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.8,
+          "color": "#9c9690"
+        },
+        "parapet": {
+          "height": 0.35,
+          "copingColor": "#757472"
+        },
+        "balconies": [
+          {
+            "facing": ["SE"],
+            "at": [0.21, 0.48, 0.73],
+            "width": 3.1,
+            "depth": 0.9,
+            "color": "#b9a69d",
+            "glazing": "#8c9296",
+            "fromFloor": 1
+          },
+          {
+            "facing": ["NW"],
+            "at": [0.26, 0.52, 0.7],
+            "width": 3.3,
+            "depth": 0.9,
+            "color": "#b9a69d",
+            "glazing": "#8c9296",
+            "fromFloor": 1
+          }
+        ],
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0.08,
+            "to": 0.33,
+            "bottom": 0,
+            "top": 3.1,
+            "color": "#b4b1ad"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.33,
+            "to": 0.81,
+            "bottom": 0,
+            "top": 3.1,
+            "color": "#438f84"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.81,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.1,
+            "color": "#c0bab2"
+          }
+        ]
+      },
+      "doors": [
+        [-18, 20.1],
+        [-4, 4.4],
+        [7, -8],
+        [11, 8.8],
+        [-5, 26.8]
+      ]
+    },
+    {
+      "id": "annex",
+      "outline": [
+        [6.99, -41.82],
+        [23.34, -28.35],
+        [16.9, -20.79],
+        [17.77, -20.09],
+        [13.3, -15.06],
+        [5.29, -21.8],
+        [1.44, -17.25],
+        [-7.47, -24.79]
+      ],
+      "floors": 1,
+      "height": 4.1,
+      "windows": false,
+      "wallColor": "#a8a5a2",
+      "wallMaterial": "siding",
+      "windowGlow": "office",
+      "details": {
+        "parapet": {
+          "height": 0.3,
+          "copingColor": "#8d8a87"
+        },
+        "shopfront": {
+          "facing": ["NE"],
+          "height": 3.8,
+          "glassColor": "#2d353a",
+          "wallColor": "#a8a5a2",
+          "signColor": "#a8a5a2"
+        },
+        "wallText": [
+          {
+            "facing": "NE",
+            "text": "ДОМ ОБУВИ",
+            "at": 0.5,
+            "fromTop": 0.25,
+            "height": 0.9,
+            "width": 14,
+            "color": "#c53935",
+            "glow": true
+          }
+        ]
+      }
+    }
+  ],
+  "merge": true
+}

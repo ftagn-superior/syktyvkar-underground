@@ -1,0 +1,21 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690337029",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Пушкина, 28",
+    "description": "Пятиэтажный кирпичный жилой дом в охристо-жёлтом кирпиче с невысокой скатной кровлей, остеклёнными балконами и торговыми помещениями на первом этаже со стороны улицы Пушкина.",
+    "category": "buildings",
+    "tags": [
+      "building",
+      "documented-address",
+      "floors-5",
+      "hipped-roof",
+      "residential",
+      "shopfront"
+    ]
+  }
+}

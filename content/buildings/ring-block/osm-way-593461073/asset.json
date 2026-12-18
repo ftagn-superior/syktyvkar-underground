@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-593461073",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 115",
+    "description": "Жилой дом с мансардой в жёлтом горизонтальном сайдинге, тёмно-бирюзовой высокой скатной кровлей и деревянной задней частью на юго-западном фасаде.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "hipped-roof", "house"]
+  }
+}

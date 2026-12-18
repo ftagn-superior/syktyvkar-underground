@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-694351625",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 116",
+    "description": "Четырёхэтажное общественное здание с полукруглым северным эркером-башней в светлой плитке и краснокирпичных вставках с высокими окнами в золотистых рамах.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "office"]
+  }
+}

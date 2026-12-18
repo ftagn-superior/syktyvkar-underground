@@ -1,0 +1,128 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [11.88, -9.61],
+    [11.81, 12.3],
+    [-11.89, 12.23],
+    [-11.81, -12.29],
+    [6.04, -12.23],
+    [6.03, -9.63]
+  ],
+  "socle": 1.14,
+  "height": 27,
+  "floors": 9,
+  "windows": true,
+  "wallColor": "#d8b688",
+  "roofColor": "#56585a",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowLayout": {
+    "spacing": 3.4,
+    "width": 1.35,
+    "height": 1.5,
+    "frameColor": "#f1efe8"
+  },
+  "details": {
+    "plinth": {
+      "height": 0.5,
+      "color": "#847a74"
+    },
+    "parapet": {
+      "height": 2.3,
+      "copingColor": "#d4ceb8"
+    },
+    "paint": [
+      {
+        "facing": ["all"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0.5,
+        "top": 3.4,
+        "color": "#6d5a58"
+      },
+      {
+        "facing": ["all"],
+        "from": 0.12,
+        "to": 0.82,
+        "bottom": 3.4,
+        "top": 6.2,
+        "color": "#6d5a58"
+      },
+      {
+        "facing": ["all"],
+        "from": 0,
+        "to": 1,
+        "bottom": 6.2,
+        "top": 9,
+        "color": "#6d5a58"
+      },
+      {
+        "facing": ["all"],
+        "from": 0.28,
+        "to": 0.72,
+        "bottom": 11.8,
+        "top": 14.6,
+        "color": "#6d5a58"
+      },
+      {
+        "facing": ["all"],
+        "from": 0,
+        "to": 1,
+        "bottom": 17.8,
+        "top": 27,
+        "color": "#d6c8c2"
+      }
+    ],
+    "balconies": [
+      {
+        "facing": ["W"],
+        "at": [0.52],
+        "width": 7.5,
+        "color": "#cfc4b8",
+        "glazing": "#7d8e99",
+        "fromFloor": 1
+      },
+      {
+        "facing": ["E"],
+        "at": [0.35, 0.72],
+        "width": 5.5,
+        "color": "#cfc4b8",
+        "glazing": "#7d8e99",
+        "fromFloor": 1
+      },
+      {
+        "facing": ["N"],
+        "at": [0.68],
+        "width": 6.5,
+        "color": "#cfc4b8",
+        "glazing": "#7d8e99",
+        "fromFloor": 1
+      },
+      {
+        "facing": ["S"],
+        "at": [0.28],
+        "width": 5,
+        "color": "#cfc4b8",
+        "glazing": "#7d8e99",
+        "fromFloor": 1
+      }
+    ],
+    "porch": {
+      "facing": "N",
+      "at": 0.48,
+      "width": 5.8,
+      "depth": 2,
+      "height": 3.4,
+      "wallColor": "#e8e4dc",
+      "roofColor": "#c43238",
+      "signColor": "#c43238",
+      "doorColor": "#6b6f75"
+    }
+  },
+  "doors": [
+    [-11.8, 0],
+    [0, 12.2],
+    [11.8, -6]
+  ],
+  "merge": true
+}

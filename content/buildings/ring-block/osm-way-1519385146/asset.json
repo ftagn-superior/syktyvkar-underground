@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1519385146",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 89",
+    "description": "Многосекционный кирпичный жилой комплекс переменной этажности (5–9 этажей) в белом силикатном кирпиче с красно-терракотовым цоколем первого этажа, остеклёнными лоджиями, встроенными магазинами и стоматологическим центром вдоль улицы Ленина.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-9", "shopfront"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-694351629",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 118",
+    "description": "Девятиэтажный кирпичный жилой дом в красной и белой силикатной кладке с остеклёнными лоджиями, серым цоколем и входными тамбурами со стороны улицы Ленина.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-9"]
+  }
+}

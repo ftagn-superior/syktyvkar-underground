@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1519544883",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 111",
+    "description": "Восьмиэтажный кирпичный жилой дом с высоким техническим парапетом, тёмно-коричневым рустованным первым этажом, жёлтой нижней и светло-серой верхней кладкой, полукруглыми остеклёнными эркерами и портиком входа со стороны улицы Ленина.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-8", "shopfront"]
+  }
+}

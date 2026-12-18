@@ -24,11 +24,7 @@
     "overrides": [
       {
         "facing": ["NW"],
-        "spacing": 11.5,
-        "width": 0.9,
-        "height": 1.6,
-        "sill": 0.9,
-        "margin": 1.2
+        "none": true
       },
       {
         "facing": ["NE"],

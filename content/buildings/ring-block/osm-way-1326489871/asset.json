@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1326489871",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 53",
+    "description": "Шестиэтажное административное здание в светло-кремовых панелях: тёмно-бордовый первый этаж с ленточным остеклением, пять осей спаренных окон в бордовых и тёмно-серых проёмах между вертикальными кремовыми пилонами, скатная крыша.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-6", "office"]
+  }
+}

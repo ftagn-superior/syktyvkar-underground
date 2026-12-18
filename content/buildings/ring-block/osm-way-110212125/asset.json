@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-110212125",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 58",
+    "description": "Трёхэтажный сталинский жилой дом в светлой кремово-белой штукатурке с серым цоколем, остеклёнными балконами третьего этажа вдоль улицы Ленина и скатной крышей с трубами.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-3"]
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-4.17, -9.32],
+    [-3.44, -10.04],
+    [-2.62, -10.58],
+    [-1.65, -10.98],
+    [-0.72, -11.2],
+    [0.3, -11.23],
+    [1.29, -11.1],
+    [2.23, -10.78],
+    [3.12, -10.29],
+    [3.88, -9.62],
+    [4.53, -8.87],
+    [5.04, -7.89],
+    [5.33, -7.04],
+    [5.4, -6.04],
+    [5.4, -5.04],
+    [5.19, -4.08],
+    [4.75, -3.17],
+    [4.15, -2.45],
+    [4.77, -1.93],
+    [21.23, -5.53],
+    [24.82, 10.26],
+    [2.22, 15.06],
+    [-24.83, -1.69],
+    [-16.18, -15.07],
+    [-4.98, -8.06]
+  ],
+  "socle": 3.75,
+  "height": 15.5,
+  "floors": 5,
+  "windows": true,
+  "wallColor": "#caa47a",
+  "roofColor": "#94543e",
+  "windowColor": "#242a30",
+  "wallMaterial": "brick",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.6,
+    "width": 1.55,
+    "height": 1.55,
+    "sill": 0.75,
+    "margin": 1.5,
+    "frameColor": "#46352c",
+    "overrides": [
+      {
+        "facing": ["N", "NE", "E"],
+        "spacing": 4,
+        "margin": 1.8
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.45,
+      "color": "#9e6b5b"
+    },
+    "parapet": {
+      "height": 0.35,
+      "copingColor": "#7e4633"
+    },
+    "paint": [
+      {
+        "facing": ["all"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0.45,
+        "top": 3.25,
+        "color": "#873f33"
+      },
+      {
+        "facing": ["all"],
+        "from": 0,
+        "to": 1,
+        "bottom": 9.75,
+        "top": 12.15,
+        "color": "#4f3a31"
+      },
+      {
+        "facing": ["all"],
+        "from": 0,
+        "to": 1,
+        "bottom": 12.15,
+        "top": 15.5,
+        "color": "#a65f46"
+      }
+    ]
+  },
+  "doors": [[-9.14, 8.03]],
+  "merge": true
+}

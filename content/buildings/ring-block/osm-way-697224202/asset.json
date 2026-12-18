@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-697224202",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 72",
+    "description": "Двухэтажный деревянный жилой дом с выветренными серо-коричневыми стенами, светлыми оконными рамами и серой шиферной вальмовой крышей с двумя трубами.",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-2", "hipped-roof"]
+  }
+}

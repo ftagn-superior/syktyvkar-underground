@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-697224183",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 64",
+    "description": "Четырёхэтажное административное здание в облицовке серой фасадной плиткой с плоской кровлей, входными козырьками на северо-восточном и северо-западном фасадах и глухой юго-восточной стеной.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "office"]
+  }
+}

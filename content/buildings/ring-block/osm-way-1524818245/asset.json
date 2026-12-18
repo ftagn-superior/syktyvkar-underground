@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1524818245",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Одноэтажное строение у ул. Кирова, 45",
+    "description": "Одноэтажное здание во дворе рядом с ул. Кирова, 45; детали фасадов не подтверждены из-за перекрытия листвой на NW и отсутствия панорам на NE и SE.",
+    "category": "buildings",
+    "tags": ["building", "floors-1"]
+  }
+}

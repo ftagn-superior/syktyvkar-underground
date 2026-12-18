@@ -1,0 +1,115 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-12.08, 14.32],
+    [-16.93, 10.1],
+    [-14.54, 7.35],
+    [-16.74, 5.49],
+    [-8.67, -3.73],
+    [13.9, -14.33],
+    [16.93, -12.12],
+    [1.86, 5.14],
+    [-2.88, 1.15],
+    [-10.8, 10.15],
+    [-9.47, 11.27]
+  ],
+  "socle": 1.27,
+  "height": 6,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#e3d6a2",
+  "roofColor": "#2f5438",
+  "windowColor": "#262d34",
+  "windowGlow": "office",
+  "sections": [
+    {
+      "id": "main",
+      "outline": [
+        [-12.08, 14.32],
+        [-16.93, 10.1],
+        [-14.54, 7.35],
+        [-16.74, 5.49],
+        [-8.67, -3.73],
+        [-2.88, 1.15],
+        [-10.8, 10.15],
+        [-9.47, 11.27]
+      ],
+      "height": 6,
+      "floors": 2,
+      "windows": true,
+      "wallColor": "#e3d6a2",
+      "roofColor": "#2f5438",
+      "wallMaterial": "plaster",
+      "windowLayout": {
+        "spacing": 3.8,
+        "width": 1.1,
+        "height": 1.15,
+        "sill": 0.85,
+        "margin": 1.3,
+        "frameColor": "#8b322e"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.35,
+          "color": "#453027"
+        },
+        "parapet": {
+          "height": 0.3,
+          "copingColor": "#9b2c2c"
+        },
+        "paint": [
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0.35,
+            "top": 2.85,
+            "color": "#4f362b"
+          },
+          {
+            "facing": ["all"],
+            "from": 0,
+            "to": 1,
+            "bottom": 5.7,
+            "top": 6,
+            "color": "#9b2c2c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "workshop",
+      "outline": [
+        [-8.67, -3.73],
+        [13.9, -14.33],
+        [16.93, -12.12],
+        [1.86, 5.14],
+        [-2.88, 1.15]
+      ],
+      "height": 3.8,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#5a2f32",
+      "roofColor": "#482628",
+      "wallMaterial": "siding",
+      "details": {
+        "plinth": {
+          "height": 0.35,
+          "color": "#3d2324"
+        },
+        "parapet": {
+          "height": 0.25,
+          "copingColor": "#482628"
+        },
+        "garageDoors": {
+          "facing": ["SE"],
+          "width": 3.6,
+          "height": 2.9,
+          "every": 8.5,
+          "colors": ["#2e2624"]
+        }
+      }
+    }
+  ],
+  "merge": true
+}

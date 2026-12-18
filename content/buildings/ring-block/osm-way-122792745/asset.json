@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-122792745",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 68",
+    "description": "Одноэтажное торговое здание в светло-кремовой штукатурке с тёмно-серым цоколем, зелёной вальмовой крышей, витринами, синей полосой вывески и входным тамбуром со стороны улицы Кирова.",
+    "category": "buildings",
+    "tags": ["building", "commercial", "documented-address", "floors-1", "hipped-roof", "shopfront"]
+  }
+}

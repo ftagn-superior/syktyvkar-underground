@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-92104719",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 46/1",
+    "description": "Двухэтажное здание детского сада со светлыми кремово-белыми стенами, зелёной фризовой полосой и парапетом, белыми оконными рамами и серой кровлей.",
+    "category": "buildings",
+    "tags": ["building", "kindergarten", "floors-2"]
+  }
+}

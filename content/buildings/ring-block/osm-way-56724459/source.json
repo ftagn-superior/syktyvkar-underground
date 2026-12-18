@@ -1,0 +1,42 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [16.65, -19.98],
+    [25.97, -2.7],
+    [-16.65, 19.98],
+    [-25.97, 2.71]
+  ],
+  "socle": 4.64,
+  "floors": 2,
+  "height": 7,
+  "windows": true,
+  "wallColor": "#c67e6d",
+  "roofColor": "#4e4b4a",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.8,
+    "width": 1.7,
+    "height": 1.65,
+    "sill": 0.85,
+    "frameColor": "#eceae6",
+    "overrides": [
+      {
+        "facing": ["SW"],
+        "spacing": 6
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.75,
+      "color": "#b5a7a0"
+    },
+    "hippedRoof": {
+      "height": 1.9,
+      "color": "#4e4b4a"
+    }
+  },
+  "merge": true
+}

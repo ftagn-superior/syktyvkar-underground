@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56408783",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная, 150",
+    "description": "Двухэтажное кирпичное здание детского сада из тёплого охристо-красного кирпича с тёмно-бордовым цоколем, глухим северо-западным торцом и белыми окнами.",
+    "category": "buildings",
+    "tags": ["building", "kindergarten", "floors-2"]
+  }
+}

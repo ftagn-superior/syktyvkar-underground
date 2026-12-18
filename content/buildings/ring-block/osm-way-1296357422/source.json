@@ -1,0 +1,59 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [0.4, -5.11],
+    [4.51, 2.51],
+    [-0.44, 5.1],
+    [-4.51, -2.46]
+  ],
+  "socle": 0.87,
+  "floors": 1,
+  "height": 4.5,
+  "windows": false,
+  "wallColor": "#2c7d64",
+  "roofColor": "#3f4440",
+  "windowColor": "#29343c",
+  "wallMaterial": "wood",
+  "windowGlow": "none",
+  "details": {
+    "hippedRoof": {
+      "height": 0.85,
+      "color": "#3f4440"
+    },
+    "paint": [
+      {
+        "facing": ["SW"],
+        "from": 0.12,
+        "to": 0.24,
+        "bottom": 0,
+        "top": 2.1,
+        "color": "#6c3a2c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.46,
+        "to": 0.58,
+        "bottom": 0,
+        "top": 2.1,
+        "color": "#6c3a2c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.78,
+        "to": 0.9,
+        "bottom": 0,
+        "top": 2.1,
+        "color": "#6c3a2c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.08,
+        "to": 0.92,
+        "bottom": 2.8,
+        "top": 3.4,
+        "color": "#24302d"
+      }
+    ]
+  },
+  "merge": true
+}

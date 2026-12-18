@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-89626625",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 39/1",
+    "description": "Двухэтажное кирпичное здание детского сада из светлого силикатного кирпича с характерным фиолетовым цоколем, широкими окнами в белых рамах и серой крышей.",
+    "category": "buildings",
+    "tags": ["building", "kindergarten", "floors-2"]
+  }
+}

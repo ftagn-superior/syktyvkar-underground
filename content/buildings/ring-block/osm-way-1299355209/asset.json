@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1299355209",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Хозяйственная постройка у Кирова, 38/4",
+    "description": "Одноэтажное хозяйственное здание во дворе за улицей Кирова. Фасады по Street View не подтверждены (NW, NE, SW без панорам, SE закрыт ограждением и соседним зданием), оставлена нейтральная геометрия.",
+    "category": "buildings",
+    "tags": ["building", "floors-1"]
+  }
+}

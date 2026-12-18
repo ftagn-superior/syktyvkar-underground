@@ -1,0 +1,26 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-3.41, 0.48],
+    [-4.82, -2.81],
+    [1.02, -5.46],
+    [4.82, 2.82],
+    [-1.15, 5.45]
+  ],
+  "socle": 1.07,
+  "floors": 1,
+  "height": 3.1,
+  "windows": false,
+  "wallColor": "#c8bea8",
+  "roofColor": "#5c5c58",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowGlow": "none",
+  "details": {
+    "parapet": {
+      "height": 0.25,
+      "copingColor": "#9c9484"
+    }
+  },
+  "merge": true
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-91886768",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Синий павильон у Коммунистической, 39/1",
+    "description": "Одноэтажная хозяйственная постройка из синего профилированного листа со скатной коричнево-рыжей кровлей во дворе детского сада.",
+    "category": "buildings",
+    "tags": ["building", "floors-1"]
+  }
+}

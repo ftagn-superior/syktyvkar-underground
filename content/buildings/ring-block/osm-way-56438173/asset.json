@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56438173",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 23",
+    "description": "Четырёхэтажное кирпичное общежитие из красно-коричневого кирпича с плоской крышей, невысоким парапетом и регулярным ритмом окон.",
+    "category": "buildings",
+    "tags": ["building", "dormitory", "floors-4"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-91886678",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Пристройка у Коммунистической, 39/1",
+    "description": "Одноэтажная кирпичная входная пристройка во дворе детского сада со скатной серой кровлей и декоративной окраской на северо-западной стене.",
+    "category": "buildings",
+    "tags": ["building", "floors-1"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1299355115",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Кирова, 38/4",
+    "description": "Двухэтажное дворовое здание со светлыми кремово-жёлтыми стенами, серым цоколем и тёмной кровлей за забором во дворе улицы Кирова.",
+    "category": "buildings",
+    "tags": ["building", "floors-2"]
+  }
+}

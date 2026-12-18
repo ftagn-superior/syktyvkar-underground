@@ -1,0 +1,189 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-26.73, -15.11],
+    [-25.69, -7.79],
+    [35.49, 42.62],
+    [26.76, 52.98],
+    [-35.02, 1.55],
+    [-31.08, -3.12],
+    [-32.56, -4.26],
+    [-33.33, -4.07],
+    [-35.48, -19.04],
+    [-32.08, -21.8],
+    [-34.36, -24.71],
+    [1.98, -52.98],
+    [9.4, -43.44]
+  ],
+  "socle": 3.26,
+  "height": 16,
+  "floors": 5,
+  "windows": true,
+  "wallColor": "#b69b91",
+  "roofColor": "#5c5856",
+  "windowColor": "#29343c",
+  "wallMaterial": "panel",
+  "windowGlow": "window",
+  "windowLayout": {
+    "spacing": 3.1,
+    "width": 1.5,
+    "height": 1.4,
+    "sill": 0.85,
+    "frameColor": "#e5e2dc"
+  },
+  "sections": [
+    {
+      "id": "sw-wing",
+      "outline": [
+        [-26.73, -15.11],
+        [-25.69, -7.79],
+        [35.49, 42.62],
+        [26.76, 52.98],
+        [-35.02, 1.55],
+        [-31.08, -3.12],
+        [-32.56, -4.26],
+        [-33.33, -4.07]
+      ],
+      "windowLayout": {
+        "spacing": 3.1,
+        "width": 1.5,
+        "height": 1.4,
+        "sill": 0.85,
+        "frameColor": "#e5e2dc",
+        "overrides": [
+          {
+            "facing": ["E"],
+            "none": true
+          },
+          {
+            "facing": ["SE"],
+            "spacing": 11,
+            "width": 1.2,
+            "height": 1.3
+          },
+          {
+            "facing": ["W"],
+            "none": true
+          }
+        ]
+      },
+      "doors": [[18, 40]],
+      "details": {
+        "plinth": {
+          "height": 0.65,
+          "color": "#8a827d"
+        },
+        "parapet": {
+          "height": 0.35,
+          "copingColor": "#78736e"
+        },
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0.65,
+            "top": 16,
+            "color": "#b8aca2"
+          }
+        ],
+        "balconies": [
+          {
+            "facing": ["NE"],
+            "every": 14,
+            "width": 3,
+            "depth": 1,
+            "color": "#8f8680",
+            "glazing": "#95a2ab",
+            "fromFloor": 1
+          },
+          {
+            "facing": ["SW"],
+            "every": 14,
+            "width": 3,
+            "depth": 1,
+            "color": "#8f8680",
+            "glazing": "#95a2ab",
+            "fromFloor": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "nw-wing",
+      "outline": [
+        [-26.73, -15.11],
+        [-33.33, -4.07],
+        [-35.48, -19.04],
+        [-32.08, -21.8],
+        [-34.36, -24.71],
+        [1.98, -52.98],
+        [9.4, -43.44]
+      ],
+      "windowLayout": {
+        "spacing": 3.1,
+        "width": 1.5,
+        "height": 1.4,
+        "sill": 0.85,
+        "frameColor": "#e5e2dc",
+        "overrides": [
+          {
+            "facing": ["W"],
+            "none": true
+          }
+        ]
+      },
+      "doors": [[-10, -30]],
+      "details": {
+        "plinth": {
+          "height": 0.65,
+          "color": "#8a827d"
+        },
+        "parapet": {
+          "height": 0.35,
+          "copingColor": "#78736e"
+        },
+        "paint": [
+          {
+            "facing": ["W"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0.65,
+            "top": 16,
+            "color": "#a8968f"
+          }
+        ],
+        "balconies": [
+          {
+            "facing": ["NW"],
+            "at": [0.35],
+            "width": 3,
+            "depth": 1,
+            "color": "#8f8680",
+            "glazing": "#95a2ab",
+            "fromFloor": 1
+          },
+          {
+            "facing": ["SE"],
+            "at": [0.22, 0.78],
+            "width": 3,
+            "depth": 1,
+            "color": "#8f8680",
+            "glazing": "#95a2ab",
+            "fromFloor": 1
+          },
+          {
+            "facing": ["W"],
+            "at": [0.28, 0.72],
+            "width": 5.5,
+            "depth": 0.8,
+            "color": "#6b4d44",
+            "glazing": "#b4bec4",
+            "fromFloor": 0
+          }
+        ]
+      }
+    }
+  ],
+  "merge": true
+}

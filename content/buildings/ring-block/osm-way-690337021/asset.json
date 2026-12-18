@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690337021",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Куратова, 37",
+    "description": "Пятиэтажный Г-образный панельный жилой дом с отделкой из серо-розоватой и бежевой каменной крошки, остеклёнными и открытыми балконами, колоннами декоративных лоджий со стороны западного торца и плоской крышей.",
+    "category": "buildings",
+    "tags": [
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-5",
+      "multi-part",
+      "panel",
+      "parapet"
+    ]
+  }
+}

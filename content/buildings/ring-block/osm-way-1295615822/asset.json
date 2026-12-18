@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295615822",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Куратова, 4",
+    "description": "Трёхэтажное общественно-торговое здание с облицовкой из светло-кремового кирпича, первым этажом с витринами, жёлтым цокольным поясом из профлиста и синим фризом по улицам Куратова и Советской, и пологой серой вальмовой крышей.",
+    "category": "buildings",
+    "tags": [
+      "brick",
+      "building",
+      "documented-address",
+      "floors-3",
+      "hipped-roof",
+      "office",
+      "shopfront",
+      "signage"
+    ]
+  }
+}

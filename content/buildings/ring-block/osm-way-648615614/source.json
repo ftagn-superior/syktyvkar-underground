@@ -1,0 +1,84 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-20.24, 6.5],
+    [9.34, -17.78],
+    [16.35, -16.35],
+    [19.94, -12.06],
+    [20.24, -7.3],
+    [7.69, 5.31],
+    [3.21, 9.01],
+    [-10.39, 17.77],
+    [-16.06, 15.69],
+    [-18.75, 12.58]
+  ],
+  "socle": 1.29,
+  "height": 7.4,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#c4cacf",
+  "roofColor": "#5a5e63",
+  "windowColor": "#2f414a",
+  "wallMaterial": "panel",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 2.5,
+    "width": 1.85,
+    "height": 1.85,
+    "sill": 0.9,
+    "recess": 0.14,
+    "frameColor": "#4b4f54",
+    "overrides": [
+      {
+        "facing": ["NE", "E"],
+        "none": true
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.35,
+      "color": "#4a4645"
+    },
+    "parapet": {
+      "height": 0.35,
+      "copingColor": "#989ea3"
+    },
+    "shopfront": {
+      "facing": ["SE", "S", "SW"],
+      "height": 3.4,
+      "glassColor": "#334752",
+      "wallColor": "#7c352f",
+      "signColor": "#bfc5ca"
+    },
+    "paint": [
+      {
+        "facing": ["SE", "S", "SW"],
+        "from": 0,
+        "to": 1,
+        "bottom": 3.4,
+        "top": 4.55,
+        "color": "#bfc5ca"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0,
+        "top": 3.5,
+        "color": "#8f9398"
+      }
+    ],
+    "roofSign": {
+      "facing": "SE",
+      "text": "СОГАЗ",
+      "width": 10,
+      "height": 1.4,
+      "color": "#eef2f5",
+      "board": "#1f436b",
+      "at": 0.12,
+      "glow": true
+    }
+  },
+  "merge": true
+}

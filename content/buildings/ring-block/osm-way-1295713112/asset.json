@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295713112",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Куратова, 18",
+    "description": "Шестиэтажный жилой дом с угловой башней и мансардой, охристо-жёлтой штукатуркой верхних этажей, кирпичной отделкой низа, светло-серыми лоджиями со стороны двора и крыльцом со стороны улицы Куратова.",
+    "category": "buildings",
+    "tags": [
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-6",
+      "hipped-roof",
+      "multi-part",
+      "plaster"
+    ]
+  }
+}

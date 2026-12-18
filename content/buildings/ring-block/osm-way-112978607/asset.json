@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-112978607",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Куратова, 2",
+    "description": "Пятиэтажный жилой дом с вертикальной обшивкой светло-кремовым сайдингом, тёмно-коричневым межэтажным поясом над первым этажом, витринами со стороны улицы Куратова, балконами и серой вальмовой крышей.",
+    "category": "buildings",
+    "tags": [
+      "balconies",
+      "building",
+      "documented-address",
+      "floors-5",
+      "hipped-roof",
+      "shopfront",
+      "siding"
+    ]
+  }
+}

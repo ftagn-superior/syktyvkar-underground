@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-648615614",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Куратова, 42",
+    "description": "Двухэтажное коммерческое здание (офисно-торговый центр, вывеска «СОГАЗ») с тёмно-бордовым первым этажом и витринами со стороны улицы Куратова, светло-серыми композитными панелями, ленточным остеклением второго этажа и плоской крышей.",
+    "category": "buildings",
+    "tags": [
+      "building",
+      "documented-address",
+      "floors-2",
+      "office",
+      "panel",
+      "parapet",
+      "shopfront",
+      "signage"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295733263",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Куратова, 6",
+    "description": "Четырёхэтажное общественное здание сложной конфигурации (с пятиэтажным центральным порталом и дворовым проездом-аркой), охристой и серо-бежевой отделкой, вертикальными светлыми пилястрами и бордовой скатной крышей.",
+    "category": "buildings",
+    "tags": [
+      "arch",
+      "building",
+      "documented-address",
+      "floors-4",
+      "hipped-roof",
+      "multi-part",
+      "office",
+      "plaster"
+    ]
+  }
+}

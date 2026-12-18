@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56408779",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Куратова, 35",
+    "description": "Пятиэтажный панельный жилой дом с облицовкой из серо-бежевых и розовато-серых стеновых панелей, единичным вертикальным рядом окон на торцах и плоской крышей с невысоким парапетом.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "panel", "parapet"]
+  }
+}

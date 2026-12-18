@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-79684804",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Куратова, 13",
+    "description": "Двухэтажный деревянный жилой дом с обшивкой из крашеной доски охристо-коричневого тона, белыми многостворчатыми оконными рамами, тёмно-бордовым цоколем и серой шиферной вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "hipped-roof", "wood"]
+  }
+}

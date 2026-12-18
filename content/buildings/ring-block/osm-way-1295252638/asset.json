@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295252638",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Улица Куратова, 17",
+    "description": "Пятиэтажный панельный жилой дом с тёплыми светло-кремовыми и розовато-бежевыми фасадами, балконами на продольных сторонах, глухим терракотово-коричневым торцом с панно со стороны северо-востока и плоской крышей.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-5", "mural", "panel", "parapet"]
+  }
+}

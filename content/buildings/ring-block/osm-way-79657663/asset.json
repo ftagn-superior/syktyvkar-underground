@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-79657663",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 58",
+    "description": "Пятиэтажный кирпичный жилой дом с торговым первым этажом в светлой облицовке с красным фризом, остеклёнными балконами по продольным фасадам и плоской крышей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-5",
+      "shopfront"
+    ]
+  }
+}

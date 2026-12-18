@@ -1,0 +1,106 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-2.57, -18.62],
+    [19.89, 0.96],
+    [4.56, 18.32],
+    [0.32, 18.61],
+    [-19.89, 0.97]
+  ],
+  "socle": 2.34,
+  "height": 6.8,
+  "floors": 2,
+  "windows": true,
+  "windowGlow": "office",
+  "wallColor": "#e6d8b9",
+  "roofColor": "#6b6b66",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowLayout": {
+    "spacing": 2.9,
+    "width": 1.5,
+    "height": 1.75,
+    "sill": 0.95,
+    "frameColor": "#edece6"
+  },
+  "details": {
+    "plinth": {
+      "height": 0.55,
+      "color": "#cfc5a4"
+    },
+    "hippedRoof": {
+      "height": 2.4,
+      "color": "#6b6b66",
+      "chimneys": 2,
+      "chimneyColor": "#d6c8b8"
+    },
+    "paint": [
+      {
+        "facing": ["SW", "SE", "NW", "NE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0.55,
+        "top": 1.05,
+        "color": "#ded7b4"
+      },
+      {
+        "facing": ["SW", "SE", "NW", "NE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 6.1,
+        "top": 6.8,
+        "color": "#ebe4d0"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0,
+        "to": 0.03,
+        "bottom": 0.55,
+        "top": 6.1,
+        "color": "#ebe4d0"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.2,
+        "to": 0.23,
+        "bottom": 0.55,
+        "top": 6.1,
+        "color": "#ebe4d0"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.33,
+        "to": 0.36,
+        "bottom": 0.55,
+        "top": 6.1,
+        "color": "#ebe4d0"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.45,
+        "to": 0.48,
+        "bottom": 0.55,
+        "top": 6.1,
+        "color": "#ebe4d0"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.57,
+        "to": 0.6,
+        "bottom": 0.55,
+        "top": 6.1,
+        "color": "#ebe4d0"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.97,
+        "to": 1,
+        "bottom": 0.55,
+        "top": 6.1,
+        "color": "#ebe4d0"
+      }
+    ]
+  },
+  "doors": [[12, 9]],
+  "merge": true
+}

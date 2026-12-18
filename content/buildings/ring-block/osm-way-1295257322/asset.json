@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1295257322",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 50",
+    "description": "Шестиэтажный кирпичный жилой дом со встроенным торговым первым этажом, чередованием белого и терракотово-красного кирпича, остеклёнными эркерными лоджиями и плоской кровлей.",
+    "category": "buildings",
+    "tags": [
+      "apartment",
+      "balconies",
+      "brick",
+      "building",
+      "documented-address",
+      "floors-6",
+      "shopfront"
+    ]
+  }
+}

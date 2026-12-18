@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690345260",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 55",
+    "description": "Двухэтажное общественное здание в охристо-бежевой штукатурке со светлыми пилястрами, панно на угловом закруглённом выступе со стороны улицы и плоской крышей с парапетом.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "public"]
+  }
+}

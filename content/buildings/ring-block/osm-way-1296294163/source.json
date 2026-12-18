@@ -20,7 +20,7 @@
   "height": 29.5,
   "floors": 9,
   "windows": true,
-  "wallColor": "#b7a096",
+  "wallColor": "#a39a8c",
   "roofColor": "#5a5a5d",
   "windowColor": "#29343c",
   "wallMaterial": "panel",
@@ -52,11 +52,11 @@
       ],
       "floors": 9,
       "height": 29.5,
-      "wallColor": "#8d7569",
+      "wallColor": "#8a857c",
       "wallMaterial": "plaster",
       "windowLayout": {
         "spacing": 2.9,
-        "width": 1.45,
+        "width": 1.9,
         "height": 1.55,
         "sill": 0.85,
         "frameColor": "#e8e4dc"
@@ -114,7 +114,7 @@
       ],
       "floors": 5,
       "height": 16.4,
-      "wallColor": "#b7a096",
+      "wallColor": "#a39a8c",
       "wallMaterial": "panel",
       "windowLayout": {
         "spacing": 4.8,

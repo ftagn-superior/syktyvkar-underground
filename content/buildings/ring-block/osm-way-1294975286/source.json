@@ -13,7 +13,7 @@
   "height": 14.5,
   "floors": 4,
   "windows": true,
-  "wallColor": "#b4a69d",
+  "wallColor": "#aaa69c",
   "roofColor": "#5b5c5e",
   "windowColor": "#29343c",
   "wallMaterial": "panel",
@@ -29,7 +29,7 @@
       ],
       "floors": 4,
       "height": 14.5,
-      "wallColor": "#b4a69d",
+      "wallColor": "#aaa69c",
       "wallMaterial": "panel",
       "windowLayout": {
         "spacing": 4.6,

@@ -62,14 +62,6 @@
           },
           {
             "facing": ["NE"],
-            "from": 0.22,
-            "to": 0.76,
-            "bottom": 3.6,
-            "top": 13.4,
-            "color": "#dfc9d2"
-          },
-          {
-            "facing": ["NE"],
             "from": 0.3,
             "to": 0.46,
             "bottom": 2.75,

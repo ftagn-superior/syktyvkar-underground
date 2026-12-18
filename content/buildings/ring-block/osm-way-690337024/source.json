@@ -10,7 +10,7 @@
   "height": 15.8,
   "floors": 5,
   "windows": true,
-  "wallColor": "#b7acab",
+  "wallColor": "#a9adab",
   "roofColor": "#5c5b5e",
   "windowColor": "#29343c",
   "wallMaterial": "panel",
@@ -101,7 +101,7 @@
   },
   "doors": [
     [-1.5, 9.2],
-    [22.3, 18.4]
+    [26.37, 13.61]
   ],
   "merge": true
 }

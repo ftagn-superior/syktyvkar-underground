@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690337883",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 36",
+    "description": "Пятиэтажный панельный жилой дом кремового оттенка с серым цоколем, четырьмя рядами остеклённых балконов на продольных фасадах, глухими торцами, декоративным панно «50» на северо-восточном торце и вальмовой крышей с кирпичными трубами.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "hipped-roof", "panel", "house"]
+  }
+}

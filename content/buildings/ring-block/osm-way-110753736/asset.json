@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-110753736",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 29",
+    "description": "Двухэтажный жилой дом во дворе (не подтверждено: единственный кадр SE закрыт застройкой переднего плана, остальные фасады без панорам). Нейтральная светлая отделка и плоская кровля.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "house"]
+  }
+}

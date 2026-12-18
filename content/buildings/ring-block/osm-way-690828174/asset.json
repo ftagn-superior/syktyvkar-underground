@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690828174",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 63Б",
+    "description": "Трёхэтажное светло-бежевое оштукатуренное здание во дворе с терракотово-коричневым цоколем и плоской кровлей со светлым парапетом. Северо-восточный и юго-восточный фасады не подтверждены.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "plaster", "office"]
+  }
+}

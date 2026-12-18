@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1326452135",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 47/1",
+    "description": "Двухэтажное дворовое здание (не подтверждено: единственный кадр SW закрыт листвой и гаражом, остальные фасады без панорам). Нейтральная светлая штукатурка и плоская кровля.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2"]
+  }
+}

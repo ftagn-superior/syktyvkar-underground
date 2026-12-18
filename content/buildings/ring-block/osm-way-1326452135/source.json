@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-1.07, 7.87],
+    [-6.39, -4.78],
+    [0.9, -7.87],
+    [6.39, 4.67]
+  ],
+  "socle": 1.24,
+  "height": 6,
+  "floors": 2,
+  "windows": true,
+  "windowGlow": "none",
+  "wallColor": "#c9c2b4",
+  "roofColor": "#5d5a57",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "windowLayout": {
+    "spacing": 2.8,
+    "width": 1.15,
+    "height": 1.35,
+    "sill": 0.9
+  },
+  "details": {
+    "parapet": {
+      "height": 0.25,
+      "copingColor": "#78746e"
+    }
+  },
+  "merge": true
+}

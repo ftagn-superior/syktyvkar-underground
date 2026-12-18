@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1520674136",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 71",
+    "description": "Одноэтажное красно-кирпичное дворовое здание с серым цоколем и плоской кровлей с парапетом. Северо-восток закрыт киоском, юго-восток без панорам.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "brick"]
+  }
+}

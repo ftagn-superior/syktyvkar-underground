@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-113610107",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Пушкина, 7/2",
+    "description": "Пятиэтажный жилой дом в светлой мелкой плитке с вертикальными терракотовыми полосами по осям окон, серо-коричневым оштукатуренным первым этажом и тёмной вальмовой крышей с четырьмя трубами.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "hipped-roof", "tile", "house"]
+  }
+}

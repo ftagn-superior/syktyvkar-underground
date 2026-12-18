@@ -70,14 +70,6 @@
         "color": "#b05644"
       },
       {
-        "facing": ["SE"],
-        "from": 0,
-        "to": 0.45,
-        "bottom": 3.3,
-        "top": 16,
-        "color": "#b05644"
-      },
-      {
         "facing": ["SW"],
         "from": 0,
         "to": 0.16,
@@ -100,12 +92,36 @@
         "bottom": 3.3,
         "top": 16,
         "color": "#b05644"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.33,
+        "to": 0.53,
+        "bottom": 3.3,
+        "top": 12.8,
+        "color": "#b05644"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.04,
+        "to": 0.1,
+        "bottom": 3.3,
+        "top": 16,
+        "color": "#b05644"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.65,
+        "to": 0.71,
+        "bottom": 3.3,
+        "top": 16,
+        "color": "#b05644"
       }
     ],
     "balconies": [
       {
         "facing": ["NE"],
-        "at": [0.68],
+        "at": [0.45],
         "width": 3.8,
         "color": "#b05644",
         "glazing": "#8fa0a8",
@@ -113,7 +129,7 @@
       },
       {
         "facing": ["SE"],
-        "at": [0.75],
+        "at": [0.2],
         "width": 3.8,
         "color": "#d8d4cf",
         "glazing": "#8fa0a8",

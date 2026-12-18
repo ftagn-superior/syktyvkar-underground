@@ -10,7 +10,7 @@
   "height": 3.2,
   "floors": 1,
   "windows": true,
-  "wallColor": "#c9b4b8",
+  "wallColor": "#c0c2c1",
   "roofColor": "#9c9ea2",
   "windowColor": "#29343c",
   "wallMaterial": "siding",
@@ -43,7 +43,7 @@
       "width": 2.8,
       "depth": 1.4,
       "height": 2.7,
-      "wallColor": "#c9b4b8",
+      "wallColor": "#c0c2c1",
       "roofColor": "#9c9ea2",
       "signColor": "#c9b4b8",
       "doorColor": "#edeae4"

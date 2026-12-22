@@ -11,7 +11,7 @@
   "floors": 1,
   "windows": false,
   "windowGlow": "none",
-  "wallColor": "#9c5240",
+  "wallColor": "#8f7655",
   "roofColor": "#56585a",
   "windowColor": "#29343c",
   "wallMaterial": "brick",
@@ -25,5 +25,6 @@
       "copingColor": "#787a7d"
     }
   },
-  "merge": true
+  "merge": true,
+  "doors": [[-3.09, 5.33]]
 }

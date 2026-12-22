@@ -82,8 +82,28 @@
         "bottom": 1.4,
         "top": 9.6,
         "color": "#9c4e38"
+      },
+      {
+        "facing": ["E"],
+        "from": 0.12,
+        "to": 0.5,
+        "bottom": 9.6,
+        "top": 27.5,
+        "color": "#c2c3c1"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.35,
+        "to": 0.95,
+        "bottom": 9.6,
+        "top": 27.5,
+        "color": "#c2c3c1"
       }
     ]
   },
-  "merge": true
+  "merge": true,
+  "doors": [
+    [3.3, -16],
+    [6.1, -6.4]
+  ]
 }

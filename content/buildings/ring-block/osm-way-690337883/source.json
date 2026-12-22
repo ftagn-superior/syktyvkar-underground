@@ -53,27 +53,174 @@
     "paint": [
       {
         "facing": ["NE"],
-        "from": 0.22,
-        "to": 0.78,
-        "bottom": 10,
-        "top": 14.3,
-        "color": "#7c4d3e"
+        "from": 0,
+        "to": 1,
+        "bottom": 0.65,
+        "top": 15.5,
+        "color": "#55574a"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.34,
+        "to": 0.55,
+        "bottom": 3.1,
+        "top": 14.2,
+        "color": "#d9bfbb"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.57,
+        "to": 0.76,
+        "bottom": 3.1,
+        "top": 14.2,
+        "color": "#d9bfbb"
+      },
+      {
+        "facing": ["NW", "SE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0.65,
+        "top": 3.1,
+        "color": "#dcc8bf"
       },
       {
         "facing": ["NE"],
-        "from": 0.28,
-        "to": 0.42,
-        "bottom": 11.2,
-        "top": 13.4,
-        "color": "#dfd2c6"
+        "from": 0.27,
+        "to": 0.277,
+        "bottom": 0.65,
+        "top": 12.4,
+        "color": "#b4b6ac"
       },
       {
         "facing": ["NE"],
-        "from": 0.46,
-        "to": 0.64,
-        "bottom": 11.6,
-        "top": 13,
-        "color": "#dfd2c6"
+        "from": 0.48,
+        "to": 0.487,
+        "bottom": 0.65,
+        "top": 12.4,
+        "color": "#b4b6ac"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.69,
+        "to": 0.697,
+        "bottom": 0.65,
+        "top": 12.4,
+        "color": "#b4b6ac"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 3.06,
+        "top": 3.14,
+        "color": "#b4b6ac"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 6.16,
+        "top": 6.24,
+        "color": "#b4b6ac"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 9.260000000000002,
+        "top": 9.34,
+        "color": "#b4b6ac"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 12.360000000000001,
+        "top": 12.44,
+        "color": "#b4b6ac"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.335,
+        "to": 0.342,
+        "bottom": 3.1,
+        "top": 14.2,
+        "color": "#8f908c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.555,
+        "to": 0.562,
+        "bottom": 3.1,
+        "top": 14.2,
+        "color": "#8f908c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.76,
+        "to": 0.767,
+        "bottom": 3.1,
+        "top": 14.2,
+        "color": "#8f908c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.02,
+        "to": 0.98,
+        "bottom": 6.165,
+        "top": 6.235,
+        "color": "#8f908c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.02,
+        "to": 0.98,
+        "bottom": 9.265,
+        "top": 9.335,
+        "color": "#8f908c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.02,
+        "to": 0.98,
+        "bottom": 12.365,
+        "top": 12.435,
+        "color": "#8f908c"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.47,
+        "to": 0.62,
+        "bottom": 14.25,
+        "top": 14.65,
+        "color": "#4f7f99"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.62,
+        "to": 0.68,
+        "bottom": 12.9,
+        "top": 14.25,
+        "color": "#4f7f99"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.44,
+        "to": 0.62,
+        "bottom": 12.5,
+        "top": 12.9,
+        "color": "#4f7f99"
+      }
+    ],
+    "wallText": [
+      {
+        "facing": "NE",
+        "text": "5О",
+        "at": 0.36,
+        "fromTop": 0.8,
+        "height": 2.1,
+        "width": 3,
+        "color": "#d9cfae"
       }
     ]
   },

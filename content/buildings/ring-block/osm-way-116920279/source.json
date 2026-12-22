@@ -36,7 +36,16 @@
     },
     "balconies": [
       {
-        "facing": ["NW", "SE"],
+        "facing": ["NW"],
+        "at": [0.37, 0.63],
+        "width": 5,
+        "depth": 0.85,
+        "color": "#8f4a3c",
+        "glazing": "#8c959c",
+        "fromFloor": 0
+      },
+      {
+        "facing": ["SE"],
         "at": [0.48],
         "width": 4.6,
         "depth": 0.85,
@@ -60,5 +69,6 @@
       }
     ]
   },
-  "merge": true
+  "merge": true,
+  "doors": [[0.3, -11.29]]
 }

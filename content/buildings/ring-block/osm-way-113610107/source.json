@@ -142,7 +142,22 @@
         "top": 15.8,
         "color": "#c56d4c"
       }
+    ],
+    "balconies": [
+      {
+        "facing": ["SW"],
+        "at": [0.611],
+        "width": 3.4,
+        "depth": 0.5,
+        "color": "#dcd6d0",
+        "glazing": "#8f989e",
+        "fromFloor": 1
+      }
     ]
   },
-  "merge": true
+  "merge": true,
+  "doors": [
+    [-13.16, -10.32],
+    [-7.72, 3.74]
+  ]
 }

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-112704904",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Бабушкина, 25",
+    "description": "Четырёхэтажный оштукатуренный жилой дом тёплого кремово-жёлтого цвета со светлым подкрышным фризом, серым цоколем, тремя рядами балконов на северном уличном фасаде и вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-4", "hipped-roof"]
+  }
+}

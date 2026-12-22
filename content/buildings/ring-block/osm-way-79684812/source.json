@@ -1,0 +1,172 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-18.2, -24.87],
+    [-18.73, -26.5],
+    [9.53, -35.49],
+    [10.05, -33.86],
+    [17.65, -36.27],
+    [24.06, -16.39],
+    [10.72, -12.14],
+    [16.73, 6.49],
+    [23.1, 4.46],
+    [29.07, 22.97],
+    [-12.74, 36.27],
+    [-18.93, 17.06],
+    [0.9, 10.75],
+    [-4.79, -6.9],
+    [-10.1, -5.22],
+    [-6.78, 5.11],
+    [-19.24, 9.06],
+    [-29.07, -21.41]
+  ],
+  "socle": 1.79,
+  "height": 7.8,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#a84b38",
+  "roofColor": "#6b6763",
+  "windowColor": "#2c353d",
+  "wallMaterial": "brick",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 2.9,
+    "width": 1.35,
+    "height": 1.85,
+    "frameColor": "#eceae4"
+  },
+  "sections": [
+    {
+      "id": "north-front",
+      "outline": [
+        [-29.07, -21.41],
+        [-18.2, -24.87],
+        [-18.73, -26.5],
+        [9.53, -35.49],
+        [10.05, -33.86],
+        [17.65, -36.27],
+        [24.06, -16.39],
+        [10.72, -12.14],
+        [-4.79, -6.9],
+        [-10.1, -5.22],
+        [-23.9, -5.4]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.9,
+          "color": "#9c948d"
+        },
+        "hippedRoof": {
+          "height": 2,
+          "color": "#6b6763",
+          "chimneys": 2,
+          "chimneyColor": "#a84b38"
+        },
+        "paint": [
+          {
+            "facing": ["N", "E", "W"],
+            "from": 0,
+            "to": 1,
+            "bottom": 7.1,
+            "top": 7.8,
+            "color": "#e8e4dc"
+          }
+        ]
+      },
+      "doors": [
+        [-10, -29],
+        [11, -34]
+      ]
+    },
+    {
+      "id": "west-brick-wing",
+      "outline": [
+        [-23.9, -5.4],
+        [-10.1, -5.22],
+        [-6.78, 5.11],
+        [-19.24, 9.06]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.9,
+          "color": "#9c948d"
+        },
+        "hippedRoof": {
+          "height": 1.8,
+          "color": "#6b6763"
+        },
+        "paint": [
+          {
+            "facing": ["W", "S"],
+            "from": 0,
+            "to": 1,
+            "bottom": 7.1,
+            "top": 7.8,
+            "color": "#e8e4dc"
+          }
+        ]
+      },
+      "doors": [[-12, -6]]
+    },
+    {
+      "id": "south-plaster-neck",
+      "outline": [
+        [10.72, -12.14],
+        [16.73, 6.49],
+        [0.9, 10.75],
+        [-4.79, -6.9]
+      ],
+      "height": 7,
+      "floors": 2,
+      "wallColor": "#e5cfcd",
+      "wallMaterial": "plaster",
+      "windowLayout": {
+        "spacing": 3.8,
+        "width": 1.45,
+        "height": 1.6,
+        "frameColor": "#eceae4"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.7,
+          "color": "#b5a9a4"
+        },
+        "hippedRoof": {
+          "height": 1.7,
+          "color": "#787470"
+        }
+      },
+      "doors": [[-0.8, 5.2]]
+    },
+    {
+      "id": "south-plaster-bar",
+      "outline": [
+        [23.1, 4.46],
+        [29.07, 22.97],
+        [-12.74, 36.27],
+        [-18.93, 17.06]
+      ],
+      "height": 7,
+      "floors": 2,
+      "wallColor": "#e5cfcd",
+      "wallMaterial": "plaster",
+      "windowLayout": {
+        "spacing": 3.8,
+        "width": 1.45,
+        "height": 1.6,
+        "frameColor": "#eceae4"
+      },
+      "details": {
+        "plinth": {
+          "height": 0.7,
+          "color": "#b5a9a4"
+        },
+        "hippedRoof": {
+          "height": 1.7,
+          "color": "#787470"
+        }
+      }
+    }
+  ],
+  "merge": true
+}

@@ -14,7 +14,7 @@
   "floors": 2,
   "height": 6.6,
   "windows": true,
-  "wallColor": "#b8825e",
+  "wallColor": "#a58660",
   "roofColor": "#5c5854",
   "windowColor": "#29343c",
   "wallMaterial": "brick",
@@ -28,7 +28,11 @@
     "overrides": [
       {
         "facing": ["NW"],
-        "none": true
+        "margin": 4.6
+      },
+      {
+        "facing": ["SW"],
+        "spacing": 7
       }
     ]
   },
@@ -39,8 +43,12 @@
     },
     "parapet": {
       "height": 0.35,
-      "copingColor": "#a67250"
+      "copingColor": "#8d7354"
     }
   },
-  "merge": true
+  "merge": true,
+  "doors": [
+    [-6.23, -1.17],
+    [1.84, -5.44]
+  ]
 }

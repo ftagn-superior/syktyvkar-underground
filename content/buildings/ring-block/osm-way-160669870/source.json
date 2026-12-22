@@ -65,7 +65,7 @@
         "from": 0,
         "to": 0.56,
         "bottom": 0,
-        "top": 14.4,
+        "top": 14.85,
         "color": "#8c4a46"
       },
       {
@@ -73,7 +73,7 @@
         "from": 0.8,
         "to": 1,
         "bottom": 0,
-        "top": 14.4,
+        "top": 14.85,
         "color": "#8c4a46"
       },
       {
@@ -86,6 +86,205 @@
       }
     ]
   },
-  "doors": [[-18.5, 7.5]],
-  "merge": true
+  "merge": true,
+  "sections": [
+    {
+      "id": "sw",
+      "outline": [
+        [6.61, 9.78],
+        [-11.82, 19.85],
+        [-23.21, -0.72],
+        [-4.78, -10.79]
+      ],
+      "windowLayout": {
+        "spacing": 3.6,
+        "width": 2,
+        "height": 1.8,
+        "sill": 0.85,
+        "frameColor": "#eceae6",
+        "overrides": [
+          {
+            "facing": ["SW"],
+            "none": true
+          },
+          {
+            "facing": ["NW"],
+            "spacing": 6.5,
+            "width": 4.6,
+            "height": 2.2,
+            "sill": 0.7
+          },
+          {
+            "facing": ["NE"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "parapet": {
+          "height": 0.45,
+          "copingColor": "#6e6a6a"
+        },
+        "paint": [
+          {
+            "facing": ["NW"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.4,
+            "color": "#8c4a46"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.4,
+            "color": "#8c4a46"
+          },
+          {
+            "facing": ["NW"],
+            "from": 0.581,
+            "to": 1,
+            "bottom": 0,
+            "top": 14.85,
+            "color": "#8c4a46"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0,
+            "to": 0.267,
+            "bottom": 0,
+            "top": 14.85,
+            "color": "#8c4a46"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 0.56,
+            "bottom": 0,
+            "top": 14.85,
+            "color": "#8c4a46"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.8,
+            "to": 1,
+            "bottom": 0,
+            "top": 14.85,
+            "color": "#8c4a46"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.25,
+            "to": 0.8,
+            "bottom": 3,
+            "top": 4.1,
+            "color": "#234a9a"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.575,
+            "to": 0.64,
+            "bottom": 4.45,
+            "top": 6.25,
+            "color": "#29343c"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.575,
+            "to": 0.64,
+            "bottom": 8.05,
+            "top": 9.85,
+            "color": "#29343c"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.575,
+            "to": 0.64,
+            "bottom": 11.65,
+            "top": 13.45,
+            "color": "#29343c"
+          }
+        ]
+      },
+      "doors": [[-18.5, 7.5]]
+    },
+    {
+      "id": "ne",
+      "outline": [
+        [23.21, 0.71],
+        [6.61, 9.78],
+        [-4.78, -10.79],
+        [11.83, -19.86]
+      ],
+      "windowLayout": {
+        "spacing": 3.6,
+        "width": 2,
+        "height": 1.8,
+        "sill": 0.85,
+        "frameColor": "#eceae6",
+        "overrides": [
+          {
+            "facing": ["SW"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "parapet": {
+          "height": 0.45,
+          "copingColor": "#6e6a6a"
+        },
+        "paint": [
+          {
+            "facing": ["NW"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.4,
+            "color": "#8c4a46"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.4,
+            "color": "#8c4a46"
+          },
+          {
+            "facing": ["NE"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 3.4,
+            "color": "#8c4a46"
+          }
+        ]
+      },
+      "doors": []
+    },
+    {
+      "id": "tower",
+      "outline": [
+        [-9, 6.78],
+        [-16.72, 11],
+        [-23.21, -0.72],
+        [-15.49, -4.94]
+      ],
+      "elevation": 14.4,
+      "height": 16.6,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#8c4a46",
+      "details": {
+        "parapet": {
+          "height": 0.3,
+          "copingColor": "#cfd0d2"
+        }
+      },
+      "doors": []
+    }
+  ]
 }

@@ -9,25 +9,12 @@
   "socle": 0.56,
   "floors": 1,
   "height": 3.2,
-  "windows": true,
+  "windows": false,
   "wallColor": "#d0cac0",
   "roofColor": "#52504e",
   "windowColor": "#29343c",
   "wallMaterial": "siding",
-  "windowGlow": "office",
-  "windowLayout": {
-    "spacing": 3.2,
-    "width": 1.6,
-    "height": 1.4,
-    "sill": 0.9,
-    "frameColor": "#e6e4de",
-    "overrides": [
-      {
-        "facing": ["NE", "NW", "SE"],
-        "none": true
-      }
-    ]
-  },
+  "windowGlow": "none",
   "details": {
     "parapet": {
       "height": 0.25,

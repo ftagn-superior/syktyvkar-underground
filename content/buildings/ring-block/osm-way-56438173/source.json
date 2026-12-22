@@ -11,7 +11,7 @@
   "floors": 4,
   "height": 12.2,
   "windows": true,
-  "wallColor": "#a6694f",
+  "wallColor": "#a38c64",
   "roofColor": "#585450",
   "windowColor": "#29343c",
   "wallMaterial": "brick",
@@ -21,11 +21,11 @@
     "width": 1.7,
     "height": 1.45,
     "sill": 0.85,
-    "frameColor": "#c8beb4",
+    "frameColor": "#cfc8bc",
     "overrides": [
       {
         "facing": ["NW"],
-        "spacing": 7.5
+        "spacing": 5
       },
       {
         "facing": ["SE"],
@@ -40,18 +40,9 @@
     },
     "parapet": {
       "height": 0.3,
-      "copingColor": "#6a645e"
-    },
-    "paint": [
-      {
-        "facing": ["NW"],
-        "from": 0,
-        "to": 1,
-        "bottom": 0,
-        "top": 12.2,
-        "color": "#b5aa8e"
-      }
-    ]
+      "copingColor": "#7d6e52"
+    }
   },
-  "merge": true
+  "merge": true,
+  "doors": [[-9.93, -19.83]]
 }

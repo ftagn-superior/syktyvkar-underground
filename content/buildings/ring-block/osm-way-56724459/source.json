@@ -8,7 +8,7 @@
   ],
   "socle": 4.64,
   "floors": 2,
-  "height": 7,
+  "height": 7.8,
   "windows": true,
   "wallColor": "#c67e6d",
   "roofColor": "#4e4b4a",
@@ -19,24 +19,58 @@
     "spacing": 3.8,
     "width": 1.7,
     "height": 1.65,
-    "sill": 0.85,
+    "sill": 1.1,
     "frameColor": "#eceae6",
     "overrides": [
       {
         "facing": ["SW"],
-        "spacing": 6
+        "none": true
       }
     ]
   },
   "details": {
     "plinth": {
-      "height": 0.75,
+      "height": 1,
       "color": "#b5a7a0"
     },
     "hippedRoof": {
       "height": 1.9,
       "color": "#4e4b4a"
-    }
+    },
+    "paint": [
+      {
+        "facing": ["SW"],
+        "from": 0.695,
+        "to": 0.79,
+        "bottom": 1.3,
+        "top": 3.35,
+        "color": "#eceae6"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.695,
+        "to": 0.79,
+        "bottom": 4.9,
+        "top": 6.95,
+        "color": "#eceae6"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.705,
+        "to": 0.78,
+        "bottom": 1.45,
+        "top": 3.2,
+        "color": "#29343c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.705,
+        "to": 0.78,
+        "bottom": 5.05,
+        "top": 6.8,
+        "color": "#29343c"
+      }
+    ]
   },
   "merge": true
 }

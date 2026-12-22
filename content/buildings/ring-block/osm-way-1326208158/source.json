@@ -19,10 +19,10 @@
     [0.88, -22.02]
   ],
   "socle": 3.12,
-  "height": 18,
+  "height": 24,
   "floors": 6,
   "windows": false,
-  "wallColor": "#9ba49e",
+  "wallColor": "#b4bbbd",
   "roofColor": "#56585a",
   "windowColor": "#29343c",
   "windowGlow": "none",
@@ -47,17 +47,17 @@
         [-5.63, -18.85],
         [0.88, -22.02]
       ],
-      "height": 6.5,
-      "floors": 2,
+      "height": 3.2,
+      "floors": 1,
       "wallColor": "#c5c0b8",
       "wallMaterial": "tile",
       "windows": true,
       "windowGlow": "office",
       "windowLayout": {
-        "spacing": 2,
-        "width": 1.4,
-        "height": 1.15,
-        "sill": 0.9,
+        "spacing": 4,
+        "width": 0.9,
+        "height": 0.6,
+        "sill": 1.7,
         "frameColor": "#eceae4",
         "overrides": [
           {
@@ -68,9 +68,50 @@
       },
       "details": {
         "plinth": {
-          "height": 0.6,
-          "color": "#8a7e76"
+          "height": 1.4,
+          "color": "#77716c"
         }
+      }
+    },
+    {
+      "id": "ribbon",
+      "outline": [
+        [5.82, -24.52],
+        [8.28, -19.71],
+        [22.87, 9.82],
+        [17.79, 12.34],
+        [20.31, 17.39],
+        [5.81, 24.53],
+        [3.25, 19.63],
+        [-1.75, 22.03],
+        [-2.96, 19.65],
+        [-12.62, 24.26],
+        [-22.87, 3.63],
+        [-8.29, -3.46],
+        [-11.51, -9.89],
+        [-13.98, -14.68],
+        [-5.63, -18.85],
+        [0.88, -22.02]
+      ],
+      "elevation": 3.2,
+      "height": 9.2,
+      "floors": 2,
+      "wallColor": "#b4bbbd",
+      "wallMaterial": "plaster",
+      "windows": true,
+      "windowGlow": "office",
+      "windowLayout": {
+        "spacing": 2,
+        "width": 1.75,
+        "height": 1.75,
+        "sill": 0.4,
+        "frameColor": "#eceae4",
+        "overrides": [
+          {
+            "facing": ["SW", "SE", "NW"],
+            "none": true
+          }
+        ]
       }
     },
     {
@@ -93,10 +134,10 @@
         [-5.63, -18.85],
         [0.88, -22.02]
       ],
-      "elevation": 6.5,
-      "height": 18,
+      "elevation": 9.2,
+      "height": 24,
       "floors": 4,
-      "wallColor": "#9ba49e",
+      "wallColor": "#b4bbbd",
       "roofColor": "#56585a",
       "wallMaterial": "panel",
       "windows": false,
@@ -111,7 +152,7 @@
           "every": 3,
           "width": 0.22,
           "depth": 0.08,
-          "color": "#68706e"
+          "color": "#d9dddd"
         }
       }
     }

@@ -28,15 +28,72 @@
         "bottom": 2.75,
         "top": 3.2,
         "color": "#8f4c3d"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.155,
+        "to": 0.43,
+        "bottom": 0,
+        "top": 2.2,
+        "color": "#6f7375"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.595,
+        "to": 0.875,
+        "bottom": 0,
+        "top": 2.2,
+        "color": "#6f7375"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.155,
+        "to": 0.43,
+        "bottom": 2.3,
+        "top": 2.7,
+        "color": "#4e5254"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.595,
+        "to": 0.875,
+        "bottom": 2.3,
+        "top": 2.7,
+        "color": "#4e5254"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.02,
+        "to": 0.08,
+        "bottom": 0.3,
+        "top": 0.9,
+        "color": "#4e5254"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.2,
+        "to": 0.27,
+        "bottom": 0,
+        "top": 2.0,
+        "color": "#6f7375"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.36,
+        "to": 0.46,
+        "bottom": 0,
+        "top": 2.6,
+        "color": "#6f7375"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.56,
+        "to": 0.68,
+        "bottom": 0.4,
+        "top": 2.2,
+        "color": "#6a3b2c"
       }
-    ],
-    "garageDoors": {
-      "facing": ["NW", "NE"],
-      "width": 1.5,
-      "height": 2.2,
-      "every": 4.5,
-      "colors": ["#5b524d"]
-    }
+    ]
   },
   "merge": true
 }

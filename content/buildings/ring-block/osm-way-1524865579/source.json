@@ -1,0 +1,128 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-4.32, -15.52],
+    [8.24, -5.54],
+    [9.6, -7.2],
+    [13.08, -4.38],
+    [11.84, -2.89],
+    [16.05, 0.47],
+    [3.9, 15.52],
+    [-7.51, 5.96],
+    [-8.84, 7.56],
+    [-12.58, 4.52],
+    [-11.1, 2.73],
+    [-16.05, -1.25],
+    [-11.81, -6.31],
+    [-12.46, -6.82],
+    [-9.54, -10.46],
+    [-8.93, -9.93]
+  ],
+  "socle": 1.5,
+  "height": 24.2,
+  "floors": 8,
+  "windows": true,
+  "wallColor": "#dcdad3",
+  "roofColor": "#525558",
+  "windowColor": "#29343c",
+  "wallMaterial": "tile",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 2.9,
+    "width": 1.15,
+    "height": 1.45,
+    "frameColor": "#dad8d3",
+    "overrides": [
+      {
+        "facing": ["NW"],
+        "none": true
+      },
+      {
+        "facing": ["SE"],
+        "spacing": 3.4,
+        "width": 1.2
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.85,
+      "color": "#6e625e"
+    },
+    "parapet": {
+      "height": 0.55,
+      "copingColor": "#b5b2ac"
+    },
+    "paint": [
+      {
+        "facing": ["SW"],
+        "from": 0.12,
+        "to": 0.19,
+        "bottom": 0.85,
+        "top": 24.2,
+        "color": "#ba7760"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.33,
+        "to": 0.4,
+        "bottom": 0.85,
+        "top": 24.2,
+        "color": "#ba7760"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.55,
+        "to": 0.62,
+        "bottom": 0.85,
+        "top": 24.2,
+        "color": "#ba7760"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.76,
+        "to": 0.83,
+        "bottom": 0.85,
+        "top": 24.2,
+        "color": "#ba7760"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.14,
+        "to": 0.22,
+        "bottom": 0.85,
+        "top": 24.2,
+        "color": "#ba7760"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.38,
+        "to": 0.46,
+        "bottom": 0.85,
+        "top": 24.2,
+        "color": "#ba7760"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.62,
+        "to": 0.7,
+        "bottom": 0.85,
+        "top": 24.2,
+        "color": "#ba7760"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.84,
+        "to": 0.92,
+        "bottom": 0.85,
+        "top": 24.2,
+        "color": "#ba7760"
+      }
+    ]
+  },
+  "doors": [
+    [-10.7, 6],
+    [-11, -8.6]
+  ],
+  "merge": true
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1524865579",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 61",
+    "description": "Восьмиэтажное здание на Советской, 61, облицованное светлой и терракотовой плиткой вертикальными полосами, с заглублёнными входными группами на юго-западном и северо-западном фасадах и плоской крышей с парапетом.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "flat-roof", "floors-8"]
+  }
+}

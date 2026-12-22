@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-113604755",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 68",
+    "description": "Четырёхэтажный кирпичный жилой дом на Советской, 68 с остеклёнными балконами вдоль уличного и дворового фасадов, входами с улицы и двора и шиферной вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-4", "hipped-roof"]
+  }
+}

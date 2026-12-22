@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-87191506",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 67",
+    "description": "Четырёхэтажное здание из желтоватого силикатного кирпича на Советской, 67 с сине-белым входным тамбуром на северо-западном фасаде, входом с юго-восточной стороны и металлической скатной крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-4", "hipped-roof", "porch"]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-114868739",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 72",
+    "description": "Двухэтажное общественное здание из рыжего кирпича на Советской, 72 со светлым межэтажным поясом, серым рустованным цоколем, вывеской «МТС» на уличном фасаде и красной скатной крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "hipped-roof", "neon"]
+  }
+}

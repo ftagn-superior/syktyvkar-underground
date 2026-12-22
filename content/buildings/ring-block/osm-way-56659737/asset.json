@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56659737",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 69",
+    "description": "Трёхэтажное здание из желтоватого кирпича на Советской, 69 с голубым цоколем, синей вывеской «Полёт» на уличном фасаде, одиночным балконом на третьем этаже и шиферной вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["balconies", "building", "documented-address", "floors-3", "hipped-roof"]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-11.5, -18.36],
+    [19.98, 8.57],
+    [11.48, 18.35],
+    [-19.99, -8.56]
+  ],
+  "socle": 1.9,
+  "height": 11.1,
+  "floors": 3,
+  "windows": true,
+  "wallColor": "#b9aa84",
+  "roofColor": "#6b6d6b",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.3,
+    "width": 1.7,
+    "height": 1.45,
+    "frameColor": "#eceae4",
+    "overrides": [
+      {
+        "facing": ["NW", "SE"],
+        "spacing": 4.2,
+        "width": 1.25,
+        "margin": 1.5
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.95,
+      "color": "#9bb5c7"
+    },
+    "hippedRoof": {
+      "height": 3.4,
+      "color": "#6b6d6b",
+      "chimneys": 2,
+      "chimneyColor": "#b9aa84"
+    },
+    "balconies": [
+      {
+        "facing": ["SW"],
+        "at": [0.54],
+        "width": 2,
+        "depth": 0.9,
+        "color": "#9a9e9f",
+        "fromFloor": 2
+      }
+    ],
+    "paint": [
+      {
+        "facing": ["SW"],
+        "from": 0.72,
+        "to": 0.92,
+        "bottom": 3.85,
+        "top": 4.55,
+        "color": "#3b6cb5"
+      }
+    ],
+    "wallText": [
+      {
+        "facing": "SW",
+        "text": "ПОЛЁТ",
+        "at": 0.82,
+        "fromTop": 6.65,
+        "height": 0.55,
+        "width": 4.8,
+        "color": "#eceae4"
+      }
+    ]
+  },
+  "merge": true
+}

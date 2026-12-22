@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-87191460",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 86/1",
+    "description": "Одноэтажный шестиугольный кирпичный павильон на Советской, 86/1 на бетонном цоколе с большими белыми окнами, глухой торцевой стеной и ярко-синей металлической скатной крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "hipped-roof"]
+  }
+}

@@ -4,7 +4,7 @@
 # ///
 """Extend the ring canvas with GEDTM30 bare-earth heights; preserve every old node.
 
-uv run tools/expand-ring-terrain.py [--check]
+uv run tools/expand-ring-terrain.py [--north] [--check]
 Public COG windows are cached under output/. No objects or database writes.
 The committed grid builds offline; downloading is only needed to regenerate it.
 """
@@ -29,7 +29,7 @@ import numpy as np
 from pyproj import Transformer
 import rasterio
 from rasterio.windows import Window
-from scipy.ndimage import map_coordinates
+from scipy.ndimage import gaussian_filter, map_coordinates
 
 
 def sha(data):
@@ -41,11 +41,49 @@ def stats(values):
                     map(float, np.percentile(values, [0, 5, 50, 95, 100]))))
 
 
+def north_strip(ground, xs, zs, old, config):
+    """Continue the S-45 surface, not the much rougher historical 4 m terrain."""
+    smoothing = json.loads((WORLD / "terrain-smoothed/provenance.json").read_bytes())["processing"]
+    river = json.loads((WORLD / "terrain-expressive/provenance.json").read_bytes())["config"]["river"]
+    spacing = xs[1] - xs[0]
+    assert config["previousNorth"] - config["worldBoundsXZ"]["north"] == 500 == len(zs) * spacing
+    sigma = smoothing["gaussianSigmaMetres"] / spacing
+    halo = int(config["sourceMarginMetres"] / spacing)
+    assert halo >= 3 * sigma
+    # The halo is sampled too: neither the join nor the bank is a filter boundary.
+    x, z = np.meshgrid(xs[0] + np.arange(-halo, len(xs)+halo)*spacing,
+                       zs[0] + np.arange(-halo, len(zs)+halo)*spacing)
+    y = gaussian_filter(ground(x, z), sigma, truncate=3)[halo:-halo, halo:-halo]
+    y += smoothing["alignmentMetres"]
+
+    def ease(t):
+        t = np.clip(t, 0, 1)
+        return t**3 * (10 + t * (6*t - 15))
+
+    # Retain low inland relief and the broader, steeper descent towards the river.
+    left, right = smoothing["riverWeightXMetres"]
+    softness = smoothing["riverSoftnessMetres"]
+    low = -softness * np.logaddexp(0, (smoothing["riverSoftThresholdY"] - y) / softness)
+    fraction = smoothing["backgroundReliefFraction"]
+    target = y*fraction + low*(smoothing["riverReliefFraction"]-fraction)*ease((xs-left)/(right-left))
+    target -= river["additionalDropMetres"] * ease(
+        (xs-river["inlandX"])/(river["riverbankX"]-river["inlandX"]))
+
+    # The old lattice starts 3 m outside the old wall. Continue its first grade
+    # exactly for one interval, then fade out the tangent on the new side only.
+    distance = (zs[-1] + spacing - zs)[:, None]
+    tangent = old[0] + distance/spacing * (old[0]-old[1])
+    blend = ease((distance-spacing)/(config["transitionMetres"]-spacing))
+    return np.round(tangent + blend*(target-tangent), 5)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--north", action="store_true", help="S-240: append the 500 m northern strip")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    config_bytes = (AUTHORING / "source.json").read_bytes()
+    authoring = WORLD / "terrain-north" if args.north else AUTHORING
+    config_bytes = (authoring / "source.json").read_bytes()
     config = json.loads(config_bytes)
     old_bytes = (WORLD / config["preservedGrid"]).read_bytes()
     assert sha(old_bytes) == config["preservedGridSha256"], "Preserved city grid changed"
@@ -60,7 +98,10 @@ def main():
 
     ox, oz = old["origin"]["x"], old["origin"]["z"]
     ex, ez = ox + (old["columns"]-1)*step, oz + (old["rows"]-1)*step
-    assert west < ox < ex < east and north < oz < ez < south
+    if args.north:
+        assert step == 20 and ox <= west < east <= ex and north < oz < south <= ez
+    else:
+        assert west < ox < ex < east and north < oz < ez < south
     # A minimal halo keeps the existing triangle lattice and exact world edges.
     x0 = ox + np.floor((west-ox)/step)*step
     z0 = oz + np.floor((north-oz)/step)*step
@@ -75,10 +116,11 @@ def main():
     bz = np.r_[np.full(101,top), np.full(101,bottom), top+(bottom-top)*t, top+(bottom-top)*t]
     lon, lat = geographic(bx, bz)
     sources, rasters = {}, {}
+    prefix = "north-" if args.north else ""
     with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_TIMEOUT="60",
                       GDAL_HTTP_MAX_RETRY="2", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif"):
         for name, url in config["sources"].items():
-            path = OUT / f"{name}-crop.tif"
+            path = OUT / f"{prefix}{name}-crop.tif"
             if not path.exists():
                 print(f"Reading bounded public COG window: {name}", flush=True)
                 with rasterio.open(url) as src:
@@ -128,24 +170,30 @@ def main():
 
     raw = ground(xx, zz)
     cx, cz = np.clip(xx, ox, ex), np.clip(zz, oz, ez)
-    u, v = (cx-ox)/step, (cz-oz)/step
-    col = np.minimum(np.floor(u).astype(int), old["columns"]-2)
-    row = np.minimum(np.floor(v).astype(int), old["rows"]-2)
-    fx, fz = u-col, v-row
     oh = np.asarray(old["heights"]).reshape(old["rows"], old["columns"])
-    a, bb, c, d = oh[row,col], oh[row,col+1], oh[row+1,col+1], oh[row+1,col]
-    edge = np.where(fz <= fx, a+(bb-a)*fx+(c-bb)*fz, a+(c-d)*fx+(d-a)*fz)
     distance = np.hypot(xx-cx, zz-cz)
-    blend = np.clip(distance/config["transitionMetres"], 0, 1)
-    weight = 1-blend*blend*(3-2*blend)
-    heights = np.round(raw + weight*(edge-ground(cx, cz)), 5)
-    # Copy, never resample, the accepted city surface and authored gameplay pads.
     ic, ir = int(round((ox-x0)/step)), int(round((oz-z0)/step))
-    heights[ir:ir+old["rows"], ic:ic+old["columns"]] = oh
+    if args.north:
+        assert ic == 0 and ir == 25 and xx.shape == (ir + old["rows"], old["columns"])
+        heights = np.vstack([north_strip(ground, xs, zs[:ir], oh, config), oh])
+        assert heights.min() > old["bottom"], "The northern shore intersects the terrain bottom"
+    else:
+        u, v = (cx-ox)/step, (cz-oz)/step
+        col = np.minimum(np.floor(u).astype(int), old["columns"]-2)
+        row = np.minimum(np.floor(v).astype(int), old["rows"]-2)
+        fx, fz = u-col, v-row
+        a, bb, c, d = oh[row,col], oh[row,col+1], oh[row+1,col+1], oh[row+1,col]
+        edge = np.where(fz <= fx, a+(bb-a)*fx+(c-bb)*fz, a+(c-d)*fx+(d-a)*fz)
+        blend = np.clip(distance/config["transitionMetres"], 0, 1)
+        weight = 1-blend*blend*(3-2*blend)
+        heights = np.round(raw + weight*(edge-ground(cx, cz)), 5)
+        # Copy, never resample, the accepted city surface and authored gameplay pads.
+        heights[ir:ir+old["rows"], ic:ic+old["columns"]] = oh
     assert np.array_equal(heights[ir:ir+old["rows"], ic:ic+old["columns"]], oh)
     grid = {"formatVersion": 1, "origin": {"x": float(x0), "z": float(z0)},
             "spacing": step, "columns": len(xs), "rows": len(zs),
-            "bottom": float(np.floor(heights.min())-4), "heights": heights.ravel().tolist()}
+            "bottom": old["bottom"] if args.north else float(np.floor(heights.min())-4),
+            "heights": heights.ravel().tolist()}
     grid_bytes = (json.dumps(grid, separators=(",", ":"))+"\n").encode()
     dx, dz = np.diff(heights, axis=1)/step, np.diff(heights, axis=0)/step
     slopes = np.degrees(np.arctan(np.r_[np.hypot(dx[:-1],dz[:,1:]).ravel(),
@@ -169,8 +217,15 @@ def main():
         "attribution": ["GEDTM30 v1.2, OpenGeoHub, CC BY 4.0, https://zenodo.org/records/18887460",
                         "EGM2008, NGA / PROJ-data, https://cdn.proj.org/us_nga_README.txt",
                         "Preserved city: ArcticDEM Mosaic v4.1, PGC / University of Minnesota, Maxar imagery, CC BY 4.0, doi:10.7910/DVN/3VDC4W"]}
+    if args.north:
+        report["transition"]["method"] = "north-only/1: 100 m Gaussian, inland/river relief and S-45 bank; quintic blend from first old grade"
+        report["limitations"] = [
+            "The 20 m lattice interpolates GEDTM30 (~36 m here); not a local survey.",
+            "Existing expressive heights are copied exactly, not regenerated from the DEM.",
+        ]
+        report["attribution"] = report["attribution"][:2]
     for name, data in [("grid.json", grid_bytes), ("provenance.json", (json.dumps(report,indent=2)+"\n").encode())]:
-        path = AUTHORING / name
+        path = authoring / name
         if args.check:
             assert path.read_bytes() == data, f"Stale terrain expansion: {name}"
         else:
@@ -182,7 +237,7 @@ def main():
         ax.add_patch(Rectangle((west,north),east-west,south-north,fill=False,edgecolor="red"))
         ax.plot(0,0,"k+");ax.set(title=title,xlabel="X east, m",ylabel="Z south, m")
         fig.colorbar(im,ax=ax,shrink=.7)
-    fig.savefig(OUT/"height-preview.png",dpi=150)
+    fig.savefig(OUT/f"{prefix}height-preview.png",dpi=150)
     print(json.dumps({k:report[k] for k in ["grid","heightY","slopeDegrees","preservedNodes","changedPreservedNodes","maxTransitionCorrectionMetres","output"]},indent=2))
 
 

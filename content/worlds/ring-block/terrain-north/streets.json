@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "source": "OpenStreetMap via Overpass API",
+  "license": "ODbL 1.0, © OpenStreetMap contributors",
+  "osmTimestamp": "2026-12-22T14:04:36Z",
+  "snapshotSha256": "a6d3e8e279d339873646e7810544cb43a987ce3600093b1580447ba4281b7892",
+  "query": "[out:json][timeout:90];(way[highway~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|busway)(_link)?$\"](61.67101,50.78643,61.67662,50.85494);way(id:1234605407,118085170,1234605426,1234605504,1234605251););out geom;",
+  "strip": {
+    "west": -1500,
+    "east": 2000,
+    "north": -1350,
+    "south": -850
+  },
+  "previousGroundSha256": "a48d47e1f9946cf2db3cf771a1dcb95d0b4363bec4bbf6bab32bf25dca9ed5c9",
+  "groundSha256": "b00d716537c0e9571c07de6054fa8ff5176b24c7333bd3450627a613b44179d3",
+  "roadWidth": "max(width, lanes × 2.75) + 3 m; service 5 m, track 4 m, footway 1.8 m, steps 2 m, pedestrian 4 m",
+  "layers": {
+    "footway": {
+      "features": 1,
+      "polygons": 1,
+      "vertices": 18,
+      "dropped": 0
+    },
+    "service": {
+      "features": 4,
+      "polygons": 7,
+      "vertices": 162,
+      "dropped": 0
+    },
+    "road": {
+      "features": 79,
+      "polygons": 82,
+      "vertices": 1336,
+      "dropped": 0
+    }
+  }
+}

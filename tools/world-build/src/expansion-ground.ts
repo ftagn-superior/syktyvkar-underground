@@ -1,12 +1,12 @@
 /**
  * Основание новой территории ring-block из разового снимка OpenStreetMap.
  *
- *   pnpm world:ground:expansion -- --fetch   # скачать снимок Overpass в output/expansion-ground/
- *   pnpm world:ground:expansion              # пересчитать слои из сохранённого снимка
+ *   pnpm world:ground:expansion -- --north --fetch   # S-240: только улицы северной полосы
+ *   pnpm world:ground:expansion -- --north           # повторить из сохранённого снимка
  *
  * Пишет полигоны в обычный рецепт `ring-block-ground/source.json` и происхождение в
- * `content/worlds/ring-block/ground-expansion/provenance.json`. Сборка мира OSM не читает.
- * Полигоны строго вне старой области X −269…331, Z −745…131 (её ведут вручную) и внутри
+ * `terrain-north/streets.json` или `ground-expansion/provenance.json`. Сборка мира OSM не читает.
+ * Исторический режим без --north: вне старой области X −269…331, Z −745…131 и внутри
  * мира; при повторном запуске прежние сгенерированные полигоны заменяются. Каждый слой
  * режется по ячейкам 125 м: буфер линий, объединение и обрезка — через поле расстояний
  * (`ground-contour.ts`). Ширины улиц согласованы с расширенной старой областью
@@ -20,9 +20,20 @@ import { Field, fieldPolygons, rectDistance } from './ground-contour.js';
 import { OLD_MAX, OLD_MIN } from './widen-roads.js';
 
 const GROUND = 'content/buildings/ring-block/ring-block-ground/source.json';
-const TERRAIN_SOURCE = 'content/worlds/ring-block/terrain-expansion/source.json';
-const PROVENANCE = 'content/worlds/ring-block/ground-expansion/provenance.json';
-const CACHE = 'output/expansion-ground/osm.json';
+const NORTH = process.argv.includes('--north');
+const WORLD = 'content/worlds/ring-block';
+const TERRAIN_SOURCE = `${WORLD}/${NORTH ? 'terrain-north' : 'terrain-expansion'}/source.json`;
+const PROVENANCE = `${WORLD}/${NORTH ? 'terrain-north/streets' : 'ground-expansion/provenance'}.json`;
+const CACHE = NORTH ? 'output/expansion-ground/north.json' : 'output/expansion-ground/osm.json';
+const PREVIOUS_GROUND = 'a48d47e1f9946cf2db3cf771a1dcb95d0b4363bec4bbf6bab32bf25dca9ed5c9';
+// От Орджоникидзе до улицы Красных Партизан: проезды соединены пешеходной дорожкой.
+const APPROACH = [1234605407, 118085170, 1234605426, 1234605504, 1234605251];
+// Срезы полигонов (не число осей OSM): плитка может разделить одну дорогу на две.
+const NORTH_CUTS = new Map([
+  ['road', 15],
+  ['service', 3],
+  ['footway', 0],
+]);
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
 /** Сторона расчётной плитки, м (ячейка публикации). Дробление мельче (25 м) проверено 14.11: больше поверхностей и байтов, сборка медленнее. */
 const TILE = Number(process.env.SU_GROUND_TILE ?? 125);
@@ -251,9 +262,49 @@ const isGenerated = (polygon: Point2[][]) =>
       z > OLD_MAX[1] + 1e-6,
   );
 
+// У старых плиток упрощённые срезы могут быть наклонены на 1–2 см.
+// Берём оба конца среза целиком, не двигая ни одной старой вершины.
+// Внешние кольца ориентированы одинаково: южный срез идёт справа налево.
+function joinNorthEdges(layer: GroundLayer, added: number, seam: number) {
+  const edges: [Point2, Point2][] = [];
+  for (const [ring] of layer.polygons.slice(0, -added)) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i],
+        b = ring[(i + 1) % ring.length];
+      if (a[1] <= seam + 0.02 && b[1] <= seam + 0.02 && b[0] - a[0] > 1) edges.push([a, b]);
+    }
+  }
+  let joined = 0;
+  for (const [ring] of layer.polygons.slice(-added)) {
+    for (let i = 0; i < ring.length; i++) {
+      const j = (i + 1) % ring.length,
+        right = ring[i],
+        left = ring[j];
+      if (right[1] < seam - 0.05 || left[1] < seam - 0.05 || right[0] - left[0] <= 1) continue;
+      const matches = edges.filter(
+        ([a, b]) => Math.abs(a[0] - left[0]) <= 2 && Math.abs(b[0] - right[0]) <= 2,
+      );
+      if (matches.length !== 1)
+        throw new Error(`Неоднозначный стык ${layer.id}: ${left} — ${right}`);
+      [ring[j], ring[i]] = matches[0];
+      joined++;
+    }
+  }
+  return joined;
+}
+
 async function main() {
   const terrain = JSON.parse(await readFile(TERRAIN_SOURCE, 'utf8'));
-  const { west, east, north, south } = terrain.worldBoundsXZ as Record<string, number>;
+  const { west, east, north } = terrain.worldBoundsXZ as Record<string, number>;
+  const south: number = NORTH ? terrain.previousNorth : terrain.worldBoundsXZ.south;
+  const original = await readFile(GROUND);
+  const recipe = JSON.parse(original.toString()) as GroundRecipe;
+  if (!NORTH && recipe.min[1] < RECIPE_MIN[1])
+    throw new Error(
+      'Основание расширено к северу. Исторический импорт запрещён; используйте --north.',
+    );
+  if (NORTH && (south - north !== 500 || TILE !== 125))
+    throw new Error('Для северной полосы нужны четыре ряда по 125 м');
   const origin = terrain.originWgs84 as { lon: number; lat: number };
   const mpd = terrain.metresPerDegree as { lon: number; lat: number };
   const query = (() => {
@@ -262,6 +313,11 @@ async function main() {
       w = origin.lon + (west - FETCH_MARGIN) / mpd.lon,
       e = origin.lon + (east + FETCH_MARGIN) / mpd.lon;
     const b = [s, w, n, e].map((v) => v.toFixed(5)).join(',');
+    if (NORTH)
+      return (
+        `[out:json][timeout:90];(way[highway~"^(${Object.keys(CAR_LANES).join('|')})(_link)?$"](${b});` +
+        `way(id:${APPROACH.join(',')}););out geom;`
+      );
     return (
       `[out:json][timeout:120];(way[highway](${b});way[landuse](${b});way[leisure](${b});way[natural](${b});` +
       `way[amenity=parking](${b});way[waterway](${b});way["area:highway"](${b});` +
@@ -273,7 +329,7 @@ async function main() {
       method: 'POST',
       headers: {
         'content-type': 'application/x-www-form-urlencoded',
-        'user-agent': 'su-world-build',
+        'user-agent': 'Syktyvkar-Underground-map-authoring/1.0 (S-240; https://meta.ftagn.xyz)',
       },
       body: new URLSearchParams({ data: query }),
     });
@@ -286,20 +342,46 @@ async function main() {
   });
   const snapshot = JSON.parse(bytes.toString()) as {
     osm3s?: { timestamp_osm_base?: string };
+    remark?: string;
     elements: OsmElement[];
   };
+  if (snapshot.remark || !snapshot.elements.length)
+    throw new Error(snapshot.remark ?? 'Empty Overpass snapshot');
+  if (NORTH && !APPROACH.every((id) => snapshot.elements.some((e) => e.id === id && e.geometry)))
+    throw new Error('В снимке отсутствует часть подхода к улице 28-й Невельской Дивизии');
   const toGame = (g: OsmGeometry): Point2 => [
     (g.lon - origin.lon) * mpd.lon,
     -(g.lat - origin.lat) * mpd.lat,
   ];
   const all = features(snapshot.elements, toGame);
 
-  const recipe = JSON.parse(await readFile(GROUND, 'utf8')) as GroundRecipe;
-  if (!recipe.layers.some((l) => l.id === 'water')) recipe.layers.unshift(structuredClone(WATER));
-  for (const layer of recipe.layers)
-    layer.polygons = layer.polygons.filter((p) => !isGenerated(p as Point2[][]));
-  recipe.min = RECIPE_MIN;
-  recipe.max = RECIPE_MAX;
+  if (NORTH) {
+    // Только точный результат предыдущего запуска можно отделить от старой карты.
+    // Не удаляем авторские правки, разметку и другие слои вне исторического центра.
+    if (recipe.min[1] !== RECIPE_MIN[1]) {
+      const prior = JSON.parse(await readFile(PROVENANCE, 'utf8'));
+      if (createHash('sha256').update(original).digest('hex') !== prior.groundSha256)
+        throw new Error('Основание изменилось после импорта северной полосы');
+      for (const layer of recipe.layers) {
+        const added = prior.layers[layer.id]?.polygons;
+        if (added) layer.polygons.splice(-added);
+      }
+      recipe.min = RECIPE_MIN;
+    }
+    if (
+      createHash('sha256')
+        .update(JSON.stringify(recipe) + '\n')
+        .digest('hex') !== PREVIOUS_GROUND
+    )
+      throw new Error('Ожидалось неизменное основание до S-240');
+    recipe.min = [RECIPE_MIN[0], RECIPE_MIN[1] - (south - north)];
+  } else {
+    if (!recipe.layers.some((l) => l.id === 'water')) recipe.layers.unshift(structuredClone(WATER));
+    for (const layer of recipe.layers)
+      layer.polygons = layer.polygons.filter((p) => !isGenerated(p as Point2[][]));
+    recipe.min = RECIPE_MIN;
+    recipe.max = RECIPE_MAX;
+  }
 
   const counts: Record<
     string,
@@ -307,6 +389,7 @@ async function main() {
   > = {};
   const outside = (x: number, z: number) => -rectDistance(x, z, OLD_MIN, OLD_MAX);
   for (const [id, settings] of Object.entries(LAYERS)) {
+    if (NORTH && !NORTH_CUTS.has(id)) continue;
     const layer = recipe.layers.find((l) => l.id === id);
     if (!layer) throw new Error(`Ground layer ${id} is missing`);
     const own = all.filter((f) => f.layer === id);
@@ -342,7 +425,7 @@ async function main() {
           if (f.line) field.polyline(f.line, f.r!);
           else field.polygon(f.rings!);
         }
-        field.intersect(outside);
+        if (!NORTH) field.intersect(outside);
         const result = fieldPolygons(field, settings);
         for (const polygon of result.polygons) {
           layer.polygons.push(polygon);
@@ -351,11 +434,18 @@ async function main() {
         }
         count.dropped += result.dropped;
       }
+    if (NORTH) {
+      if (count.dropped || !count.polygons) throw new Error(`Incomplete northern layer: ${id}`);
+      const joined = joinNorthEdges(layer, count.polygons, south);
+      if (joined !== NORTH_CUTS.get(id)) throw new Error(`Изменились стыки слоя ${id}: ${joined}`);
+      console.log(`${id}: ${joined} стыков`);
+    }
     console.log(
       `${id}: ${count.features} features → ${count.polygons} polygons, ${count.vertices} vertices, dropped ${count.dropped}`,
     );
   }
-  await writeFile(GROUND, JSON.stringify(recipe));
+  const output = JSON.stringify(recipe) + (NORTH ? '\n' : '');
+  await writeFile(GROUND, output);
   await mkdir('content/worlds/ring-block/ground-expansion', { recursive: true });
   await writeFile(
     PROVENANCE,
@@ -367,7 +457,13 @@ async function main() {
         osmTimestamp: snapshot.osm3s?.timestamp_osm_base,
         snapshotSha256: createHash('sha256').update(bytes).digest('hex'),
         query,
-        excludedRectangle: { min: OLD_MIN, max: OLD_MAX },
+        ...(NORTH
+          ? {
+              strip: { west, east, north, south },
+              previousGroundSha256: PREVIOUS_GROUND,
+              groundSha256: createHash('sha256').update(output).digest('hex'),
+            }
+          : { excludedRectangle: { min: OLD_MIN, max: OLD_MAX } }),
         roadWidth: `max(width, lanes × ${LANE_WIDTH}) + ${ROAD_EXTRA} m; service 5 m, track 4 m, footway 1.8 m, steps 2 m, pedestrian 4 m`,
         layers: counts,
       },

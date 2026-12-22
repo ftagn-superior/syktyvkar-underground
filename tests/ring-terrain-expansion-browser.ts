@@ -28,11 +28,13 @@ document.body.style.cssText='margin:0;overflow:hidden;background:#101820';
 const canvas=document.createElement('canvas');canvas.style.cssText='display:block;width:100vw;height:100vh';
 document.body.append(canvas);
 const labels=document.createElement('div');document.body.append(labels);
-const view=new WorldView(canvas,labels,header,'standard');view.setTimeOfDay(12);
+const view=new WorldView(canvas,labels,header,'economy');view.setTimeOfDay(12);
+view.setWeatherOverride({clouds:false,precipitation:'none',fog:false});
 const stream=new CellStreamer(manifest,resources,world,view);
 let stopped=false, frames=[];
 view.onFrame((now,delta)=>{
   if(stopped)return;
+  view.update([],undefined,delta);
   const area=view.graphicalArea();stream.setVisualArea(area.center,area.drawRadius);stream.pump();
   view.setStreamingRadius(stream.graphicsReadyRadius(area.center,area.drawRadius));frames.push(delta*1000);
 });
@@ -40,19 +42,23 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function focus(x,z){
   const y=sampleTerrain(grid,x,z).height;
   view.target.set(x,y,z);view.scene.activeCamera.setTarget(view.target,false,false,true);
-  stream.setArea({x,y,z});await delay(250);
+  stream.setPreparationArea({x,y,z});await delay(250);
   const started=performance.now();
   while(!stream.criticalReady||!stream.backgroundReady){
-    if(stream.backgroundProblem)throw new Error(stream.backgroundProblem);
+    if(stream.problem||stream.backgroundProblem)throw new Error(stream.problem||stream.backgroundProblem);
     if(performance.now()-started>120000)throw new Error('Terrain streaming timeout');
     await delay(50);
   }
   const hit=world.surfaceRay({x,y:y+3,z},{x,y:y-3,z});
-  // Inside the old city a ray may hit a building/podium above the bare terrain.
-  if((x < -269 || x > 331 || z < -745 || z > 131) && (!hit||Math.abs(hit.point.y-y)>.02))
+  // Only the open street controls on the new strip must hit bare ground.
+  if(z<=-850 && (!hit||Math.abs(hit.point.y-y)>.02))
     throw new Error('Streamed terrain is missing at '+x+','+z);
   frames=[];await delay(3000);
   const d=stream.diagnostics();
+  if (d.error || d.cleanupErrors || !d.criticalReady || !d.backgroundReady ||
+      !d.graphicsRequired.every(id=>d.graphicsActive.includes(id)) ||
+      d.groups.some(g=>g.error || (g.wanted && g.current!==g.wanted)))
+    throw new Error('Incomplete streamed scene at '+x+','+z);
   return {focus:{x,y,z},hit,rendering:view.renderingDiagnostics(),
     graphicsCells:d.graphicsActive.length,physics:world.staticDiagnostics(),
     frames:frames.length,frameMaxMs:Math.max(...frames),backgroundReady:stream.backgroundReady};
@@ -65,7 +71,15 @@ const server = await createServer({
   configFile: false,
   logLevel: 'error',
   cacheDir: join(output, 'vite-cache'),
-  server: { host: '127.0.0.1', port: 0 },
+  server: { host: '127.0.0.1', port: 0, watch: null, hmr: false },
+  optimizeDeps: {
+    entries: [
+      'apps/client/src/rendering/world-view.ts',
+      'apps/client/src/streaming/cells.ts',
+      'apps/client/src/streaming/resources.ts',
+      'packages/simulation/src/physics-world.ts',
+    ],
+  },
   plugins: [
     {
       name: 'terrain-expansion-preview',
@@ -76,7 +90,7 @@ const server = await createServer({
             if (path === '/terrain-preview') {
               res.setHeader('content-type', 'text/html');
               res.end(
-                '<!doctype html><title>Expanded ring terrain</title><script type="module" src="/terrain-preview.js"></script>',
+                '<!doctype html><title>Expanded ring terrain</title><link rel="icon" href="data:,"><script type="module" src="/terrain-preview.js"></script>',
               );
             } else if (path === '/terrain-preview.js') {
               res.setHeader('content-type', 'text/javascript');
@@ -104,12 +118,12 @@ const server = await createServer({
 });
 await server.listen();
 console.log('Local terrain preview server ready');
-const browser = await launchTestBrowser({ renderer: 'default', channel: 'chromium' });
+const browser = await launchTestBrowser();
 const errors: string[] = [];
 const samples = [];
 try {
   const page = await browser.newPage({
-    viewport: { width: 1920, height: 1080 },
+    viewport: { width: 960, height: 540 },
     deviceScaleFactor: 1,
   });
   page.on('pageerror', (e) => {
@@ -119,19 +133,24 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') console.error(m.text());
   });
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(`HTTP ${r.status()}: ${r.url()}`);
+  });
   console.log('Chromium preview ready');
   await page.goto(server.resolvedUrls!.local[0] + 'terrain-preview');
   await page.waitForFunction(() => !!(window as any).__EXPANSION__, undefined, { timeout: 180000 });
-  // Exercise the ordinary UI zoom range, including broad views of the blank extension.
-  await page.mouse.move(960, 540);
-  await page.mouse.wheel(0, Math.log(8) * 1000);
+  await page.mouse.move(480, 270);
+  await page.mouse.wheel(0, Math.log(3) * 1000);
   for (const [name, x, z] of [
     ['ring', 0, 0],
-    ['west', -1000, 0],
-    ['join', 331, 0],
-    ['east', 1450, 0],
-    ['north', 0, -800],
-    ['south', 0, 600],
+    ['elevatornaya', -887.46, -850],
+    ['join', -422.68, -850],
+    ['oktyabrsky', -295, -975],
+    ['nevelskoy', -397.92, -1232.77],
+    ['north', 206.9, -1345],
+    ['pervomayskaya', 503.4, -850],
+    ['river', 1990, -1325],
+    ['return', -422.68, -850],
   ] as const) {
     const result = await page.evaluate(
       ([x, z]) => (window as any).__EXPANSION__.focus(x, z),
@@ -142,6 +161,8 @@ try {
     console.log(JSON.stringify({ name, focus: result.focus, graphicsCells: result.graphicsCells }));
   }
   const remaining = await page.evaluate(() => (window as any).__EXPANSION__.dispose());
+  assert.equal(remaining.references, 0);
+  assert.equal(remaining.bodies, 0);
   assert.deepEqual(errors, []);
   await writeFile(
     join(output, 'result.json'),

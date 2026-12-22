@@ -1,0 +1,106 @@
+{
+  "formatVersion": 1,
+  "worldBoundsXZ": {
+    "west": -1500,
+    "east": 2000,
+    "north": -1350,
+    "south": 850
+  },
+  "areaSquareMetres": 7700000,
+  "sourceConfigSha256": "b30284c550b7f9ed54fe7d6c8448444e55b6e9c5d0988efb8dce2967c54982a5",
+  "preservedGridSha256": "b8fd55c33b26c4067e312f822e953d91c1e96938b012207993c48d8448087b50",
+  "sources": {
+    "ground": {
+      "url": "https://s3.opengeohub.org/global/dtm/v1.2/gedtm_rf_m_30m_s_20060101_20151231_go_epsg.3857.3855_v1.2.tif",
+      "sha256": "5d05a376a4d20d5cba2b17662edc5b50c934e74bb61916576ffc9f2cb0e2e39c",
+      "bytes": 53270,
+      "crs": "EPSG:3857",
+      "resolution": [
+        76.66088349578423,
+        76.66176679267538
+      ],
+      "shape": [
+        83,
+        118
+      ],
+      "scale": 1.0,
+      "offset": 0.0
+    },
+    "geoid": {
+      "url": "https://cdn.proj.org/us_nga_egm08_25.tif",
+      "sha256": "cb28d2603da7f74392902a1d766ae9f0f63ba91c67a831875ca3717ffbaf7a80",
+      "bytes": 1520,
+      "crs": "EPSG:4979",
+      "resolution": [
+        0.041666666666666664,
+        0.041666666666666664
+      ],
+      "shape": [
+        5,
+        7
+      ],
+      "scale": 1.0,
+      "offset": 0.0
+    }
+  },
+  "heightFormula": "Y = H_GEDTM_EGM2008 + N_EGM2008 - 124",
+  "sourceInterpolation": "bilinear; no invented fine-scale terrain detail",
+  "transition": {
+    "metres": 200,
+    "method": "north-only/1: 100 m Gaussian, inland/river relief and S-45 bank; quintic blend from first old grade"
+  },
+  "preservedNodes": 15399,
+  "changedPreservedNodes": 0,
+  "grid": {
+    "formatVersion": 1,
+    "origin": {
+      "x": -1501.0,
+      "z": -1353.0
+    },
+    "spacing": 20,
+    "columns": 177,
+    "rows": 112,
+    "bottom": -50
+  },
+  "heightY": {
+    "min": -48.6132,
+    "p05": -38.600315,
+    "median": 0.0701,
+    "p95": 9.526850499999993,
+    "max": 13.0656
+  },
+  "slopeDegrees": {
+    "min": 0.0011811827540056156,
+    "p05": 0.0400588793669104,
+    "median": 0.802034157420171,
+    "p95": 3.5734920532262775,
+    "max": 6.650367674013779
+  },
+  "sourceHeightY": {
+    "min": -44.78138386611059,
+    "p05": -33.98753883214858,
+    "median": 4.586068080531234,
+    "p95": 15.638786029670756,
+    "max": 21.841156957695972
+  },
+  "geoidMetres": {
+    "min": 4.9222373824265055,
+    "p05": 4.945621005246915,
+    "median": 5.0127726984750005,
+    "p95": 5.078981992126108,
+    "max": 5.100826412173117
+  },
+  "maxTransitionCorrectionMetres": 18.9264699430705,
+  "output": {
+    "file": "grid.json",
+    "sha256": "19e248b6dc159edaeca77d4f5084a83345391cf085bef9309155d888dfaffc44"
+  },
+  "limitations": [
+    "The 20 m lattice interpolates GEDTM30 (~36 m here); not a local survey.",
+    "Existing expressive heights are copied exactly, not regenerated from the DEM."
+  ],
+  "attribution": [
+    "GEDTM30 v1.2, OpenGeoHub, CC BY 4.0, https://zenodo.org/records/18887460",
+    "EGM2008, NGA / PROJ-data, https://cdn.proj.org/us_nga_README.txt"
+  ]
+}

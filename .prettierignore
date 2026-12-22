@@ -9,3 +9,7 @@ content/worlds/ring-block/bus-network/network.json
 content/worlds/ring-block/bus-network/map.json
 # Generated terrain bytes are pinned by SHA-256 in terrain-release.json.
 content/worlds/ring-block/terrain-expressive/grid.*.json
+content/worlds/ring-block/terrain-north/grid.json
+# Byte-exact generator outputs checked by --north --check and the street snapshot.
+content/worlds/ring-block/terrain-north/provenance.json
+content/buildings/ring-block/ring-block-ground/source.json

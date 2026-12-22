@@ -8,7 +8,11 @@
 Данные © участники OpenStreetMap, лицензия [ODbL 1.0](https://opendatacommons.org/licenses/odbl/).
 Запрос, время снимка, SHA-256 и счётчики по слоям — в `provenance.json`.
 
-## Пересчёт
+## Пересчёт на исторической ревизии
+
+После [S-240](../terrain-north/README.md) для северной полосы используйте
+`pnpm world:ground:expansion -- --north`. На расширенном основании режим ниже
+отклоняется, чтобы сохранить последующие ручные правки и разметку.
 
 ```sh
 pnpm world:ground:expansion -- --fetch   # новый снимок Overpass → output/expansion-ground/osm.json

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1525183505",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 58А",
+    "description": "Двухэтажное дворовое здание со светло-серой оштукатуренной верхней частью (видно из-за гаражей на SW.2) и плоской кровлей с парапетом. Большинство фасадов закрыты гаражами, забором, листвой или без панорам.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "plaster"]
+  }
+}

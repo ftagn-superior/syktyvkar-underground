@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708095830",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 46/2",
+    "description": "Одноэтажное красно-кирпичное дворовое здание со светло-серым парапетом по верху стен. Северо-запад и юго-запад закрыты листвой, северо-восток без панорамы.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "brick"]
+  }
+}

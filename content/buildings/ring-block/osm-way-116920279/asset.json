@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-116920279",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 70",
+    "description": "Девятиэтажный жилой дом из светлого кирпича с двумя колоннами остеклённых лоджий и входом на северо-западном фасаде, тёмным верхом и парапетом. Юго-западный фасад не подтверждён.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-9", "brick", "house"]
+  }
+}

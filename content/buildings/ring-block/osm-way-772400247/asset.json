@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-772400247",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 20/1",
+    "description": "Одноэтажная дворовая постройка (не подтверждено: на кадре SE 2021-07 за воротами просматривается только открытый двор, северо-запад без панорам). Нейтральная светлая коробка.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1"]
+  }
+}

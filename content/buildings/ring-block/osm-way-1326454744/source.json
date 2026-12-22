@@ -1,0 +1,106 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-7.1, 0.3],
+    [4.16, -5.72],
+    [7.1, -0.3],
+    [-4.18, 5.72]
+  ],
+  "socle": 0.72,
+  "height": 6.2,
+  "floors": 2,
+  "windows": true,
+  "windowGlow": "none",
+  "wallColor": "#bdbab0",
+  "roofColor": "#58595c",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowLayout": {
+    "spacing": 3.4,
+    "width": 1.1,
+    "height": 1.35,
+    "sill": 0.9,
+    "frameColor": "#e6e4de",
+    "overrides": [
+      {
+        "facing": ["SE"],
+        "spacing": 2.9,
+        "width": 1,
+        "margin": 0.5
+      }
+    ]
+  },
+  "merge": true,
+  "details": {
+    "plinth": {
+      "height": 0.4,
+      "color": "#8c867e"
+    }
+  },
+  "sections": [
+    {
+      "id": "base",
+      "outline": [
+        [-7.1, 0.3],
+        [4.16, -5.72],
+        [7.1, -0.3],
+        [-4.18, 5.72]
+      ],
+      "height": 3.1,
+      "floors": 1,
+      "windows": false
+    },
+    {
+      "id": "upper",
+      "outline": [
+        [-7.1, 0.3],
+        [4.16, -5.72],
+        [7.1, -0.3],
+        [-4.18, 5.72]
+      ],
+      "elevation": 3.1,
+      "height": 6.2,
+      "floors": 1,
+      "details": {
+        "parapet": {
+          "height": 0.25,
+          "copingColor": "#4a4846"
+        },
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0.8265,
+            "to": 0.9235,
+            "bottom": 3.9,
+            "top": 5.48,
+            "color": "#a4604a"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.5765,
+            "to": 0.6735,
+            "bottom": 3.9,
+            "top": 5.48,
+            "color": "#a4604a"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.3265,
+            "to": 0.4235,
+            "bottom": 3.9,
+            "top": 5.48,
+            "color": "#a4604a"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.0765,
+            "to": 0.1735,
+            "bottom": 3.9,
+            "top": 5.48,
+            "color": "#a4604a"
+          }
+        ]
+      }
+    }
+  ]
+}

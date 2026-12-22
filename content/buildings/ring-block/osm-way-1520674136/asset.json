@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1520674136",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Советская, 71",
+    "description": "Одноэтажная постройка из жёлто-коричневого кирпича с дверью под козырьком на юго-западной стороне и плоской кровлей. Лестница к входу не показана; окна и остальные фасады не подтверждены.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "brick"]
+  }
+}

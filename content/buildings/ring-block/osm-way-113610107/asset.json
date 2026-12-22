@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-113610107",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Пушкина, 7/2",
+    "description": "Пятиэтажный жилой дом из светлой плитки с терракотовыми вертикалями, остеклёнными лоджиями и входом на юго-западном фасаде, дверью в северо-западном торце и скатной крышей (фронтоны упрощены до вальмы). Дальняя часть северо-восточного фасада не подтверждена.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-5", "hipped-roof", "tile", "house"]
+  }
+}

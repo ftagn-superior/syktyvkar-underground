@@ -1,0 +1,319 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [11.68, -5.67],
+    [9.28, -2.92],
+    [13.63, 1.02],
+    [0.15, 15.7],
+    [-13.63, 3.23],
+    [-4.04, -7.21],
+    [-5.92, -8.82],
+    [0.34, -15.71]
+  ],
+  "socle": 1.25,
+  "height": 6.6,
+  "floors": 2,
+  "windows": true,
+  "windowGlow": "office",
+  "wallColor": "#dbd4c3",
+  "roofColor": "#9ea3a6",
+  "windowColor": "#29343c",
+  "wallMaterial": "panel",
+  "windowLayout": {
+    "spacing": 4.2,
+    "width": 2.1,
+    "height": 1.6,
+    "sill": 0.9,
+    "frameColor": "#e8e6e0",
+    "overrides": [
+      {
+        "facing": ["SW"],
+        "none": true
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.35,
+      "color": "#84817a"
+    },
+    "porch": {
+      "facing": "NW",
+      "at": 0.8,
+      "width": 2.5,
+      "depth": 1.5,
+      "height": 3,
+      "wallColor": "#dbd4c3",
+      "roofColor": "#8c3b3d",
+      "doorColor": "#dedad4"
+    },
+    "paint": [
+      {
+        "facing": ["NW"],
+        "from": 0,
+        "to": 1,
+        "bottom": 2.75,
+        "top": 3.55,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0,
+        "to": 0.09,
+        "bottom": 0.35,
+        "top": 6.6,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.31,
+        "to": 0.4,
+        "bottom": 0.35,
+        "top": 6.6,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.61,
+        "to": 0.7,
+        "bottom": 0.35,
+        "top": 6.6,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.91,
+        "to": 1,
+        "bottom": 0.35,
+        "top": 6.6,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.0,
+        "to": 0.125,
+        "bottom": 0.35,
+        "top": 1.392,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.0,
+        "to": 0.125,
+        "bottom": 2.433,
+        "top": 3.475,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.0,
+        "to": 0.125,
+        "bottom": 4.517,
+        "top": 5.558,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.125,
+        "to": 0.25,
+        "bottom": 1.392,
+        "top": 2.433,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.125,
+        "to": 0.25,
+        "bottom": 3.475,
+        "top": 4.517,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.125,
+        "to": 0.25,
+        "bottom": 5.558,
+        "top": 6.6,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.25,
+        "to": 0.375,
+        "bottom": 0.35,
+        "top": 1.392,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.25,
+        "to": 0.375,
+        "bottom": 2.433,
+        "top": 3.475,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.25,
+        "to": 0.375,
+        "bottom": 4.517,
+        "top": 5.558,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.375,
+        "to": 0.5,
+        "bottom": 1.392,
+        "top": 2.433,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.375,
+        "to": 0.5,
+        "bottom": 3.475,
+        "top": 4.517,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.375,
+        "to": 0.5,
+        "bottom": 5.558,
+        "top": 6.6,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.5,
+        "to": 0.625,
+        "bottom": 0.35,
+        "top": 1.392,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.5,
+        "to": 0.625,
+        "bottom": 2.433,
+        "top": 3.475,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.5,
+        "to": 0.625,
+        "bottom": 4.517,
+        "top": 5.558,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.625,
+        "to": 0.75,
+        "bottom": 1.392,
+        "top": 2.433,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.625,
+        "to": 0.75,
+        "bottom": 3.475,
+        "top": 4.517,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.625,
+        "to": 0.75,
+        "bottom": 5.558,
+        "top": 6.6,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.75,
+        "to": 0.875,
+        "bottom": 0.35,
+        "top": 1.392,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.75,
+        "to": 0.875,
+        "bottom": 2.433,
+        "top": 3.475,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.75,
+        "to": 0.875,
+        "bottom": 4.517,
+        "top": 5.558,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.875,
+        "to": 1.0,
+        "bottom": 1.392,
+        "top": 2.433,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.875,
+        "to": 1.0,
+        "bottom": 3.475,
+        "top": 4.517,
+        "color": "#988f64"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.875,
+        "to": 1.0,
+        "bottom": 5.558,
+        "top": 6.6,
+        "color": "#988f64"
+      }
+    ]
+  },
+  "merge": true,
+  "sections": [
+    {
+      "id": "body",
+      "outline": [
+        [11.68, -5.67],
+        [9.28, -2.92],
+        [13.63, 1.02],
+        [0.15, 15.7],
+        [-13.63, 3.23],
+        [-4.04, -7.21],
+        [-5.92, -8.82],
+        [0.34, -15.71]
+      ]
+    },
+    {
+      "id": "roof",
+      "outline": [
+        [-13.06, 3.29],
+        [-0.15, -10.98],
+        [13.07, 0.98],
+        [0.16, 15.25]
+      ],
+      "elevation": 4.6,
+      "floors": 1,
+      "windows": false,
+      "details": {
+        "hippedRoof": {
+          "height": 2.2,
+          "color": "#b4b8bb"
+        }
+      }
+    }
+  ]
+}

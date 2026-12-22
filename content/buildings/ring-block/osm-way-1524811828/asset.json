@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1524811828",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 45",
+    "description": "Административное кирпичное здание: колоннада первого этажа, три песочных кирпичных этажа с лоджиями по центру, ленточное остекление пятого этажа и красная мансарда с окнами; главный вход со стороны ул. Кирова.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-6", "office"]
+  }
+}

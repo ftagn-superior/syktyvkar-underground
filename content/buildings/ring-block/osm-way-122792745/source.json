@@ -1,0 +1,233 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-6.51, -6.66],
+    [8.22, -4.42],
+    [6.51, 6.65],
+    [-8.22, 4.4]
+  ],
+  "socle": 0.65,
+  "height": 3.4,
+  "floors": 1,
+  "windows": true,
+  "wallColor": "#eae0ba",
+  "roofColor": "#2e6b3e",
+  "windowColor": "#263038",
+  "wallMaterial": "plaster",
+  "windowGlow": "office",
+  "windowLayout": {
+    "spacing": 3.4,
+    "width": 1.4,
+    "height": 1.35,
+    "sill": 0.9,
+    "margin": 1.4,
+    "frameColor": "#f0eee8",
+    "overrides": [
+      {
+        "facing": ["S", "W"],
+        "spacing": 4.5,
+        "margin": 2
+      },
+      {
+        "facing": ["N"],
+        "none": true
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.45,
+      "color": "#595856"
+    },
+    "hippedRoof": {
+      "height": 2.3,
+      "color": "#2e6b3e"
+    },
+    "porch": {
+      "facing": "N",
+      "at": 0.78,
+      "width": 2.8,
+      "depth": 1.3,
+      "height": 2.2,
+      "wallColor": "#f0eee8",
+      "roofColor": "#2e6b3e",
+      "doorColor": "#d9dfe3"
+    },
+    "wallText": [
+      {
+        "facing": "N",
+        "at": 0.19,
+        "text": "СЕРВИС ЦЕНТР",
+        "fromTop": 0.11,
+        "height": 0.36,
+        "width": 3.8,
+        "color": "#ffffff"
+      },
+      {
+        "facing": "N",
+        "at": 0.79,
+        "text": "АККУМУЛЯТОРЫ",
+        "fromTop": 0.11,
+        "height": 0.36,
+        "width": 3.8,
+        "color": "#ffffff"
+      }
+    ],
+    "paint": [
+      {
+        "facing": ["N"],
+        "from": 0.04,
+        "to": 0.11,
+        "bottom": 0.9,
+        "top": 2.45,
+        "color": "#f0eee8"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.046,
+        "to": 0.104,
+        "bottom": 1.0,
+        "top": 2.35,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.28,
+        "to": 0.37,
+        "bottom": 0.9,
+        "top": 2.45,
+        "color": "#f0eee8"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.286,
+        "to": 0.364,
+        "bottom": 1.0,
+        "top": 2.35,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.61,
+        "to": 0.69,
+        "bottom": 0.9,
+        "top": 2.45,
+        "color": "#f0eee8"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.616,
+        "to": 0.684,
+        "bottom": 1.0,
+        "top": 2.35,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.87,
+        "to": 0.95,
+        "bottom": 0.9,
+        "top": 2.45,
+        "color": "#f0eee8"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.876,
+        "to": 0.944,
+        "bottom": 1.0,
+        "top": 2.35,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.408,
+        "to": 0.448,
+        "bottom": 0.75,
+        "top": 1.5,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.408,
+        "to": 0.448,
+        "bottom": 1.6,
+        "top": 2.35,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.408,
+        "to": 0.448,
+        "bottom": 2.45,
+        "top": 3.2,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.455,
+        "to": 0.495,
+        "bottom": 0.75,
+        "top": 1.5,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.455,
+        "to": 0.495,
+        "bottom": 1.6,
+        "top": 2.35,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.455,
+        "to": 0.495,
+        "bottom": 2.45,
+        "top": 3.2,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.502,
+        "to": 0.542,
+        "bottom": 0.75,
+        "top": 1.5,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.502,
+        "to": 0.542,
+        "bottom": 1.6,
+        "top": 2.35,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.502,
+        "to": 0.542,
+        "bottom": 2.45,
+        "top": 3.2,
+        "color": "#2e4152"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.05,
+        "to": 0.33,
+        "bottom": 2.85,
+        "top": 3.35,
+        "color": "#1d4e89"
+      },
+      {
+        "facing": ["N"],
+        "from": 0.65,
+        "to": 0.93,
+        "bottom": 2.85,
+        "top": 3.35,
+        "color": "#1d4e89"
+      }
+    ]
+  },
+  "doors": [[5.57, -4.82]],
+  "merge": true
+}

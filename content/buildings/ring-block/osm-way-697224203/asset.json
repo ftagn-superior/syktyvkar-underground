@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-697224203",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 74",
+    "description": "Тёмный бревенчатый жилой дом с высоким этажом над полуподвалом, белыми оконными рамами и серебристо-серой металлической крышей с двумя кирпичными трубами.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "hipped-roof", "house"]
+  }
+}

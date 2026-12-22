@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1525084192",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Одноэтажное строение у ул. Кирова, 66А",
+    "description": "Одноэтажное здание без окон с серыми панельными стенами вдоль ул. Кирова у дома 66А; дворовые фасады не подтверждены из-за отсутствия панорам.",
+    "category": "buildings",
+    "tags": ["building", "floors-1"]
+  }
+}

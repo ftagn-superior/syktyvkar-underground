@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1523465330",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Одноэтажное строение у ул. Кирова, 68",
+    "description": "Одноэтажный павильон со светло-серой кровлей за глухим забором между домами 68 и 70 по ул. Кирова; стены и западный фасад не подтверждены.",
+    "category": "buildings",
+    "tags": ["building", "floors-1"]
+  }
+}

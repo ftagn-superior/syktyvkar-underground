@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1524877592",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 66А",
+    "description": "Трёхэтажный комплекс со светлым плиточным уличным фасадом с центральной кирпичной вставкой на северо-востоке и краснокирпичными боковыми и дворовыми корпусами.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-3", "office"]
+  }
+}

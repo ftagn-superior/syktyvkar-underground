@@ -8,7 +8,7 @@
   ],
   "socle": 1.32,
   "floors": 1,
-  "height": 3.8,
+  "height": 4.9,
   "windows": false,
   "wallColor": "#cbc7bc",
   "roofColor": "#666769",
@@ -27,20 +27,37 @@
     "paint": [
       {
         "facing": ["SE"],
-        "from": 0.55,
-        "to": 1,
+        "from": 0.72,
+        "to": 0.87,
         "bottom": 0.4,
-        "top": 3.8,
-        "color": "#b98886"
+        "top": 2.7,
+        "color": "#6d7275"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.72,
+        "to": 0.87,
+        "bottom": 3,
+        "top": 3.6,
+        "color": "#5a5e5f"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.09,
+        "to": 0.16,
+        "bottom": 2.6,
+        "top": 3.6,
+        "color": "#6a625c"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0.24,
+        "to": 0.48,
+        "bottom": 0.5,
+        "top": 1.3,
+        "color": "#5a5e5f"
       }
-    ],
-    "garageDoors": {
-      "facing": ["NE"],
-      "width": 2.2,
-      "height": 2.4,
-      "every": 5,
-      "colors": ["#696d6b"]
-    }
+    ]
   },
   "merge": true
 }

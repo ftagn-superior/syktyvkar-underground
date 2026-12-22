@@ -10,20 +10,30 @@
   "floors": 1,
   "height": 3.1,
   "windows": false,
-  "wallColor": "#c98c53",
-  "roofColor": "#6b433f",
+  "wallColor": "#3f5f58",
+  "roofColor": "#7c848b",
   "windowColor": "#29343c",
-  "wallMaterial": "plaster",
+  "wallMaterial": "metal",
   "windowGlow": "none",
   "details": {
     "plinth": {
       "height": 0.3,
-      "color": "#7a736c"
+      "color": "#56605c"
     },
     "hippedRoof": {
       "height": 1.2,
-      "color": "#6b433f"
-    }
+      "color": "#7c848b"
+    },
+    "paint": [
+      {
+        "facing": ["NE"],
+        "from": 0.1,
+        "to": 0.79,
+        "bottom": 0.4,
+        "top": 2,
+        "color": "#a8874e"
+      }
+    ]
   },
   "merge": true
 }

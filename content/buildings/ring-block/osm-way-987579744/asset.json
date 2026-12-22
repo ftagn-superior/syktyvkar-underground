@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-987579744",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 222",
+    "description": "Двенадцатиэтажный жилой дом в нейтральном светло-бежевом исполнении с регулярными окнами и парапетом плоской кровли (внешний вид не подтверждён: панорамы 2012-08 и 2016-10 сняты до постройки дома).",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-12"]
+  }
+}

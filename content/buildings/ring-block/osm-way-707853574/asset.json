@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-707853574",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 218",
+    "description": "Одноэтажный частный деревянный дом с белыми наличниками окон и двускатной тёмно-коричневой кровлей с кирпичной трубой.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-1", "hipped-roof", "house", "wood"]
+  }
+}

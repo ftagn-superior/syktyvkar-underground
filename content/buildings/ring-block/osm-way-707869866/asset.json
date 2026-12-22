@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-707869866",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Первомайская улица, 196",
+    "description": "Пятиэтажный многосекционный жилой дом в светло-серой квадратной фасадной плитке над высоким бетонным цоколем с колоннами остеклённых лоджий, проездной аркой в северо-западной секции, глухими торцами SW/SW4 и красной входной группой магазина на северо-восточном фасаде.",
+    "category": "buildings",
+    "tags": ["apartment", "balconies", "building", "documented-address", "floors-5", "tile"]
+  }
+}

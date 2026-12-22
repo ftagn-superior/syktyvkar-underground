@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1289089343",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Интернациональная улица, 197",
+    "description": "Трёхэтажное здание из светло-песочного кирпича вдоль Интернациональной улицы с проездной аркой в центре, синей вывеской и витринами первого этажа, выступающей синей торговой пристройкой слева и одноэтажным дворовым крылом.",
+    "category": "buildings",
+    "tags": ["brick", "building", "commercial", "documented-address", "floors-3", "shopfront"]
+  }
+}

@@ -53,10 +53,7 @@
           }
         ]
       },
-      "doors": [
-        [-23, -52.5],
-        [-40, -28]
-      ],
+      "doors": [[-40, -28]],
       "details": {
         "plinth": {
           "height": 1.35,
@@ -69,11 +66,11 @@
         "balconies": [
           {
             "facing": ["NW", "SE"],
-            "at": [0.5],
+            "at": [0.28, 0.72],
             "width": 5.2,
             "color": "#b6b4aa",
             "glazing": "#8e9da5",
-            "fromFloor": 2
+            "fromFloor": 1
           },
           {
             "facing": ["NE"],
@@ -81,7 +78,7 @@
             "width": 4.8,
             "color": "#b6b4aa",
             "glazing": "#8e9da5",
-            "fromFloor": 2
+            "fromFloor": 1
           }
         ]
       }
@@ -103,7 +100,6 @@
         "height": 1.5,
         "frameColor": "#eceae4"
       },
-      "doors": [[-12, -43.5]],
       "details": {
         "plinth": {
           "height": 1.35,
@@ -120,7 +116,7 @@
             "width": 4.8,
             "color": "#b6b4aa",
             "glazing": "#8e9da5",
-            "fromFloor": 2
+            "fromFloor": 1
           }
         ]
       }
@@ -142,10 +138,7 @@
         "height": 1.5,
         "frameColor": "#eceae4"
       },
-      "doors": [
-        [14, -16],
-        [12, -1.5]
-      ],
+      "doors": [[12, -1.5]],
       "details": {
         "plinth": {
           "height": 1.35,
@@ -162,7 +155,7 @@
             "width": 5,
             "color": "#b6b4aa",
             "glazing": "#8e9da5",
-            "fromFloor": 2
+            "fromFloor": 1
           }
         ]
       }
@@ -219,16 +212,6 @@
           "height": 0.45,
           "copingColor": "#9e9d97"
         },
-        "paint": [
-          {
-            "facing": ["NE"],
-            "from": 0.68,
-            "to": 1,
-            "bottom": 0,
-            "top": 3.3,
-            "color": "#c43b3b"
-          }
-        ],
         "balconies": [
           {
             "facing": ["NE", "SW"],
@@ -236,7 +219,7 @@
             "width": 4.8,
             "color": "#b6b4aa",
             "glazing": "#8e9da5",
-            "fromFloor": 2
+            "fromFloor": 1
           }
         ]
       }
@@ -264,7 +247,11 @@
           }
         ]
       },
-      "doors": [[31, 36]],
+      "doors": [
+        [31, 36],
+        [58.51, 18.53],
+        [38.03, 48.89]
+      ],
       "details": {
         "plinth": {
           "height": 1.35,
@@ -277,8 +264,8 @@
         "paint": [
           {
             "facing": ["NE"],
-            "from": 0,
-            "to": 0.35,
+            "from": 0.68,
+            "to": 1,
             "bottom": 0,
             "top": 3.3,
             "color": "#c43b3b"
@@ -291,23 +278,23 @@
             "width": 4.6,
             "color": "#b6b4aa",
             "glazing": "#8e9da5",
-            "fromFloor": 2
+            "fromFloor": 1
           },
           {
             "facing": ["SE"],
-            "at": [0.5],
+            "at": [0.28, 0.72],
             "width": 5.2,
             "color": "#b6b4aa",
             "glazing": "#8e9da5",
-            "fromFloor": 2
+            "fromFloor": 1
           },
           {
             "facing": ["NW"],
-            "at": [0.52],
+            "at": [0.28, 0.72],
             "width": 5,
             "color": "#b6b4aa",
             "glazing": "#8e9da5",
-            "fromFloor": 2
+            "fromFloor": 1
           }
         ]
       }

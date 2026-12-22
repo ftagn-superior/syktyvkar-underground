@@ -43,12 +43,20 @@
     },
     "paint": [
       {
-        "facing": ["SW", "NE"],
+        "facing": ["SW"],
         "from": 0,
         "to": 1,
-        "bottom": 14.3,
+        "bottom": 14.95,
         "top": 15.2,
-        "color": "#5c6a64"
+        "color": "#6f746f"
+      },
+      {
+        "facing": ["NE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 14.95,
+        "top": 15.2,
+        "color": "#6f746f"
       }
     ],
     "balconies": [
@@ -63,5 +71,10 @@
       }
     ]
   },
-  "merge": true
+  "merge": true,
+  "doors": [
+    [21.59, 28.69],
+    [15.24, 16.04],
+    [9.02, 3.63]
+  ]
 }

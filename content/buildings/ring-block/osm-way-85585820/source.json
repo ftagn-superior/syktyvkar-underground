@@ -10,7 +10,7 @@
   "floors": 5,
   "height": 15.2,
   "windows": true,
-  "wallColor": "#c2bab4",
+  "wallColor": "#bbbbb6",
   "roofColor": "#5a5856",
   "windowColor": "#29343c",
   "wallMaterial": "panel",
@@ -35,21 +35,54 @@
       "height": 0.35,
       "copingColor": "#9c9690"
     },
-    "shopfront": {
-      "facing": ["SE"],
-      "height": 3.3,
-      "glassColor": "#3a464e",
-      "wallColor": "#d4ced0",
-      "signColor": "#dcd4d8"
-    },
     "paint": [
       {
         "facing": ["SE"],
-        "from": 0.3,
-        "to": 0.7,
-        "bottom": 3.3,
+        "from": 0,
+        "to": 1,
+        "bottom": 3.5,
         "top": 15.2,
-        "color": "#b49b87"
+        "color": "#d0cfc8"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0.6,
+        "top": 3.5,
+        "color": "#d8d7d2"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.34,
+        "to": 0.53,
+        "bottom": 3.6,
+        "top": 14.6,
+        "color": "#bba98a"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.55,
+        "to": 0.74,
+        "bottom": 3.6,
+        "top": 14.6,
+        "color": "#bba98a"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.58,
+        "to": 0.9,
+        "bottom": 0.6,
+        "top": 3.6,
+        "color": "#5f86ab"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.03,
+        "to": 0.57,
+        "bottom": 2.45,
+        "top": 3.4,
+        "color": "#f2f1ee"
       }
     ],
     "balconies": [
@@ -62,13 +95,27 @@
         "glazing": "#9aa6ae",
         "fromFloor": 1
       }
+    ],
+    "wallText": [
+      {
+        "facing": "SE",
+        "text": "ЗООТОВАРЫ",
+        "at": 0.3,
+        "fromTop": 12.35,
+        "height": 0.55,
+        "width": 5.6,
+        "color": "#23427a"
+      }
     ]
   },
   "doors": [
-    [25.04, 34],
-    [13.23, 9.45],
-    [0.91, -16.17],
-    [-10.9, -40.72]
+    [25.82, 35.73],
+    [10.11, 3.06],
+    [3.43, -10.81],
+    [-2.12, -22.34],
+    [-8.94, -36.54],
+    [-14.39, -47.85],
+    [28.76, 51.9]
   ],
   "merge": true
 }

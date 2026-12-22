@@ -10,7 +10,7 @@
   "floors": 5,
   "height": 15.2,
   "windows": true,
-  "wallColor": "#c2b7b1",
+  "wallColor": "#babab5",
   "roofColor": "#5a5856",
   "windowColor": "#29343c",
   "wallMaterial": "panel",
@@ -38,11 +38,11 @@
     "paint": [
       {
         "facing": ["SE"],
-        "from": 0.3,
-        "to": 0.7,
+        "from": 0.31,
+        "to": 0.75,
         "bottom": 0.65,
         "top": 15.2,
-        "color": "#b49e8a"
+        "color": "#a8a79e"
       }
     ],
     "balconies": [
@@ -57,5 +57,11 @@
       }
     ]
   },
-  "merge": true
+  "merge": true,
+  "doors": [
+    [28.35, 42.41],
+    [13.92, 13.11],
+    [8.65, 2.42],
+    [-3.99, -23.25]
+  ]
 }

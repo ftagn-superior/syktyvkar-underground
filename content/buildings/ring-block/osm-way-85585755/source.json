@@ -38,11 +38,35 @@
     "paint": [
       {
         "facing": ["SE"],
-        "from": 0.08,
-        "to": 0.35,
-        "bottom": 0.65,
-        "top": 15.2,
-        "color": "#cbc5ab"
+        "from": 0.06,
+        "to": 0.22,
+        "bottom": 1.6,
+        "top": 14.9,
+        "color": "#c8ba94"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.31,
+        "to": 0.43,
+        "bottom": 1.6,
+        "top": 14.9,
+        "color": "#c8ba94"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.52,
+        "to": 0.64,
+        "bottom": 1.6,
+        "top": 14.9,
+        "color": "#c8ba94"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.75,
+        "to": 0.94,
+        "bottom": 1.6,
+        "top": 14.9,
+        "color": "#c8ba94"
       }
     ],
     "balconies": [

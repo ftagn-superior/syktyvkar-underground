@@ -21,9 +21,16 @@
     "height": 1.45,
     "overrides": [
       {
-        "facing": ["NW", "SE"],
+        "facing": ["NW"],
         "spacing": 4.5,
         "width": 1.35
+      },
+      {
+        "facing": ["SE"],
+        "spacing": 11,
+        "width": 1.35,
+        "group": 2,
+        "gap": 1.1
       }
     ]
   },

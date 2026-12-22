@@ -10,7 +10,7 @@
   "floors": 5,
   "height": 15.2,
   "windows": true,
-  "wallColor": "#bdb6af",
+  "wallColor": "#b9b8b3",
   "roofColor": "#5a5856",
   "windowColor": "#29343c",
   "wallMaterial": "panel",
@@ -18,7 +18,16 @@
   "windowLayout": {
     "spacing": 3.6,
     "width": 1.45,
-    "height": 1.45
+    "height": 1.45,
+    "overrides": [
+      {
+        "facing": ["NW", "SE"],
+        "spacing": 12,
+        "width": 1.35,
+        "group": 2,
+        "gap": 1.4
+      }
+    ]
   },
   "details": {
     "plinth": {
@@ -50,10 +59,9 @@
     ]
   },
   "doors": [
-    [20.16, 25.44],
-    [10.81, 6.79],
-    [1.04, -12.67],
-    [-8.31, -31.32]
+    [21.09, 27.41],
+    [2.63, -9.4],
+    [-10.55, -35.68]
   ],
   "merge": true
 }

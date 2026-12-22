@@ -10,7 +10,7 @@
   "floors": 5,
   "height": 15.2,
   "windows": true,
-  "wallColor": "#c5bbb6",
+  "wallColor": "#babab5",
   "roofColor": "#5a5856",
   "windowColor": "#29343c",
   "wallMaterial": "panel",
@@ -21,7 +21,7 @@
     "height": 1.45,
     "overrides": [
       {
-        "facing": ["SE"],
+        "facing": ["SE", "NW"],
         "none": true
       }
     ]
@@ -45,13 +45,86 @@
         "glazing": "#9aa6ae",
         "fromFloor": 1
       }
+    ],
+    "paint": [
+      {
+        "facing": ["NW"],
+        "from": 0.52,
+        "to": 0.96,
+        "bottom": 12.2,
+        "top": 15.2,
+        "color": "#b2a78d"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.08,
+        "to": 0.48,
+        "bottom": 9.2,
+        "top": 12.1,
+        "color": "#b2a78d"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.52,
+        "to": 0.96,
+        "bottom": 6.2,
+        "top": 9.1,
+        "color": "#b2a78d"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.08,
+        "to": 0.48,
+        "bottom": 3.2,
+        "top": 6.1,
+        "color": "#b2a78d"
+      },
+      {
+        "facing": ["NW"],
+        "from": 0.08,
+        "to": 0.96,
+        "bottom": 0.65,
+        "top": 3.1,
+        "color": "#b2a78d"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0,
+        "to": 1,
+        "bottom": 0.65,
+        "top": 15.2,
+        "color": "#d2d1cb"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.223,
+        "to": 0.247,
+        "bottom": 3,
+        "top": 15.2,
+        "color": "#a29e93"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.326,
+        "to": 0.35,
+        "bottom": 3,
+        "top": 15.2,
+        "color": "#a29e93"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.568,
+        "to": 0.592,
+        "bottom": 3,
+        "top": 15.2,
+        "color": "#a29e93"
+      }
     ]
   },
   "doors": [
-    [-23.93, -35.17],
-    [-11.76, -10.34],
-    [0.93, 15.56],
-    [13.1, 40.39]
+    [-19.39, -26.01],
+    [-13.94, -14.9],
+    [-1.14, 11.23]
   ],
   "merge": true
 }

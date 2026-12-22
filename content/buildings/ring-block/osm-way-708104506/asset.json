@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708104506",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 31/1",
+    "description": "Кирова, 31/1: одноэтажное хозяйственное здание из светлого силикатного кирпича с глухими стенами, тёмно-серым карнизом плоской крыши и входной дверью с юго-восточной стороны.",
+    "category": "buildings",
+    "tags": ["building", "brick", "documented-address", "floors-1", "utility"]
+  }
+}

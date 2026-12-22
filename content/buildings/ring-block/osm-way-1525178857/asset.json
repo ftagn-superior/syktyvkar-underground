@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1525178857",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 58",
+    "description": "Кирова, 58: общественное здание с двумя трёхэтажными крыльями и двухэтажной средней частью в светло-кремовой штукатурке, рустованным бежевым первым этажом, карнизными свесами крыльев и серой скатной кровлей. Дворовый фасад SW.1 без панорамы и SE под листвой не подтверждены.",
+    "category": "buildings",
+    "tags": [
+      "building",
+      "documented-address",
+      "floors-3",
+      "hipped-roof",
+      "multi-part",
+      "plaster",
+      "public"
+    ]
+  }
+}

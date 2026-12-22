@@ -1,0 +1,30 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [2.95, -2.76],
+    [3.1, 2.57],
+    [-2.95, 2.75],
+    [-3.1, -2.58]
+  ],
+  "socle": 0.91,
+  "floors": 1,
+  "height": 6.9,
+  "windows": false,
+  "windowGlow": "none",
+  "wallColor": "#e4e0d8",
+  "roofColor": "#cfa03e",
+  "windowColor": "#29343c",
+  "wallMaterial": "plaster",
+  "details": {
+    "plinth": {
+      "height": 0.5,
+      "color": "#5c4a46"
+    },
+    "hippedRoof": {
+      "height": 2,
+      "color": "#cfa03e"
+    }
+  },
+  "doors": [[0, 2.6]],
+  "merge": true
+}

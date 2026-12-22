@@ -1,0 +1,106 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [6.8, -21.97],
+    [14.95, -15.55],
+    [-0.45, 3.73],
+    [4.19, 7.37],
+    [7.25, 3.54],
+    [15.22, 9.8],
+    [5.51, 21.96],
+    [-15.22, 5.64]
+  ],
+  "socle": 2,
+  "floors": 2,
+  "height": 6.4,
+  "windows": true,
+  "wallColor": "#c28945",
+  "roofColor": "#5e5d5a",
+  "windowColor": "#29343c",
+  "wallMaterial": "wood",
+  "windowLayout": {
+    "spacing": 4.1,
+    "width": 1.45,
+    "height": 1.35,
+    "sill": 0.85,
+    "frameColor": "#e3dfd6",
+    "overrides": [
+      {
+        "facing": ["SE"],
+        "spacing": 5.5
+      },
+      {
+        "facing": ["SW"],
+        "spacing": 3.1
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.4,
+      "color": "#5c534b"
+    },
+    "hippedRoof": {
+      "height": 1.9,
+      "color": "#5e5d5a",
+      "chimneys": 1,
+      "chimneyColor": "#8c5b43"
+    }
+  },
+  "sections": [
+    {
+      "id": "nw-wing",
+      "outline": [
+        [-8.6, -2.66],
+        [6.8, -21.97],
+        [14.95, -15.55],
+        [-0.45, 3.73]
+      ],
+      "details": {
+        "plinth": {
+          "height": 0.4,
+          "color": "#5c534b"
+        },
+        "hippedRoof": {
+          "height": 1.9,
+          "color": "#5e5d5a",
+          "chimneys": 1,
+          "chimneyColor": "#8c5b43"
+        },
+        "balconies": [
+          {
+            "facing": ["NE"],
+            "at": [0.25],
+            "width": 2.8,
+            "depth": 0.9,
+            "color": "#8a5f3b",
+            "glazing": "#d8d4cc",
+            "fromFloor": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "main",
+      "outline": [
+        [-8.6, -2.66],
+        [-0.45, 3.73],
+        [4.19, 7.37],
+        [-2.46, 15.69],
+        [-15.22, 5.64]
+      ]
+    },
+    {
+      "id": "se-wing",
+      "outline": [
+        [4.19, 7.37],
+        [7.25, 3.54],
+        [15.22, 9.8],
+        [5.51, 21.96],
+        [-2.46, 15.69]
+      ],
+      "doors": [[10.4, 15.8]]
+    }
+  ],
+  "merge": true
+}

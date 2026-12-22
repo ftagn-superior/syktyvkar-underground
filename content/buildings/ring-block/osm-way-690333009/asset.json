@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-690333009",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 29",
+    "description": "Кирова, 29: шестиэтажный жилой дом с тёмно-коричневой штукатурной отделкой нижних двух этажей, светлым каменным цоколем и арочным входным порталом по юго-западному фасаду, светло-кремовыми верхними этажами и карнизом-парапетом.",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-6", "plaster"]
+  }
+}

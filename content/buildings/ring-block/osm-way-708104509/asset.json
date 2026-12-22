@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708104509",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Хозяйственное здание у Кирова, 33",
+    "description": "Двухэтажное здание по контуру OSM way/708104509 во дворе за Кирова, 33; оба снятых фасада (NW и SE) закрыты плотной листвой и забором — внешний вид не подтверждён, сохранена нейтральная палитра.",
+    "category": "buildings",
+    "tags": ["building", "floors-2", "plaster"]
+  }
+}

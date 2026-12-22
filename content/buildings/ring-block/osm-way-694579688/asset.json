@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-694579688",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Кирова, 46",
+    "description": "Кирова, 46: пятиэтажный Г-образный дом из светлого силикатного кирпича с тёмно-серым цоколем, остеклёнными лоджиями по уличному и дворовым фасадам, глухими торцами NW и SW2 (на торце NW — рельефное панно из терракотового кирпича) и входами с козырьками. Торец SE скрыт листвой.",
+    "category": "buildings",
+    "tags": ["apartment", "brick", "building", "documented-address", "floors-5", "multi-part"]
+  }
+}

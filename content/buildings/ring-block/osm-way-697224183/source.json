@@ -46,15 +46,33 @@
     },
     "porch": {
       "facing": "NE",
-      "at": 0.14,
+      "at": 0.48,
       "width": 3.8,
       "depth": 1.2,
       "height": 3.2,
       "wallColor": "#9c9a92",
       "roofColor": "#cfd0ce",
       "doorColor": "#332e2a"
-    }
+    },
+    "paint": [
+      {
+        "facing": ["NE"],
+        "from": 0.3,
+        "to": 0.66,
+        "bottom": 2.75,
+        "top": 3.15,
+        "color": "#d0d1cc"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.6,
+        "to": 0.88,
+        "bottom": 4.8,
+        "top": 10.6,
+        "color": "#2f5fa8"
+      }
+    ]
   },
-  "doors": [[-15.29, -13.39]],
+  "doors": [[-17.9, -9.88]],
   "merge": true
 }

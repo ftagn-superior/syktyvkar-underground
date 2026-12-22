@@ -6,7 +6,11 @@ import type { diagnosticReport } from '../apps/client/src/ui/diagnostic-report.j
 import { launchTestBrowser } from './helpers/browser.js';
 import { rotateCamera } from './helpers/camera.js';
 import { createGameServer } from './helpers/game-server.js';
-import { distanceToBoundsXZ, type WorldManifest } from '../packages/contracts/src/index.js';
+import {
+  distanceToBoundsXZ,
+  worldCellAt,
+  type WorldManifest,
+} from '../packages/contracts/src/index.js';
 
 type Report = Omit<ReturnType<typeof diagnosticReport>, 'rendering'>;
 type Motion = ReturnType<NonNullable<Window['__SU_DEBUG__']>['motion']>;
@@ -26,18 +30,35 @@ const keysByDirection = [
   ['w', 'a'],
 ];
 
+const worldDirectory = 'dist/worlds/ring-block';
+const manifest: WorldManifest = JSON.parse(
+  await readFile(join(worldDirectory, 'manifest.json'), 'utf8'),
+);
+// Group IDs depend on the grid origin. Pin the same geographical cells after expansion.
+function cell(x: number, z: number) {
+  const id = worldCellAt(manifest.bounds, manifest.grid, { x, z });
+  assert.ok(id);
+  return id;
+}
+
 // These crossings follow traversable sections of the ring and October Avenue.
 // Each out-and-back traverses the 60 m pin boundary in both directions.
 const crossings: { name: string; via: Point[]; start: Point; across: Point; groups: string[] }[] = [
-  { name: 'west', via: [], start: [-34, 19], across: [-52, 27], groups: ['10_6'] },
+  { name: 'west', via: [], start: [-34, 19], across: [-52, 27], groups: [cell(-187.5, -37.5)] },
   {
     name: 'north-ring',
     via: [[-10, 9]],
     start: [-8, -14],
     across: [-18, -45],
-    groups: ['11_5', '12_5'],
+    groups: [cell(-62.5, -162.5), cell(62.5, -162.5)],
   },
-  { name: 'north-approach', via: [], start: [-18, -45], across: [-30, -61], groups: ['10_5'] },
+  {
+    name: 'north-approach',
+    via: [],
+    start: [-18, -45],
+    across: [-30, -61],
+    groups: [cell(-187.5, -162.5)],
+  },
   {
     name: 'north-east',
     via: [
@@ -46,16 +67,22 @@ const crossings: { name: string; via: Point[]; start: Point; across: Point; grou
     ],
     start: [-60, -125],
     across: [-55, -151],
-    groups: ['12_4'],
+    groups: [cell(62.5, -287.5)],
   },
   {
     name: 'north-avenue',
     via: [],
     start: [-60, -125],
     across: [-86, -176],
-    groups: ['11_6', '12_6'],
+    groups: [cell(-62.5, -37.5), cell(62.5, -37.5)],
   },
-  { name: 'north-block', via: [], start: [-86, -176], across: [-103, -211], groups: ['10_4'] },
+  {
+    name: 'north-block',
+    via: [],
+    start: [-86, -176],
+    across: [-103, -211],
+    groups: [cell(-187.5, -287.5)],
+  },
 ];
 
 async function walkTo(
@@ -109,10 +136,6 @@ async function walkTo(
 }
 
 assert.ok(process.env.SU_TEST_DATABASE_URL, 'SU_TEST_DATABASE_URL is required');
-const worldDirectory = 'dist/worlds/ring-block';
-const manifest: WorldManifest = JSON.parse(
-  await readFile(join(worldDirectory, 'manifest.json'), 'utf8'),
-);
 const boundsFor = new Map(manifest.graphics?.groups.map((group) => [group.groupId, group.bounds]));
 await mkdir(output, { recursive: true });
 const app = await createGameServer({ port: 0, worldDirectory });
@@ -158,12 +181,14 @@ try {
       for (const { name, via, start, across, groups } of crossings) {
         for (const point of [...via, start]) await walkTo(page, point);
         if (name === 'west')
-          await page.waitForFunction(() =>
-            window.__SU_DEBUG__
-              ?.report()
-              .streaming?.groups?.some(
-                (group) => group.id === 'group-10_6' && group.current && !group.error,
-              ),
+          await page.waitForFunction(
+            (id) =>
+              window.__SU_DEBUG__
+                ?.report()
+                .streaming?.groups?.some(
+                  (group) => group.id === id && group.current && !group.error,
+                ),
+            'group-' + groups[0],
           );
         await rotateCamera(page, Math.PI * 2);
         for (let pass = 0; pass < 3; pass++) {

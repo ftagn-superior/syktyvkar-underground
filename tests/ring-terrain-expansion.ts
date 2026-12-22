@@ -1,15 +1,18 @@
 /** Actual release geometry + Havok, without opening or changing a database. */
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
-import {
-  canonicalJson,
-  sampleTerrain,
-  validateTerrainGrid,
-} from '../packages/contracts/src/index.js';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { canonicalJson, sampleTerrain, worldCellBounds } from '../packages/contracts/src/index.js';
 import { hash } from '../packages/world-release/src/index.js';
-import { readAuthoringRelease, editableStaticAssetIds } from '../apps/server/src/layout/release.js';
+import {
+  createLayoutPublication,
+  readAuthoringRelease,
+  editableStaticAssetIds,
+} from '../apps/server/src/layout/release.js';
 import { createPhysicsWorld } from '../packages/simulation/src/physics-world.js';
 import { loadServerWasm } from '../packages/simulation/src/server.js';
+import { cityTerrainAcceptance } from './terrain/city-acceptance.js';
+import { northRoadCrossings, northRoutes } from './terrain/north-routes.js';
+import type { GroundRecipe } from '../tools/world-build/src/city.js';
 
 const directory = process.argv[2] ?? 'output/ring-terrain-expansion/candidate-world';
 const baselineDirectory = process.argv[3] ?? 'output/ring-terrain-expansion/baseline-world';
@@ -23,19 +26,54 @@ for (const id of editableStaticAssetIds(baseline))
 for (const field of ['spawnPoints', 'initialItems', 'landmarks'] as const)
   assert.deepEqual(release.definition[field], baseline.definition[field]);
 assert.deepEqual(release.terrain!.supports, baseline.terrain!.supports);
-assert.equal(release.manifest.cells.length, 392);
+assert.equal(baseline.manifest.cells.length, 392);
+assert.equal(release.manifest.cells.length, 504);
+assert.equal(release.manifest.graphics?.groups.length, 504);
+assert.notEqual(release.metadata.assetReleaseVersion, baseline.metadata.assetReleaseVersion);
+for (const [i, cell] of baseline.manifest.cells.entries()) {
+  const [col, row] = cell.cellId.split('_').map(Number);
+  const id = `${col}_${row + 4}`;
+  assert.equal(release.manifest.cells[i + 112].cellId, id);
+  assert.deepEqual(
+    worldCellBounds(release.definition.bounds, release.manifest.grid, id),
+    worldCellBounds(baseline.definition.bounds, baseline.manifest.grid, cell.cellId),
+  );
+}
+// Only the new layer suffixes and the northern extent may differ from the approved ground.
+const streets = JSON.parse(
+  await readFile('content/worlds/ring-block/terrain-north/streets.json', 'utf8'),
+);
+const recipeBytes = await readFile('content/buildings/ring-block/ring-block-ground/source.json');
+assert.equal(hash(recipeBytes), streets.groundSha256);
+const recipe: GroundRecipe = JSON.parse(recipeBytes.toString());
+assert.deepEqual(recipe.min, [-1501, -1353]);
+recipe.min = [-1501, -853];
+for (const id of ['road', 'service', 'footway']) {
+  const count = streets.layers[id].polygons;
+  assert.ok(count > 0);
+  const appended = recipe.layers.find((l) => l.id === id)!.polygons.splice(-count);
+  for (const polygon of appended)
+    for (const ring of polygon)
+      for (const [x, z] of ring)
+        assert.ok(
+          x >= -1500 && x <= 2000 && z >= -1350 && z <= -849.98,
+          'Unexpected change outside the northern strip',
+        );
+}
+assert.equal(hash(JSON.stringify(recipe) + '\n'), streets.previousGroundSha256);
 const world = release.definition;
 assert.deepEqual(
   [world.bounds.min.x, world.bounds.max.x, world.bounds.min.z, world.bounds.max.z],
-  [-1500, 2000, -850, 850],
+  [-1500, 2000, -1350, 850],
 );
+assert.equal(world.entities.length, 714);
 assert.ok(world.entities.every((e) => /^boundary-(north|south|east|west)-\d+$/.test(e.entityId)));
 const grid = release.terrain!.grid;
-const oldBytes = await readFile('content/worlds/ring-block/terrain-candidate/full-grid-ready.json');
-const old = validateTerrainGrid(JSON.parse(oldBytes.toString()));
+const old = baseline.terrain!.grid;
+assert.equal(grid.spacing, old.spacing);
 const dx = (old.origin.x - grid.origin.x) / grid.spacing;
 const dz = (old.origin.z - grid.origin.z) / grid.spacing;
-assert.ok(Number.isInteger(dx) && Number.isInteger(dz));
+assert.deepEqual([dx, dz, grid.columns, grid.rows], [0, 25, 177, 112]);
 for (let r = 0; r < old.rows; r++)
   for (let c = 0; c < old.columns; c++)
     assert.equal(grid.heights[(r + dz) * grid.columns + c + dx], old.heights[r * old.columns + c]);
@@ -46,7 +84,7 @@ for (let z = old.origin.z; z < old.origin.z + (old.rows - 1) * old.spacing; z +=
     );
 const fixed = new Set(release.metadata.fixedInstanceIds);
 const terrain = world.buildings.filter((b) => fixed.has(b.entityId));
-assert.equal(terrain.length, 392);
+assert.equal(terrain.length, 504);
 let area = 0,
   triangles = 0,
   maxGeometryHeightError = 0;
@@ -77,7 +115,7 @@ for (const b of terrain) {
     }
   }
 }
-assert.ok(Math.abs(area - 5_950_000) < 0.01, `Missing or overlapping ground: ${area}`);
+assert.ok(Math.abs(area - 7_700_000) < 0.01, `Missing or overlapping ground: ${area}`);
 console.log(JSON.stringify({ phase: 'geometry passed', cells: terrain.length, area, triangles }));
 const physics = await createPhysicsWorld(
   {
@@ -109,9 +147,15 @@ try {
     for (let z = -745; z <= 131; z += 12) for (const d of [-0.01, 0, 0.01]) points.push([x + d, z]);
   for (const z of [-745, 131])
     for (let x = -269; x <= 331; x += 12) for (const d of [-0.01, 0, 0.01]) points.push([x, z + d]);
+  for (const x of [
+    ...northRoadCrossings,
+    -422.68,
+    ...Array.from({ length: 28 }, (_, i) => -1437.5 + i * 125),
+  ])
+    for (const d of [-0.01, 0, 0.01]) points.push([x, -850 + d]);
   for (const [px, pz] of points) {
     const x = Math.max(-1499.999, Math.min(1999.999, px)),
-      z = Math.max(-849.999, Math.min(849.999, pz));
+      z = Math.max(-1349.999, Math.min(849.999, pz));
     const y = sampleTerrain(grid, x, z)!.height;
     const hit = physics.surfaceRay({ x, y: y + 3, z }, { x, y: y - 3, z });
     assert.ok(hit, `Missing physical ground at ${x}, ${z}`);
@@ -167,7 +211,7 @@ try {
   for (const [x, z, mx, mz] of [
     [-1498, 40, -1, 0],
     [1998, 40, 1, 0],
-    [40, -848, 0, -1],
+    [40, -1348, 0, -1],
     [40, 848, 0, 1],
   ]) {
     const start = physics.spawnPosition({ x, y: sampleTerrain(grid, x, z)!.height, z });
@@ -184,11 +228,49 @@ try {
 } finally {
   physics.dispose();
 }
+// Test both directions, walking and sprinting, with actual buildings, generated
+// foundations and all perimeter segments, not only the isolated ground above.
+const published = await createLayoutPublication(release, {
+  formatVersion: 1,
+  worldId: world.worldId,
+  assetReleaseVersion: release.metadata.assetReleaseVersion,
+  seedVersion: release.metadata.seedVersion,
+  revision: 1,
+  instances: release.seed,
+});
+const physical = await cityTerrainAcceptance(
+  published.world,
+  published.publication.manifest,
+  grid,
+  [...fixed],
+  {
+    formatVersion: 1,
+    routes: northRoutes,
+    openRayPoints: northRoadCrossings.map((x) => [x, -850]),
+    restPoints: [
+      [-422.68, -850],
+      [-397.92, -1232.77],
+      [206.9, -1345],
+    ],
+    expectedSpawns: 8,
+    boundaryPrefix: 'boundary-',
+  },
+  await loadServerWasm(),
+);
+await mkdir('output/ring-terrain-expansion', { recursive: true });
+await writeFile(
+  'output/ring-terrain-expansion/full-city.json',
+  JSON.stringify(physical, null, 2) + '\n',
+);
+assert.deepEqual(physical.issues, []);
 const result = {
   status: 'passed',
   mapVersion: release.manifest.mapVersion,
   baselineMapVersion: baseline.manifest.mapVersion,
-  sourceGridSha256: hash(oldBytes),
+  sourceGridCanonicalSha256: hash(canonicalJson(old)),
+  publishedMapVersion: physical.mapVersion,
+  fullCityRoutes: physical.routes.length,
+  fullCityBoundaryChecks: physical.boundaries.length,
   preservedNodes: old.heights.length,
   seedVersion: release.metadata.seedVersion,
   editableInstances: release.seed.length,

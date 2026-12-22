@@ -10,28 +10,29 @@ import { ringTerrainBoundaries } from './world-build/src/ring-terrain-layout.js'
 
 const args = process.argv.slice(2);
 assert.ok(
-  args.every((arg) => arg === '--apply'),
-  'Usage: node --import tsx tools/build-ring-terrain-expansion.ts [--apply]',
+  args.every((arg) => arg === '--apply' || arg === '--north'),
+  'Usage: node --import tsx tools/build-ring-terrain-expansion.ts [--north] [--apply]',
 );
+const northOnly = args.includes('--north');
+const folder = northOnly ? 'terrain-north' : 'terrain-expansion';
 const directory = 'content/worlds/ring-block';
 const output = 'output/ring-terrain-expansion/candidate-world';
 const worldFile = join(directory, 'world.json');
 const world = JSON.parse(await readFile(worldFile, 'utf8'));
 const source = await readTerrainReleaseSource(worldFile, world.worldId, world.terrainRelease);
 const descriptor = JSON.parse(await readFile(source.file, 'utf8'));
-const configBytes = await readFile(join(directory, 'terrain-expansion/source.json'));
+const configBytes = await readFile(join(directory, folder, 'source.json'));
 const config = JSON.parse(configBytes.toString());
-const provenance = JSON.parse(
-  await readFile(join(directory, 'terrain-expansion/provenance.json'), 'utf8'),
-);
+const provenance = JSON.parse(await readFile(join(directory, folder, 'provenance.json'), 'utf8'));
 assert.equal(provenance.sourceConfigSha256, hash(configBytes), 'Stale expansion config');
-const gridBytes = await readFile(join(directory, 'terrain-expansion/grid.json'));
+const gridBytes = await readFile(join(directory, folder, 'grid.json'));
 assert.equal(hash(gridBytes), provenance.output.sha256, 'Expanded terrain heights changed');
 const grid = validateTerrainGrid(JSON.parse(gridBytes.toString()));
 const oldBytes = await readFile(join(directory, config.preservedGrid));
 assert.equal(hash(oldBytes), config.preservedGridSha256, 'Preserved city heights changed');
 const old = validateTerrainGrid(JSON.parse(oldBytes.toString()));
 assert.equal(grid.spacing, old.spacing);
+assert.equal(grid.spacing, source.options.groundTerrain!.spacing, 'Use --north for the 20 m city');
 const col = (old.origin.x - grid.origin.x) / grid.spacing;
 const row = (old.origin.z - grid.origin.z) / grid.spacing;
 assert.ok(Number.isInteger(col) && Number.isInteger(row));
@@ -50,26 +51,28 @@ header.bounds = {
   max: { x: east, y: header.bounds.max.y, z: south },
 };
 for (const y of grid.heights) header.bounds.max.y = Math.max(header.bounds.max.y, Math.ceil(y) + 5);
-// Use the four original boundary templates, then subdivide to follow the new heights.
-const templates = structuredClone(world.entities) as WorldDefinition['entities'];
-for (const wall of templates) {
-  const direction = wall.entityId.replace('boundary-', '');
-  const horizontal = direction === 'north' || direction === 'south';
-  wall.position.x = horizontal
-    ? (west + east) / 2
-    : direction === 'west'
-      ? west + 0.25
-      : east - 0.25;
-  wall.position.z = horizontal
-    ? direction === 'north'
-      ? north + 0.25
-      : south - 0.25
-    : (north + south) / 2;
-  wall.size.x = horizontal ? east - west : 0.5;
-  wall.size.z = horizontal ? 0.5 : south - north;
+if (northOnly) {
+  const active = descriptor.groundTerrain.grid.sha256;
+  assert.ok(
+    active === config.preservedGridSha256 || active === provenance.output.sha256,
+    'The active surface changed since the north expansion was prepared',
+  );
+  const streets = JSON.parse(await readFile(join(directory, folder, 'streets.json'), 'utf8'));
+  assert.equal(
+    streets.groundSha256,
+    hash(await readFile('content/buildings/ring-block/ring-block-ground/source.json')),
+    'Stale northern street contours',
+  );
+  assert.deepEqual(streets.strip, { west, east, north, south: config.previousNorth });
+  assert.deepEqual(
+    [col, row, grid.columns, grid.rows, grid.bottom],
+    [0, 25, old.columns, old.rows + 25, old.bottom],
+  );
+  assert.deepEqual([west, east, north, south], [-1500, 2000, -1350, 850]);
 }
+// ringTerrainBoundaries fits the original four templates to the published bounds.
 const statics = ringTerrainBoundaries(
-  { bounds: header.bounds, entities: templates } as WorldDefinition,
+  { bounds: header.bounds, entities: world.entities } as WorldDefinition,
   grid,
   { insetMetres: 0.02 },
 );
@@ -87,7 +90,7 @@ assert.equal(
 descriptor.groundTerrain = {
   ...descriptor.groundTerrain,
   extendToWorldBounds: true,
-  grid: { file: 'terrain-expansion/grid.json', sha256: hash(gridBytes) },
+  grid: { file: `${folder}/grid.json`, sha256: hash(gridBytes) },
   header,
   statics,
 };

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56724459",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 21А (Учебный корпус №9 СГУ)",
+    "description": "Двухэтажный кирпичный учебный корпус СГУ с терракотово-розовой кладкой, светлым цоколем, белыми окнами и тёмной вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "university", "floors-2"]
+  }
+}

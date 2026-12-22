@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-92104611",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Коммунистическая, 46/2",
+    "description": "Пятиэтажный кирпичный жилой дом с мансардой: широкие остеклённые лоджии, красный и светлый кирпич, зелёно-серая кровля с мансардными окнами, щипец на юго-восточном фасаде и торговый первый этаж с этой же стороны.",
+    "category": "buildings",
+    "tags": ["building", "residential", "floors-5", "shopfront"]
+  }
+}

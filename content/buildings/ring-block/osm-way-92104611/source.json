@@ -1,0 +1,437 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-9.69, 16.67],
+    [-19.26, -2.16],
+    [9.68, -16.68],
+    [19.26, 2.14]
+  ],
+  "socle": 1.64,
+  "floors": 4,
+  "height": 12.4,
+  "windows": true,
+  "wallColor": "#a24d39",
+  "roofColor": "#525e48",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "window",
+  "windowLayout": {
+    "spacing": 4.2,
+    "width": 2.3,
+    "height": 1.5,
+    "sill": 0.85,
+    "frameColor": "#eceae6",
+    "overrides": [
+      {
+        "facing": ["SW", "SE"],
+        "spacing": 10,
+        "width": 7,
+        "height": 1.7
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.8,
+      "color": "#8c8680"
+    },
+    "hippedRoof": {
+      "height": 4,
+      "color": "#525e48",
+      "chimneys": 2,
+      "chimneyColor": "#a24d39"
+    },
+    "shopfront": {
+      "facing": ["SE"],
+      "height": 3.2,
+      "glassColor": "#364954",
+      "wallColor": "#d6c8bc",
+      "signColor": "#23805a"
+    },
+    "paint": [
+      {
+        "facing": ["SW", "NE", "NW"],
+        "from": 0,
+        "to": 1,
+        "bottom": 9.3,
+        "top": 12.4,
+        "color": "#d6c8bc"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0,
+        "to": 0.22,
+        "bottom": 9.3,
+        "top": 12.4,
+        "color": "#d6c8bc"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.43,
+        "to": 1,
+        "bottom": 9.3,
+        "top": 12.4,
+        "color": "#d6c8bc"
+      }
+    ]
+  },
+  "merge": true,
+  "sections": [
+    {
+      "id": "body",
+      "outline": [
+        [-9.69, 16.67],
+        [-19.26, -2.16],
+        [9.68, -16.68],
+        [19.26, 2.14]
+      ]
+    },
+    {
+      "id": "dormer-se-1",
+      "outline": [
+        [-7.6, 15.51],
+        [-6.08, 14.75],
+        [-6.93, 13.05],
+        [-8.45, 13.81]
+      ],
+      "elevation": 12.4,
+      "height": 14.4,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#e4e0d8",
+      "wallMaterial": "plaster",
+      "details": {
+        "hippedRoof": {
+          "height": 0.8,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0.22,
+            "to": 0.78,
+            "bottom": 12.9,
+            "top": 14,
+            "color": "#29343c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dormer-se-2",
+      "outline": [
+        [-5.28, 14.35],
+        [-3.76, 13.58],
+        [-4.62, 11.89],
+        [-6.14, 12.65]
+      ],
+      "elevation": 12.4,
+      "height": 14.4,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#e4e0d8",
+      "wallMaterial": "plaster",
+      "details": {
+        "hippedRoof": {
+          "height": 0.8,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0.22,
+            "to": 0.78,
+            "bottom": 12.9,
+            "top": 14,
+            "color": "#29343c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dormer-se-3",
+      "outline": [
+        [3.69, 9.84],
+        [5.21, 9.08],
+        [4.36, 7.38],
+        [2.84, 8.14]
+      ],
+      "elevation": 12.4,
+      "height": 14.4,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#e4e0d8",
+      "wallMaterial": "plaster",
+      "details": {
+        "hippedRoof": {
+          "height": 0.8,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0.22,
+            "to": 0.78,
+            "bottom": 12.9,
+            "top": 14,
+            "color": "#29343c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dormer-se-4",
+      "outline": [
+        [7.45, 7.95],
+        [8.97, 7.19],
+        [8.12, 5.49],
+        [6.6, 6.26]
+      ],
+      "elevation": 12.4,
+      "height": 14.4,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#e4e0d8",
+      "wallMaterial": "plaster",
+      "details": {
+        "hippedRoof": {
+          "height": 0.8,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0.22,
+            "to": 0.78,
+            "bottom": 12.9,
+            "top": 14,
+            "color": "#29343c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dormer-se-5",
+      "outline": [
+        [9.48, 6.94],
+        [11, 6.17],
+        [10.15, 4.48],
+        [8.63, 5.24]
+      ],
+      "elevation": 12.4,
+      "height": 14.4,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#e4e0d8",
+      "wallMaterial": "plaster",
+      "details": {
+        "hippedRoof": {
+          "height": 0.8,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0.22,
+            "to": 0.78,
+            "bottom": 12.9,
+            "top": 14,
+            "color": "#29343c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dormer-se-6",
+      "outline": [
+        [12.95, 5.19],
+        [14.47, 4.43],
+        [13.62, 2.73],
+        [12.1, 3.49]
+      ],
+      "elevation": 12.4,
+      "height": 14.4,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#e4e0d8",
+      "wallMaterial": "plaster",
+      "details": {
+        "hippedRoof": {
+          "height": 0.8,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0.22,
+            "to": 0.78,
+            "bottom": 12.9,
+            "top": 14,
+            "color": "#29343c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dormer-se-7",
+      "outline": [
+        [14.98, 4.18],
+        [16.5, 3.41],
+        [15.65, 1.71],
+        [14.13, 2.48]
+      ],
+      "elevation": 12.4,
+      "height": 14.4,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#e4e0d8",
+      "wallMaterial": "plaster",
+      "details": {
+        "hippedRoof": {
+          "height": 0.8,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0.22,
+            "to": 0.78,
+            "bottom": 12.9,
+            "top": 14,
+            "color": "#29343c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dormer-sw-1",
+      "outline": [
+        [-17.16, 1.74],
+        [-16.39, 3.26],
+        [-14.7, 2.4],
+        [-15.47, 0.88]
+      ],
+      "elevation": 12.4,
+      "height": 14.4,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#e4e0d8",
+      "wallMaterial": "plaster",
+      "details": {
+        "hippedRoof": {
+          "height": 0.8,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SW"],
+            "from": 0.22,
+            "to": 0.78,
+            "bottom": 12.9,
+            "top": 14,
+            "color": "#29343c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dormer-sw-2",
+      "outline": [
+        [-14.77, 6.45],
+        [-14, 7.97],
+        [-12.31, 7.11],
+        [-13.08, 5.59]
+      ],
+      "elevation": 12.4,
+      "height": 14.4,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#e4e0d8",
+      "wallMaterial": "plaster",
+      "details": {
+        "hippedRoof": {
+          "height": 0.8,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SW"],
+            "from": 0.22,
+            "to": 0.78,
+            "bottom": 12.9,
+            "top": 14,
+            "color": "#29343c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dormer-sw-3",
+      "outline": [
+        [-12.38, 11.16],
+        [-11.61, 12.67],
+        [-9.91, 11.81],
+        [-10.68, 10.3]
+      ],
+      "elevation": 12.4,
+      "height": 14.4,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#e4e0d8",
+      "wallMaterial": "plaster",
+      "details": {
+        "hippedRoof": {
+          "height": 0.8,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SW"],
+            "from": 0.22,
+            "to": 0.78,
+            "bottom": 12.9,
+            "top": 14,
+            "color": "#29343c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gable-se",
+      "outline": [
+        [-3.19, 13.29],
+        [2.53, 10.42],
+        [1.14, 7.65],
+        [-4.58, 10.52]
+      ],
+      "elevation": 12.4,
+      "height": 15,
+      "floors": 1,
+      "windows": false,
+      "details": {
+        "hippedRoof": {
+          "height": 1.7,
+          "color": "#525e48"
+        },
+        "paint": [
+          {
+            "facing": ["SE"],
+            "from": 0.4,
+            "to": 0.6,
+            "bottom": 13,
+            "top": 14.4,
+            "color": "#eceae6"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.43,
+            "to": 0.57,
+            "bottom": 13.2,
+            "top": 14.2,
+            "color": "#29343c"
+          }
+        ]
+      }
+    }
+  ]
+}

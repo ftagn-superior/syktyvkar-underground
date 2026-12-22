@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-982825536",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Павильон у Коммунистической, 48А",
+    "description": "Одноэтажный торговый павильон. Внешний вид по Street View не подтверждён (панорама 2016-10 снята до постройки), оставлена нейтральная геометрия.",
+    "category": "buildings",
+    "tags": ["building", "retail", "floors-1"]
+  }
+}

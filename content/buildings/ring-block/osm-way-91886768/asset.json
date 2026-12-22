@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-91886768",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Синяя постройка во дворе за Коммунистической улицей",
+    "description": "Одноэтажная длинная хозяйственная постройка из синего профилированного листа со скатной серо-коричневой волнистой кровлей.",
+    "category": "buildings",
+    "tags": ["building", "floors-1"]
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [0.4, -5.11],
+    [4.51, 2.51],
+    [-0.44, 5.1],
+    [-4.51, -2.46]
+  ],
+  "socle": 0.87,
+  "floors": 2,
+  "height": 5.8,
+  "windows": false,
+  "wallColor": "#2c7d64",
+  "roofColor": "#3f4440",
+  "windowColor": "#29343c",
+  "wallMaterial": "wood",
+  "windowGlow": "none",
+  "details": {
+    "hippedRoof": {
+      "height": 0.6,
+      "color": "#3f4440"
+    },
+    "paint": [
+      {
+        "facing": ["SW"],
+        "from": 0.07,
+        "to": 0.24,
+        "bottom": 3.35,
+        "top": 4.45,
+        "color": "#1f5a48"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.35,
+        "to": 0.47,
+        "bottom": 3.35,
+        "top": 4.45,
+        "color": "#1f5a48"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.52,
+        "to": 0.68,
+        "bottom": 3.35,
+        "top": 4.45,
+        "color": "#1f5a48"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.78,
+        "to": 0.93,
+        "bottom": 3.35,
+        "top": 4.45,
+        "color": "#1f5a48"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0,
+        "to": 1,
+        "bottom": 2.6,
+        "top": 2.75,
+        "color": "#23664f"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.11,
+        "to": 0.245,
+        "bottom": 0,
+        "top": 2.1,
+        "color": "#6c3a2c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.53,
+        "to": 0.65,
+        "bottom": 0,
+        "top": 2.1,
+        "color": "#6c3a2c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.8,
+        "to": 0.91,
+        "bottom": 0,
+        "top": 2.1,
+        "color": "#6c3a2c"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.085,
+        "to": 0.22499999999999998,
+        "bottom": 3.5,
+        "top": 4.3,
+        "color": "#24302d"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.365,
+        "to": 0.45499999999999996,
+        "bottom": 3.5,
+        "top": 4.3,
+        "color": "#24302d"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.535,
+        "to": 0.665,
+        "bottom": 3.5,
+        "top": 4.3,
+        "color": "#24302d"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.795,
+        "to": 0.915,
+        "bottom": 3.5,
+        "top": 4.3,
+        "color": "#24302d"
+      }
+    ]
+  },
+  "merge": true
+}

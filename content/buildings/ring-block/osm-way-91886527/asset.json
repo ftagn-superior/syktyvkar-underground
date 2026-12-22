@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-91886527",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Детский сад, Коммунистическая 79А",
+    "description": "Двухэтажное здание детского сада со светло-кремовым фасадом, зелёным цоколем, плоской крышей, широкими окнами и входами со стороны NW. Внутренние дворы без панорам не подтверждены.",
+    "category": "buildings",
+    "tags": ["building", "public", "kindergarten", "floors-2"]
+  }
+}

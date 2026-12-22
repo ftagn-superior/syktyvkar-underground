@@ -1,0 +1,142 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-32.56, -50],
+    [-19.95, -56.16],
+    [32.56, 50.02],
+    [19.95, 56.16]
+  ],
+  "socle": 2.56,
+  "floors": 5,
+  "height": 15.2,
+  "windows": true,
+  "wallColor": "#b8b9b4",
+  "roofColor": "#5a5856",
+  "windowColor": "#29343c",
+  "wallMaterial": "panel",
+  "windowGlow": "window",
+  "windowLayout": {
+    "spacing": 3.6,
+    "width": 1.45,
+    "height": 1.45,
+    "overrides": [
+      {
+        "facing": ["SE", "NW"],
+        "none": true
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.65,
+      "color": "#d4b458"
+    },
+    "parapet": {
+      "height": 0.35,
+      "copingColor": "#9c958e"
+    },
+    "paint": [
+      {
+        "facing": ["SE", "NW"],
+        "from": 0.35,
+        "to": 0.75,
+        "bottom": 0.65,
+        "top": 15.2,
+        "color": "#a7a093"
+      },
+      {
+        "facing": ["SE", "NW"],
+        "from": 0.45,
+        "to": 0.47,
+        "bottom": 1.4,
+        "top": 14.4,
+        "color": "#bcb7aa"
+      },
+      {
+        "facing": ["SE", "NW"],
+        "from": 0.62,
+        "to": 0.64,
+        "bottom": 1.4,
+        "top": 14.4,
+        "color": "#bcb7aa"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.035,
+        "to": 0.059,
+        "bottom": 3,
+        "top": 15.2,
+        "color": "#a29e93"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.181,
+        "to": 0.205,
+        "bottom": 3,
+        "top": 15.2,
+        "color": "#a29e93"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.413,
+        "to": 0.437,
+        "bottom": 3,
+        "top": 15.2,
+        "color": "#a29e93"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.52,
+        "to": 0.544,
+        "bottom": 3,
+        "top": 15.2,
+        "color": "#a29e93"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.646,
+        "to": 0.67,
+        "bottom": 3,
+        "top": 15.2,
+        "color": "#a29e93"
+      },
+      {
+        "facing": ["SW"],
+        "from": 0.884,
+        "to": 0.908,
+        "bottom": 3,
+        "top": 15.2,
+        "color": "#a29e93"
+      }
+    ],
+    "balconies": [
+      {
+        "facing": ["SW"],
+        "at": [0.878, 0.757, 0.63, 0.525, 0.41, 0.28, 0.165],
+        "width": 7,
+        "depth": 0.9,
+        "color": "#c4c2ba",
+        "glazing": "#909da6",
+        "fromFloor": 1
+      },
+      {
+        "facing": ["NE"],
+        "every": 11,
+        "width": 3.4,
+        "depth": 0.9,
+        "color": "#a38d7c",
+        "glazing": "#9aa6ae",
+        "fromFloor": 1
+      }
+    ]
+  },
+  "doors": [
+    [-30.09, -45.01],
+    [-22.43, -29.51],
+    [-10.24, -4.88],
+    [-4.62, 6.48],
+    [1.99, 19.85],
+    [14.49, 45.12]
+  ],
+  "merge": true
+}

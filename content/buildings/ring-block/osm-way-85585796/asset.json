@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-85585796",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Жилой дом, Коммунистическая 75",
+    "description": "Пятиэтажный панельный жилой дом с серо-бежевыми панелями, тёмным верхним техническим поясом, двумя рядами окон на торцах и балконами на SW и NE.",
+    "category": "buildings",
+    "tags": ["building", "residential", "floors-5", "panel"]
+  }
+}

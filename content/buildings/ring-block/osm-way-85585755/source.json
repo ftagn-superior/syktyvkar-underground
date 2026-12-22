@@ -1,0 +1,91 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-26.08, -35.38],
+    [-12.32, -42.17],
+    [26.08, 35.31],
+    [12.45, 42.16]
+  ],
+  "socle": 3.26,
+  "floors": 5,
+  "height": 15.2,
+  "windows": true,
+  "wallColor": "#c6b9b0",
+  "roofColor": "#5a5856",
+  "windowColor": "#29343c",
+  "wallMaterial": "panel",
+  "windowGlow": "window",
+  "windowLayout": {
+    "spacing": 3.6,
+    "width": 1.45,
+    "height": 1.45,
+    "overrides": [
+      {
+        "facing": ["SE"],
+        "none": true
+      }
+    ]
+  },
+  "details": {
+    "plinth": {
+      "height": 0.65,
+      "color": "#7a413b"
+    },
+    "parapet": {
+      "height": 0.35,
+      "copingColor": "#a29b93"
+    },
+    "paint": [
+      {
+        "facing": ["SE"],
+        "from": 0.06,
+        "to": 0.22,
+        "bottom": 1.6,
+        "top": 14.9,
+        "color": "#c8ba94"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.31,
+        "to": 0.43,
+        "bottom": 1.6,
+        "top": 14.9,
+        "color": "#c8ba94"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.52,
+        "to": 0.64,
+        "bottom": 1.6,
+        "top": 14.9,
+        "color": "#c8ba94"
+      },
+      {
+        "facing": ["SE"],
+        "from": 0.75,
+        "to": 0.94,
+        "bottom": 1.6,
+        "top": 14.9,
+        "color": "#c8ba94"
+      }
+    ],
+    "balconies": [
+      {
+        "facing": ["NE"],
+        "every": 10.5,
+        "width": 2.8,
+        "depth": 0.9,
+        "color": "#a8968a",
+        "glazing": "#9aa6ae",
+        "fromFloor": 1
+      }
+    ]
+  },
+  "doors": [
+    [20.36, 23.67],
+    [11.53, 5.85],
+    [2.32, -12.75],
+    [-6.52, -30.57]
+  ],
+  "merge": true
+}

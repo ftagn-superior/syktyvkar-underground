@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-85585834",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Жилой дом, Коммунистическая 71",
+    "description": "Пятиэтажный панельный жилой дом с серо-бежевыми панелями, двумя колонками окон на торцах, балконами на SW и NE и входами со стороны NE.",
+    "category": "buildings",
+    "tags": ["building", "residential", "floors-5", "panel"]
+  }
+}

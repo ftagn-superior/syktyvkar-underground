@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-695443225",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Торговое здание, Коммунистическая 85А",
+    "description": "Двухэтажное торговое здание со светлым первым этажом, красным фризом, зелёным углом на NE, входами на NE/SE и кирпично-мансардным вторым этажом под красной вальмовой крышей.",
+    "category": "buildings",
+    "tags": ["building", "retail", "floors-2"]
+  }
+}

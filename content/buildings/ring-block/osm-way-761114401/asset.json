@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-761114401",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Жилой дом, Коммунистическая 75/2",
+    "description": "Четырнадцатиэтажный кирпичный жилой дом с чередующимися терракотово-красными и кремовыми поясами кладки, остеклёнными лоджиями на SW и NE и кирпичным крыльцом со стороны SW.",
+    "category": "buildings",
+    "tags": ["building", "residential", "floors-14", "brick"]
+  }
+}

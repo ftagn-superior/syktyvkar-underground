@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-85585746",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Жилой дом, Коммунистическая 76А",
+    "description": "Пятиэтажный панельный жилой дом с серо-бежевыми панелями, остеклёнными лоджиями от первого этажа на SW и NE и двумя колонками широких окон на торцах.",
+    "category": "buildings",
+    "tags": ["building", "residential", "floors-5", "panel"]
+  }
+}

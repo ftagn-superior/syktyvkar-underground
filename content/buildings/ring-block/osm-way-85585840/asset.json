@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-85585840",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Жилой дом, Коммунистическая 81",
+    "description": "Пятиэтажный панельный жилой дом с серо-бежевыми панелями, двумя колонками окон на торце NW, балконами на NE и SW и входами со стороны SW.",
+    "category": "buildings",
+    "tags": ["building", "residential", "floors-5", "panel"]
+  }
+}

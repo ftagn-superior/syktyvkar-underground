@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "source": "OpenStreetMap API 0.6",
+  "license": "ODbL 1.0, © OpenStreetMap contributors",
+  "projection": "terrain-north/source.json",
+  "buildings": [
+    {
+      "id": "osm-way-117867292",
+      "issue": "S-242",
+      "query": "https://api.openstreetmap.org/api/0.6/way/117867292/full.json",
+      "retrieved": "2026-12-23",
+      "version": 6,
+      "osmTimestamp": "2024-05-31T12:45:02Z",
+      "responseSha256": "44747855b2b977445a8af29634d37138a7b070b16bcfdc004d4e4e68f8825313",
+      "levels": 2
+    }
+  ]
+}

@@ -1,0 +1,949 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-8.89, -15.87],
+    [4.11, -17.74],
+    [5.59, -7.55],
+    [4.26, -7.36],
+    [6.19, 5.87],
+    [7.4, 5.69],
+    [8.88, 15.88],
+    [-4.11, 17.75],
+    [-5.6, 7.56],
+    [-4.12, 7.35],
+    [-6.06, -5.88],
+    [-7.41, -5.68]
+  ],
+  "socle": 0.4,
+  "floors": 2,
+  "height": 5.8,
+  "windows": true,
+  "wallColor": "#9c774a",
+  "roofColor": "#77756b",
+  "windowColor": "#3b464b",
+  "wallMaterial": "wood",
+  "windowGlow": "window",
+  "details": {
+    "plinth": {
+      "height": 0.45,
+      "color": "#756c60"
+    }
+  },
+  "sections": [
+    {
+      "id": "north-entry",
+      "outline": [
+        [-7.87, -8.85],
+        [5.13, -10.72],
+        [5.59, -7.55],
+        [-7.41, -5.68]
+      ],
+      "doors": [[5.36, -9.13]],
+      "windowLayout": {
+        "recess": 0.08,
+        "sill": 0.78,
+        "height": 1.4,
+        "width": 1,
+        "spacing": 2,
+        "frameColor": "#e6e4dd",
+        "overrides": [
+          {
+            "facing": ["N", "S"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#756c60"
+        },
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0,
+            "to": 0.1,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["W"],
+            "from": 0.9,
+            "to": 1,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.303,
+            "to": 0.697,
+            "bottom": 3.55,
+            "top": 5.23,
+            "color": "#e6e4dd"
+          }
+        ]
+      }
+    },
+    {
+      "id": "north-wide",
+      "outline": [
+        [-8.32, -11.91],
+        [4.68, -13.78],
+        [5.13, -10.72],
+        [-7.87, -8.85]
+      ],
+      "windowLayout": {
+        "recess": 0.08,
+        "sill": 0.85,
+        "height": 1.5,
+        "width": 1.9,
+        "spacing": 2,
+        "frameColor": "#a9ada1",
+        "overrides": [
+          {
+            "facing": ["N", "S"],
+            "none": true
+          },
+          {
+            "facing": ["W"],
+            "width": 1
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#756c60"
+        },
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0.152,
+            "to": 0.848,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.152,
+            "to": 0.848,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "north-end",
+      "outline": [
+        [-8.89, -15.87],
+        [4.11, -17.74],
+        [4.68, -13.78],
+        [-8.32, -11.91]
+      ],
+      "windowLayout": {
+        "recess": 0.08,
+        "sill": 0.85,
+        "height": 1.5,
+        "width": 0.95,
+        "spacing": 3,
+        "frameColor": "#a9ada1",
+        "overrides": [
+          {
+            "facing": ["S"],
+            "none": true
+          },
+          {
+            "facing": ["N"],
+            "spacing": 8,
+            "group": 4,
+            "width": 0.85,
+            "gap": 0.55
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#756c60"
+        },
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0.92,
+            "to": 1,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["W"],
+            "from": 0,
+            "to": 0.08,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["N"],
+            "from": 0,
+            "to": 0.024,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["N"],
+            "from": 0.976,
+            "to": 1,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.349,
+            "to": 0.651,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.349,
+            "to": 0.651,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["N"],
+            "from": 0.298,
+            "to": 0.382,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["N"],
+            "from": 0.404,
+            "to": 0.489,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["N"],
+            "from": 0.511,
+            "to": 0.596,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["N"],
+            "from": 0.618,
+            "to": 0.702,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["N"],
+            "from": 0.298,
+            "to": 0.382,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["N"],
+            "from": 0.404,
+            "to": 0.489,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["N"],
+            "from": 0.511,
+            "to": 0.596,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["N"],
+            "from": 0.618,
+            "to": 0.702,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "middle-north",
+      "outline": [
+        [-6.06, -5.88],
+        [4.26, -7.36],
+        [4.75, -4],
+        [-5.57, -2.52]
+      ],
+      "windowLayout": {
+        "recess": 0.08,
+        "sill": 0.85,
+        "height": 1.5,
+        "frameColor": "#c9cbc2",
+        "width": 0.9,
+        "spacing": 2.2,
+        "group": 2,
+        "gap": 0.42,
+        "overrides": [
+          {
+            "facing": ["N", "S"],
+            "none": true
+          },
+          {
+            "facing": ["W"],
+            "width": 1,
+            "spacing": 2.2,
+            "group": 1
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#756c60"
+        },
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0.135,
+            "to": 0.476,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.524,
+            "to": 0.865,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.135,
+            "to": 0.476,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.524,
+            "to": 0.865,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "middle",
+      "outline": [
+        [-5.57, -2.52],
+        [4.75, -4],
+        [5.7, 2.51],
+        [-4.61, 3.99]
+      ],
+      "windowLayout": {
+        "recess": 0.08,
+        "sill": 0.85,
+        "height": 1.5,
+        "frameColor": "#c9cbc2",
+        "width": 1.9,
+        "spacing": 2.6,
+        "overrides": [
+          {
+            "facing": ["N", "S"],
+            "none": true
+          },
+          {
+            "facing": ["W"],
+            "width": 1,
+            "spacing": 2.2,
+            "group": 1
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#756c60"
+        },
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0.086,
+            "to": 0.414,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.586,
+            "to": 0.914,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.086,
+            "to": 0.414,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.586,
+            "to": 0.914,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "middle-south",
+      "outline": [
+        [-4.61, 3.99],
+        [5.7, 2.51],
+        [6.19, 5.87],
+        [-4.12, 7.35]
+      ],
+      "windowLayout": {
+        "recess": 0.08,
+        "sill": 0.85,
+        "height": 1.5,
+        "frameColor": "#c9cbc2",
+        "width": 0.9,
+        "spacing": 2.2,
+        "group": 2,
+        "gap": 0.42,
+        "overrides": [
+          {
+            "facing": ["N", "S"],
+            "none": true
+          },
+          {
+            "facing": ["W"],
+            "width": 1,
+            "spacing": 2.2,
+            "group": 1
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#756c60"
+        },
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0.135,
+            "to": 0.476,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.524,
+            "to": 0.865,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.135,
+            "to": 0.476,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.524,
+            "to": 0.865,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "south-entry",
+      "outline": [
+        [-5.6, 7.56],
+        [7.4, 5.69],
+        [7.86, 8.86],
+        [-5.14, 10.73]
+      ],
+      "doors": [[7.63, 7.27]],
+      "windowLayout": {
+        "recess": 0.08,
+        "sill": 0.78,
+        "height": 1.4,
+        "width": 1,
+        "spacing": 2,
+        "frameColor": "#e6e4dd",
+        "overrides": [
+          {
+            "facing": ["N", "S"],
+            "none": true
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#756c60"
+        },
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0.9,
+            "to": 1,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["W"],
+            "from": 0,
+            "to": 0.1,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.303,
+            "to": 0.697,
+            "bottom": 3.55,
+            "top": 5.23,
+            "color": "#e6e4dd"
+          }
+        ]
+      }
+    },
+    {
+      "id": "south-wide",
+      "outline": [
+        [-5.14, 10.73],
+        [7.86, 8.86],
+        [8.31, 11.92],
+        [-4.69, 13.79]
+      ],
+      "windowLayout": {
+        "recess": 0.08,
+        "sill": 0.85,
+        "height": 1.5,
+        "width": 1.9,
+        "spacing": 2,
+        "frameColor": "#e6e4dd",
+        "overrides": [
+          {
+            "facing": ["N", "S"],
+            "none": true
+          },
+          {
+            "facing": ["W"],
+            "width": 1
+          }
+        ]
+      },
+      "details": {
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 0.7,
+            "color": "#874a40"
+          },
+          {
+            "facing": ["W"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0,
+            "top": 0.45,
+            "color": "#756c60"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.152,
+            "to": 0.848,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#e6e4dd"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.152,
+            "to": 0.848,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#e6e4dd"
+          }
+        ]
+      }
+    },
+    {
+      "id": "south-end",
+      "outline": [
+        [-4.69, 13.79],
+        [8.31, 11.92],
+        [8.88, 15.88],
+        [-4.11, 17.75]
+      ],
+      "windowLayout": {
+        "recess": 0.08,
+        "sill": 0.85,
+        "height": 1.5,
+        "width": 0.95,
+        "spacing": 3,
+        "frameColor": "#e6e4dd",
+        "overrides": [
+          {
+            "facing": ["N"],
+            "none": true
+          },
+          {
+            "facing": ["S"],
+            "spacing": 8,
+            "group": 4,
+            "width": 0.85,
+            "gap": 0.55
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.45,
+          "color": "#756c60"
+        },
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0,
+            "to": 0.08,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["W"],
+            "from": 0.92,
+            "to": 1,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["S"],
+            "from": 0,
+            "to": 0.024,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["S"],
+            "from": 0.976,
+            "to": 1,
+            "bottom": 0.45,
+            "top": 5.8,
+            "color": "#bd9858"
+          },
+          {
+            "facing": ["E"],
+            "from": 0,
+            "to": 1,
+            "bottom": 0.45,
+            "top": 0.7,
+            "color": "#8a7350"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.349,
+            "to": 0.651,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#e6e4dd"
+          },
+          {
+            "facing": ["E"],
+            "from": 0.349,
+            "to": 0.651,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#e6e4dd"
+          },
+          {
+            "facing": ["S"],
+            "from": 0.298,
+            "to": 0.382,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["S"],
+            "from": 0.404,
+            "to": 0.489,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["S"],
+            "from": 0.511,
+            "to": 0.596,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["S"],
+            "from": 0.618,
+            "to": 0.702,
+            "bottom": 0.72,
+            "top": 2.5,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["S"],
+            "from": 0.298,
+            "to": 0.382,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["S"],
+            "from": 0.404,
+            "to": 0.489,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["S"],
+            "from": 0.511,
+            "to": 0.596,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          },
+          {
+            "facing": ["S"],
+            "from": 0.618,
+            "to": 0.702,
+            "bottom": 3.62,
+            "top": 5.4,
+            "color": "#858b7b"
+          }
+        ]
+      }
+    },
+    {
+      "id": "roof-middle",
+      "outline": [
+        [-7.27, -15.28],
+        [2.82, -16.73],
+        [7.41, 15.27],
+        [-2.68, 16.72]
+      ],
+      "elevation": 3.8,
+      "windows": false,
+      "details": {
+        "hippedRoof": {
+          "height": 2.5,
+          "color": "#77756b"
+        },
+        "roofSlab": {
+          "thickness": 0.2,
+          "overhang": 0.45,
+          "color": "#5f4a37"
+        }
+      }
+    },
+    {
+      "id": "roof-north",
+      "outline": [
+        [-8.75, -15.77],
+        [4.02, -17.61],
+        [5.45, -7.65],
+        [-7.32, -5.81]
+      ],
+      "elevation": 3.8,
+      "windows": false,
+      "details": {
+        "hippedRoof": {
+          "height": 2.6,
+          "color": "#77756b"
+        },
+        "roofSlab": {
+          "thickness": 0.2,
+          "overhang": 0.45,
+          "color": "#5f4a37"
+        }
+      }
+    },
+    {
+      "id": "roof-south",
+      "outline": [
+        [-5.45, 7.66],
+        [7.31, 5.82],
+        [8.74, 15.78],
+        [-4.02, 17.62]
+      ],
+      "elevation": 3.8,
+      "windows": false,
+      "details": {
+        "hippedRoof": {
+          "height": 2.6,
+          "color": "#77756b"
+        },
+        "roofSlab": {
+          "thickness": 0.2,
+          "overhang": 0.45,
+          "color": "#5f4a37"
+        }
+      }
+    },
+    {
+      "id": "dormer",
+      "outline": [
+        [1.57, -0.92],
+        [4.24, -1.31],
+        [4.44, 0.07],
+        [1.77, 0.46]
+      ],
+      "elevation": 5.5,
+      "height": 7.5,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#74503f",
+      "details": {
+        "hippedRoof": {
+          "height": 0.95,
+          "color": "#77756b"
+        },
+        "roofSlab": {
+          "thickness": 0.1,
+          "overhang": 0.32,
+          "color": "#5f4a37"
+        },
+        "paint": [
+          {
+            "facing": ["E"],
+            "from": 0.16,
+            "to": 0.84,
+            "bottom": 6.5,
+            "top": 7.25,
+            "color": "#241f1c"
+          }
+        ]
+      }
+    },
+    {
+      "id": "chimney-middle-north",
+      "outline": [
+        [2.19, -4.96],
+        [2.98, -5.07],
+        [3.07, -4.48],
+        [2.28, -4.36]
+      ],
+      "elevation": 5.8,
+      "height": 8.5,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#8d6a5e",
+      "roofColor": "#4a3a34",
+      "wallMaterial": "brick",
+      "details": {}
+    },
+    {
+      "id": "chimney-middle-south",
+      "outline": [
+        [3.43, 3.55],
+        [4.22, 3.44],
+        [4.31, 4.03],
+        [3.52, 4.15]
+      ],
+      "elevation": 5.8,
+      "height": 8.5,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#8d6a5e",
+      "roofColor": "#4a3a34",
+      "wallMaterial": "brick",
+      "details": {}
+    },
+    {
+      "id": "chimney-north-east",
+      "outline": [
+        [-0.21, -12.67],
+        [-0.33, -13.46],
+        [-0.92, -13.38],
+        [-0.81, -12.59]
+      ],
+      "elevation": 5.8,
+      "height": 9.2,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#6b4a41",
+      "roofColor": "#4a3a34",
+      "wallMaterial": "brick",
+      "details": {}
+    },
+    {
+      "id": "chimney-north-west",
+      "outline": [
+        [-2.59, -12.33],
+        [-2.7, -13.12],
+        [-3.3, -13.04],
+        [-3.18, -12.25]
+      ],
+      "elevation": 5.8,
+      "height": 9.2,
+      "floors": 1,
+      "windows": false,
+      "wallColor": "#6b4a41",
+      "roofColor": "#4a3a34",
+      "wallMaterial": "brick",
+      "details": {}
+    }
+  ],
+  "merge": true
+}

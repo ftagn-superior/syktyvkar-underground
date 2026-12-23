@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-117867292",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "улица 28-й Невельской Дивизии, 31",
+    "description": "Двухэтажный деревянный жилой дом с двумя выступающими крыльями: охристая дощатая обшивка, светлые угловые доски и наличники, два входа с козырьками со стороны улицы, вальмовая шиферная крыша с трубами и слуховым окном. Контур: © участники OpenStreetMap, ODbL 1.0.",
+    "category": "buildings",
+    "tags": ["apartment", "building", "documented-address", "floors-2", "hipped-roof", "wood"]
+  }
+}

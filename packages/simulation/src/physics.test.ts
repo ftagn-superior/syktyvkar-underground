@@ -21,6 +21,76 @@ describe('Havok shared world', () => {
       world.dispose();
     }
   });
+  it('drops leftover upward speed once the character has no support', async () => {
+    const world = await createPhysicsWorld(fixture(), await loadServerWasm(), false);
+    try {
+      world.createCharacter('own', { x: 0, y: 3, z: 0 });
+      world.restoreCharacter({ ...world.state('own'), velocity: { x: 0, y: 12, z: 0 } });
+      world.advance(1 / 60);
+      expect(world.state('own').velocity.y).toBeLessThanOrEqual(0);
+      expect(world.state('own').position.y).toBeLessThanOrEqual(3);
+    } finally {
+      world.dispose();
+    }
+  });
+  it.each([0.15, 0.19, 0.2, 0.21, 0.24])(
+    'checks a flight of steps with %s m risers across contact phases',
+    async (rise) => {
+      const definition = fixture();
+      const box = definition.entities[0];
+      definition.entities = [box];
+      for (let step = 1; step <= 6; step++)
+        definition.entities.push({
+          ...box,
+          entityId: `step-${step}`,
+          position: { x: 5 + step * 0.35, y: step * rise - 0.5, z: 0 },
+          size: { x: 10, y: 1, z: 8 },
+        });
+      const world = await createPhysicsWorld(definition, await loadServerWasm(), false);
+      try {
+        // Sweep one tick of travel. At 14 m/s, phase 4 starts at x = -2.04444…
+        // and used to get stuck at the first 20 cm riser.
+        const { character, tickRate } = definition.simulation;
+        for (const pause of [0, 15])
+          for (const sprint of [false, true]) {
+            const speed = sprint ? character.sprintSpeed : character.speed;
+            for (let phase = 0; phase < 21; phase++) {
+              const startX = -2 - (phase / 21) * (speed / tickRate);
+              const context = JSON.stringify({ rise, pause, sprint, phase });
+              world.createCharacter('own', { x: startX, y: 0.92, z: 0 });
+              const player = world.characters.get('own')!;
+              const release = pause + (sprint ? 40 : 140);
+              let airborne = 0;
+              let highest = 0;
+              let endX = startX;
+              for (let tick = 0; tick < release + 90; tick++) {
+                if (tick === pause) player.input = { moveX: 1, moveZ: 0, sprint };
+                if (tick === release) player.input = NEUTRAL_INPUT;
+                world.advance(1 / tickRate);
+                const { grounded, position } = world.state('own');
+                if (tick > 2 && !grounded) airborne++;
+                highest = Math.max(highest, position.y - character.height / 2);
+                if (tick === release - 1) endX = position.x;
+              }
+              expect(airborne, context).toBe(0);
+              if (rise > 0.2) {
+                expect(endX, context).toBeLessThan(0.35);
+                expect(highest, context).toBeLessThan(0.05);
+              } else {
+                expect(endX, context).toBeGreaterThan(2.5);
+                expect(highest, context).toBeLessThan(6 * rise + 0.05);
+                expect(world.state('own').position.y, context).toBeGreaterThan(
+                  6 * rise + character.height / 2,
+                );
+              }
+              world.removeCharacter('own');
+            }
+          }
+      } finally {
+        world.dispose();
+      }
+    },
+  );
   it('reads one player without exposing mutable physics state and handles removal', async () => {
     const world = await createAuthoritativeWorld(fixture());
     try {

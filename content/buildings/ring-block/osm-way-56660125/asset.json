@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-56660125",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 113А",
+    "description": "Двухэтажное здание из жёлто-коричневого кирпича с поясами красного кирпича, тёмным цоколем, красной дверью по центру юго-западного фасада, окнами в серо-зелёных переплётах и тёмной скатной крышей.",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-2", "hipped-roof"]
+  }
+}

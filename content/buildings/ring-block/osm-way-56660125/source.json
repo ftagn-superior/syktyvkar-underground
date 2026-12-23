@@ -1,0 +1,274 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [-11.04, -0.74],
+    [-3.55, -10.41],
+    [11.04, 0.73],
+    [3.56, 10.41]
+  ],
+  "socle": 0.94,
+  "height": 6.4,
+  "floors": 2,
+  "windows": true,
+  "wallColor": "#a98a63",
+  "roofColor": "#585654",
+  "windowColor": "#29343c",
+  "wallMaterial": "brick",
+  "windowGlow": "window",
+  "windowLayout": {
+    "spacing": 3.8,
+    "width": 1.35,
+    "height": 1.45,
+    "frameColor": "#a3a793"
+  },
+  "merge": true,
+  "sections": [
+    {
+      "id": "ground",
+      "outline": [
+        [-11.04, -0.74],
+        [-3.55, -10.41],
+        [11.04, 0.73],
+        [3.56, 10.41]
+      ],
+      "height": 3.2,
+      "floors": 1,
+      "windowLayout": {
+        "spacing": 4,
+        "width": 1.35,
+        "height": 1.45,
+        "frameColor": "#a3a793",
+        "overrides": [
+          {
+            "facing": ["SE"],
+            "spacing": 4.8,
+            "margin": 1.5
+          },
+          {
+            "facing": ["NE"],
+            "spacing": 3.4
+          },
+          {
+            "facing": ["NW"],
+            "spacing": 2.8,
+            "width": 1.1,
+            "height": 1,
+            "sill": 0.7
+          }
+        ]
+      },
+      "details": {
+        "plinth": {
+          "height": 0.3,
+          "color": "#4c433e"
+        },
+        "paint": [
+          {
+            "facing": ["SW"],
+            "from": 0.44,
+            "to": 0.56,
+            "bottom": 0.3,
+            "top": 2.85,
+            "color": "#cfcac0"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.45,
+            "to": 0.55,
+            "bottom": 0.3,
+            "top": 2.65,
+            "color": "#9c4138"
+          },
+          {
+            "facing": ["SE"],
+            "from": 0.8,
+            "to": 0.89,
+            "bottom": 0.3,
+            "top": 2.4,
+            "color": "#c9c8c2"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 0.2,
+            "bottom": 0.55,
+            "top": 0.7000000000000001,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.8,
+            "to": 1,
+            "bottom": 0.55,
+            "top": 0.7000000000000001,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 0.2,
+            "bottom": 0.95,
+            "top": 1.0999999999999999,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.8,
+            "to": 1,
+            "bottom": 0.95,
+            "top": 1.0999999999999999,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 0.2,
+            "bottom": 1.85,
+            "top": 2.0,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.8,
+            "to": 1,
+            "bottom": 1.85,
+            "top": 2.0,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 0.2,
+            "bottom": 2.25,
+            "top": 2.4,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.8,
+            "to": 1,
+            "bottom": 2.25,
+            "top": 2.4,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 1,
+            "bottom": 2.95,
+            "top": 3.1,
+            "color": "#9a4534"
+          }
+        ]
+      }
+    },
+    {
+      "id": "top",
+      "outline": [
+        [-11.04, -0.74],
+        [-3.55, -10.41],
+        [11.04, 0.73],
+        [3.56, 10.41]
+      ],
+      "elevation": 3.2,
+      "height": 6.4,
+      "floors": 1,
+      "windowLayout": {
+        "spacing": 3.4,
+        "width": 1.35,
+        "height": 1.45,
+        "frameColor": "#a3a793",
+        "overrides": [
+          {
+            "facing": ["SE"],
+            "spacing": 4.2,
+            "margin": 1.5
+          },
+          {
+            "facing": ["NE"],
+            "spacing": 2.8
+          },
+          {
+            "facing": ["NW"],
+            "spacing": 2.8,
+            "width": 1.1,
+            "height": 1,
+            "sill": 0.7
+          }
+        ]
+      },
+      "details": {
+        "hippedRoof": {
+          "height": 2.4,
+          "color": "#585654"
+        },
+        "paint": [
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 0.2,
+            "bottom": 3.4,
+            "top": 3.55,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.8,
+            "to": 1,
+            "bottom": 3.4,
+            "top": 3.55,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 0.2,
+            "bottom": 3.8,
+            "top": 3.9499999999999997,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.8,
+            "to": 1,
+            "bottom": 3.8,
+            "top": 3.9499999999999997,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 0.2,
+            "bottom": 4.65,
+            "top": 4.800000000000001,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.8,
+            "to": 1,
+            "bottom": 4.65,
+            "top": 4.800000000000001,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0,
+            "to": 0.2,
+            "bottom": 5.05,
+            "top": 5.2,
+            "color": "#9a4534"
+          },
+          {
+            "facing": ["SW"],
+            "from": 0.8,
+            "to": 1,
+            "bottom": 5.05,
+            "top": 5.2,
+            "color": "#9a4534"
+          }
+        ]
+      }
+    }
+  ]
+}

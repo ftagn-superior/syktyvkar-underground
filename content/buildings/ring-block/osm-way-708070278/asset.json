@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-708070278",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Дворовое одноэтажное здание",
+    "description": "Одноэтажное дворовое строение в нейтральном исполнении (доступна только пользовательская интерьерная панорама 2020-03; наружные фасады не подтверждены).",
+    "category": "buildings",
+    "tags": ["building", "floors-1"]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "formatVersion": 1,
+  "outline": [
+    [4.1, 0.94],
+    [-2.18, 3.58],
+    [-4.11, -0.88],
+    [2.29, -3.58]
+  ],
+  "socle": 0.67,
+  "height": 3.1,
+  "floors": 1,
+  "windows": false,
+  "wallColor": "#9c8b7d",
+  "roofColor": "#56585a",
+  "windowColor": "#29343c",
+  "windowGlow": "none",
+  "details": {
+    "paint": [
+      {
+        "facing": ["all"],
+        "from": 0,
+        "to": 1,
+        "bottom": 2.2,
+        "top": 3.1,
+        "color": "#3252a2"
+      }
+    ]
+  },
+  "merge": true
+}

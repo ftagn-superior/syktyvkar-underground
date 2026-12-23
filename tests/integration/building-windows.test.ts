@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SURFACE_KIND } from '../../packages/contracts/src/index.js';
+import { SURFACE_KIND, validateClosedMeshTopology } from '../../packages/contracts/src/index.js';
 import { generateFootprint, type FootprintRecipe } from '../../tools/world-build/src/city.js';
 import { encodeStaticGlb } from '../../tools/world-build/src/glb.js';
 import { edgesOf } from '../../tools/world-build/src/facade.js';
@@ -199,15 +199,35 @@ describe('окна зданий по контуру', () => {
 });
 
 describe('цоколь внутри модели (socle)', () => {
-  it('поднимает здание и ставит под ним сплошную призму с коллайдером', () => {
+  it('поднимает здание и продолжает коллайдер корпуса до низа цоколя', () => {
     const plain = generateFootprint('socle-test', box);
     const raised = generateFootprint('socle-test', { ...box, socle: 2.5 });
     expect(raised.physics.bounds.min.y).toBeCloseTo(0);
     expect(raised.physics.bounds.max.y).toBeCloseTo(plain.physics.bounds.max.y + 2.5);
-    const ids = raised.physics.colliders.map((c) => c.id);
-    expect(ids).toContain('socle-0');
-    const body = raised.physics.colliders.find((c) => c.id === 'body')!;
-    expect(body.position.y).toBeCloseTo(2.5);
+    // Одна призма на всю высоту: стык двух тел в плоскости стены подбрасывал персонажа.
+    const heights = (r: typeof plain) =>
+      r.physics.colliders.map((c) => {
+        if (c.kind !== 'mesh') throw new Error('mesh expected');
+        expect(validateClosedMeshTopology(c.vertices, c.indices)).toBe(true);
+        const ys = c.vertices.filter((_, i) => i % 3 === 1);
+        return [c.id, c.position.y + Math.min(...ys), c.position.y + Math.max(...ys)];
+      });
+    expect(heights(raised)).toEqual([['body', 0, 11.5]]);
+    // Корпуса одного контура друг на друге — тоже одна призма, уступ остаётся отдельным телом.
+    const inner = box.outline.map(([x, z]) => [x / 2, z / 2] as Point2);
+    const stacked = generateFootprint('socle-test', {
+      ...box,
+      socle: 2,
+      sections: [
+        { id: 'base', outline: box.outline, height: 3, floors: 1 },
+        { id: 'upper', outline: box.outline, elevation: 3 },
+        { id: 'tower', outline: inner, elevation: 9, height: 12, floors: 1 },
+      ],
+    });
+    expect(heights(stacked)).toEqual([
+      ['base-body', 0, 11],
+      ['tower-body', 11, 14],
+    ]);
     // Окна поднимаются вместе с этажами.
     const lowest = (r: typeof plain) =>
       Math.min(

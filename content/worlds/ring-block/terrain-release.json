@@ -33075,8 +33075,8 @@
     "extendToWorldBounds": true
   },
   "expected": {
-    "assetReleaseVersion": "c459e2655d03e1313cd039d7767a23334785d2c932667718a3b2178d8b74211c",
+    "assetReleaseVersion": "18ca202736ee24256d0c309e583c21e77c1006d87cbacf21f480acbae01cf588",
     "seedVersion": "7294b7e83225ee7cfa9e760fcd0225a3a05da552d744661db5f920e50e68f43f",
-    "mapVersion": "717e4396c3357ceb12f27b44e5b48eef62456753609950dd60e81ea9f6401c2d"
+    "mapVersion": "8226409bc2db886901cc550b538d92a38f89254e8037cbbb8814f50707cb4cd7"
   }
 }

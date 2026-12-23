@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "assetId": "osm-way-1326208158",
+  "source": {
+    "kind": "footprint",
+    "file": "source.json"
+  },
+  "metadata": {
+    "name": "Ленина, 56",
+    "description": "Высокое техническое здание (около 24 м): светлая плиточная база, два этажа ленточного остекления на северо-востоке и глухой светло-серый панельный объём с узкими вертикальными швами (фасады SE и NW без панорамы или закрыты).",
+    "category": "buildings",
+    "tags": ["building", "documented-address", "floors-6", "office"]
+  }
+}

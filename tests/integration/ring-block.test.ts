@@ -330,7 +330,7 @@ describe('детали фасадов и модели из конструкто�
         .positions.filter((_, i) => i % 3 === 1);
 
     const plate = build(2, {});
-    expect(plate.physics.colliders.map((c) => c.id)).toEqual(['body', 'detail-0', 'socle-0']);
+    expect(plate.physics.colliders.map((c) => c.id)).toEqual(['body', 'detail-0']);
     expect(Math.min(...yOf(plate))).toBeCloseTo(2, 9);
     expect(Math.max(...yOf(plate))).toBeCloseTo(2.24, 9);
 
@@ -357,9 +357,24 @@ describe('детали фасадов и модели из конструкто�
       );
     expect(inside(1, 1.95)).toBe(true);
     expect(inside(1, 2.05)).toBe(false);
+    // Навес и две стойки твёрдые: detail-0 — тамбур.
+    expect(built.physics.colliders.map((c) => c.id)).toEqual([
+      'body',
+      'detail-0',
+      'detail-1',
+      'detail-2',
+      'detail-3',
+      'stairs',
+    ]);
     // Середина марша: тело доходит до кромок ступеней, но не выше.
     expect(inside(2.4 + 0.75, 2 - 0.375 - 0.03)).toBe(true);
     expect(inside(2.4 + 0.75, 2 - 0.375 + 0.03)).toBe(false);
+
+    // Одна ступень: конец марша совпадает с началом сглаженного перелома.
+    const single = build(2, { stairs: { ...stairs, steps: 1 } }).physics.colliders;
+    const step = single.find((c) => c.id === 'stairs')!;
+    if (step.kind !== 'mesh') throw new Error('mesh expected');
+    expect(validateClosedMeshTopology(step.vertices, step.indices)).toBe(true);
 
     expect(() => build(undefined, { stairs })).toThrow('Porch stairs need a socle');
     expect(() => build(1, { stairs })).toThrow('Porch stairs need a socle');
@@ -382,12 +397,13 @@ describe('детали фасадов и модели из конструкто�
     const stairs = physics.colliders.find((c) => c.id === 'stairs')!;
     if (stairs.kind !== 'mesh') throw new Error('mesh expected');
     const y0 = release.groundTerrain.seedY[id] + stairs.position.y;
-    // Вершины тела: по пять на каждом боку — низ у стены, низ марша, последняя ступень, площадка, стена.
-    const corners = Array.from({ length: 10 }, (_, i) => stairs.vertices.slice(i * 3, i * 3 + 3));
+    // Вершины тела: по семь на каждом боку — низ у стены, низ марша, последняя ступень, три точки
+    // сглаженного перелома, стена.
+    const corners = Array.from({ length: 14 }, (_, i) => stairs.vertices.slice(i * 3, i * 3 + 3));
     const ground = ([x, , z]: number[]) =>
       sampleTerrain(grid, position.x + x, position.z + z)!.height;
-    for (const side of [corners.slice(0, 5), corners.slice(5)]) {
-      const [wallBase, flightBase, lastStep, landing] = side;
+    for (const side of [corners.slice(0, 7), corners.slice(7)]) {
+      const [wallBase, flightBase, lastStep, , , landing] = side;
       for (const base of [wallBase, flightBase])
         expect(y0 + base[1]).toBeLessThan(ground(base) - 0.05);
       // Марш заканчивается под землёй, площадка — над ней.

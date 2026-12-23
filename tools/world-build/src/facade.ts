@@ -612,12 +612,16 @@ function porchStairs(
     );
   block(0, top, 0);
   for (let k = 1; k <= steps; k++) block(top + (k - 1) * run, top + k * run, -k * rise);
-  // Профиль [вынос, высота] против часовой стрелки, если смотреть против edge.d.
+  // Профиль [вынос, высота] против часовой стрелки, если смотреть против edge.d. Перелом у площадки
+  // сглажен на длину ступени в обе стороны (до rise / 4 ниже кромки): на остром ребре бегущий
+  // персонаж терял опору и взлетал, а на спуске отрывался от марша.
   const profile = [
     [0, -depth],
     [end, -depth],
-    [end, -drop],
-    [top, 0],
+    ...(steps > 1 ? [[end, -drop]] : []),
+    [top + run, -rise],
+    [top, -rise / 4],
+    [top - run, 0],
     [0, 0],
   ];
   const n = profile.length;
@@ -910,12 +914,12 @@ export function buildFacade(
     const center = along(edge, s, spec.height / 2, body.depth / 2);
     addOrientedBox(walls, center, [body.width, spec.height, body.depth], edge.d);
     boxes.push({ center, size: [body.width, spec.height, body.depth], u: edge.d });
-    addOrientedBox(
-      roof,
-      along(edge, s, spec.height + 0.3, spec.depth / 2),
-      [spec.width, 0.6, spec.depth],
-      edge.d,
-    );
+    // Навес и стойки: у крыльца с лестницей на площадку можно взойти, поэтому они твёрдые.
+    const solid = (part: StaticMeshPart, center: number[], size: number[]) => {
+      addOrientedBox(part, center, size, edge.d);
+      if (spec.stairs) boxes.push({ center, size, u: edge.d });
+    };
+    solid(roof, along(edge, s, spec.height + 0.3, spec.depth / 2), [spec.width, 0.6, spec.depth]);
     // Вывеска на торце навеса и дверь на фасаде тамбура.
     facadeQuad(
       sign,
@@ -928,11 +932,10 @@ export function buildFacade(
     );
     facadeQuad(door, edge, s - 0.9, s + 0.9, 0, 2.3, body.depth + 0.02);
     for (const side of [-1, 1])
-      addOrientedBox(
+      solid(
         walls,
         along(edge, s + side * (spec.width / 2 - 0.3), spec.height / 2, spec.depth - 0.3),
         [0.3, spec.height, 0.3],
-        edge.d,
       );
     if (spec.stairs) stairs = porchStairs(steps, edge, s, spec.width, body.depth, spec.stairs);
     else

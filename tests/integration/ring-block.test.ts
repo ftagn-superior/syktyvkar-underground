@@ -357,15 +357,32 @@ describe('детали фасадов и модели из конструкто�
       );
     expect(inside(1, 1.95)).toBe(true);
     expect(inside(1, 2.05)).toBe(false);
-    // Навес и две стойки твёрдые: detail-0 — тамбур.
+    // Твёрдые навес, две стойки и по одной коробке перил на сторону: detail-0 — тамбур.
     expect(built.physics.colliders.map((c) => c.id)).toEqual([
       'body',
       'detail-0',
       'detail-1',
       'detail-2',
       'detail-3',
+      'detail-4',
+      'detail-5',
       'stairs',
     ]);
+    // Видимые перила целиком внутри своих коробок: от стены до конца марша, поручень на 0,9 м.
+    const rails = built.parts.find((part) => part.partId === 'porch-rails')!;
+    const boxes = built.physics.colliders.filter((c) => /^detail-[45]$/.test(c.id));
+    for (let i = 0; i < rails.positions.length; i += 3) {
+      const [px, py, pz] = rails.positions.slice(i, i + 3);
+      const within = boxes.some(
+        (c) =>
+          c.kind === 'box' &&
+          Math.abs(px - c.position.x) <= c.size.x / 2 &&
+          Math.abs(py - c.position.y) <= c.size.y / 2 + 1e-9 &&
+          Math.abs(pz - c.position.z) <= c.size.z / 2 + 1e-9,
+      );
+      expect(within).toBe(true);
+    }
+    expect(plate.parts.some((part) => part.partId === 'porch-rails')).toBe(false);
     // Середина марша: тело доходит до кромок ступеней, но не выше.
     expect(inside(2.4 + 0.75, 2 - 0.375 - 0.03)).toBe(true);
     expect(inside(2.4 + 0.75, 2 - 0.375 + 0.03)).toBe(false);

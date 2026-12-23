@@ -96,15 +96,76 @@ describe('крыльцо SW2 детсада, Интернациональная,
       }
   });
 
-  it('бег в низкий бок марша не подбрасывает выше площадки', () => {
+  /**
+   * Наибольшая высота стоп над поверхностью прямо под ними (грунт, площадка или марш) и самый
+   * долгий отрезок без опоры: относительно площадки взлёт у низкого бока марша не виден.
+   */
+  const lift = (start: { x: number; z: number }, direction: Direction, ticks: number) => {
+    const { stairs, depth, width } = house.recipe.details.porch;
+    const crest = depth * 0.75 + stairs.landing;
+    let highest = -Infinity,
+      airborne = 0,
+      longest = 0;
+    house.run(start, direction, true, ticks, (feet) => {
+      const { along, out } = local(feet);
+      const step = floor - Math.max(0, out - crest) * (stairs.rise / stairs.run);
+      const terrain = house.ground(feet.x, feet.z);
+      const surface = Math.abs(along) <= width / 2 ? Math.max(terrain, step) : terrain;
+      highest = Math.max(highest, feet.y - surface);
+      airborne = house.world.getPlayerState('p')!.grounded ? 0 : airborne + 1;
+      longest = Math.max(longest, airborne);
+    });
+    return { highest, longest };
+  };
+
+  it('спринт в бок крыльца не отрывает персонажа от местной поверхности', () => {
+    // Точки проверки S-132: было 0,602 м и 21 такт без опоры, 0,513 м и 19 тактов.
+    for (const [start, direction] of [
+      [{ x: 1149.858286736, z: -135.878281301 }, [-0.833827421, -0.552025209]],
+      [{ x: 1149.791949793, z: -135.480664136 }, [-0.7747607333, -0.6322545422]],
+    ] as const) {
+      const { highest, longest } = lift(start, direction, 27);
+      expect(highest).toBeLessThan(0.2);
+      expect(longest).toBeLessThan(10);
+    }
+    // Оба бока от стены до конца марша, прямо и наискось.
     for (const from of [-1, 1])
-      for (let out = 3.3; out < 5; out += 0.15) {
-        const direction = [-from * side[0], -from * side[1]] as const;
-        expect(ascend(at(from * 5.7, out), direction, true).highest).toBeLessThan(0.2);
+      for (let out = 0.6; out < 6; out += 0.3)
+        for (const angle of [-40, -20, 0, 20, 40]) {
+          const across = -from * Math.cos((angle * Math.PI) / 180),
+            outward = Math.sin((angle * Math.PI) / 180);
+          const start = at(from * 2.7 - across * 2.5, out - outward * 2.5);
+          // Старт вплотную к стене дома занят.
+          if (out - outward * 2.5 < 0.6) continue;
+          const direction = [
+            side[0] * across + down[0] * outward,
+            side[1] * across + down[1] * outward,
+          ] as const;
+          const { highest, longest } = lift(start, direction, 27);
+          expect(highest).toBeLessThan(0.2);
+          expect(longest).toBeLessThan(12);
+        }
+  }, 60_000);
+
+  it('перила удерживают персонажа на марше и не подбрасывают его', () => {
+    for (const from of [-1, 1])
+      for (const turn of [0.3, 0.6, 1]) {
+        const length = Math.hypot(turn, 1);
+        const direction = [
+          (up[0] + from * turn * side[0]) / length,
+          (up[1] + from * turn * side[1]) / length,
+        ] as const;
+        let widest = 0;
+        house.run(at(0, 7), direction, true, 42, (feet) => {
+          const { along, out } = local(feet);
+          if (out < 5) widest = Math.max(widest, Math.abs(along));
+        });
+        expect(widest).toBeLessThan(2.7 - 0.35);
+        expect(lift(at(0, 7), direction, 42).highest).toBeLessThan(0.2);
       }
   });
 
-  it('навес, стойки и ступени твёрдые, площадка и подход свободны', () => {
+  it('навес, стойки, перила и ступени твёрдые, площадка и подход свободны', () => {
     const { world, ground } = house;
     const check = (point: { x: number; z: number }, feet: number) =>
       world.checkPlayerSpawnPosition({ ...point, y: feet + 0.92 });
@@ -112,6 +173,13 @@ describe('крыльцо SW2 детсада, Интернациональная,
     expect(check({ x: 1145.930094, z: -143.085174 }, floor)).toEqual(blocked);
     for (const along of [-2.4, 2.4]) expect(check(at(along, 1.1), floor)).toEqual(blocked);
     expect(check(at(0, 1.3), floor + 1)).toEqual(blocked);
+    for (const along of [-2.71, 2.71])
+      for (const [out, feet] of [
+        [1.8, floor],
+        [3.5, floor - 0.45],
+        [5, floor - 0.9],
+      ])
+        expect(check(at(along, out), feet)).toEqual(blocked);
     for (const [x, z] of [
       [1147.315, -140.987],
       [1146.335, -139.786],

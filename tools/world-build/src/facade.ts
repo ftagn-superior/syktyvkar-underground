@@ -210,11 +210,13 @@ export function addOrientedBox(
   size: number[],
   u: Point2,
   v: Point2 = [-u[1], u[0]],
+  /** Подъём на метр вдоль v: боковые грани остаются отвесными. */
+  slope = 0,
 ) {
   const [hx, hy, hz] = size.map((n) => n / 2);
   const corner = (a: number, b: number, c: number) => [
     center[0] + u[0] * hx * a + v[0] * hz * c,
-    center[1] + hy * b,
+    center[1] + hy * b + slope * hz * c,
     center[2] + u[1] * hx * a + v[1] * hz * c,
   ];
   const quads = [
@@ -637,6 +639,62 @@ function porchStairs(
   return { vertices, indices, depth };
 }
 
+/**
+ * Перила по бокам площадки и марша. Без них бегущий сбоку персонаж задевал низкое ребро марша, его
+ * нормаль считалась склоном, и персонажа подбрасывало. Коллайдер — одна отвесная коробка на сторону,
+ * от стены до конца марша и от низа лестницы до поручня площадки: на стыке коробок, у наклонной
+ * коробки и у сетки с рёбрами в стене подброс остаётся. Внешняя грань вынесена за бок ступеней,
+ * чтобы капсула касалась только перил.
+ */
+function porchRails(
+  part: StaticMeshPart,
+  boxes: FacadeResult['boxes'],
+  edge: Edge,
+  s: number,
+  width: number,
+  bodyDepth: number,
+  { landing, steps, rise, run }: PorchStairs,
+) {
+  const top = bodyDepth + landing,
+    length = steps * run,
+    slope = rise / run,
+    height = 0.9,
+    depth = steps * rise + 0.3;
+  const flight = Math.max(1, Math.round(length / 1.1)),
+    posts = [
+      0.03,
+      ...Array.from({ length: flight }, (_, i) => top + (length * i) / flight),
+      top + length - 0.03,
+    ];
+  for (const side of [-1, 1]) {
+    const at = s + side * (width / 2 + 0.01);
+    // Поручень и средняя перекладина: ровно вдоль площадки, затем вдоль кромок ступеней.
+    for (const y of [height - 0.03, height / 2]) {
+      addOrientedBox(part, along(edge, at, y, top / 2), [0.05, 0.06, top], edge.d);
+      addOrientedBox(
+        part,
+        along(edge, at, y - (length * slope) / 2, top + length / 2),
+        [0.05, 0.06, length],
+        edge.d,
+        undefined,
+        slope,
+      );
+    }
+    for (const out of posts)
+      addOrientedBox(
+        part,
+        along(edge, at, height / 2 - 0.13 - Math.max(0, out - top) * slope, out),
+        [0.06, height + 0.2, 0.06],
+        edge.d,
+      );
+    boxes.push({
+      center: along(edge, at, (height - depth) / 2, (top + length) / 2),
+      size: [0.1, height + depth, top + length],
+      u: edge.d,
+    });
+  }
+}
+
 /** Рёбра с витринами первого этажа: на них нет окон первого этажа. */
 export function shopfrontEdges(edges: Edge[], details: FacadeDetails | undefined): Set<number> {
   const shop = details?.shopfront;
@@ -937,8 +995,12 @@ export function buildFacade(
         along(edge, s + side * (spec.width / 2 - 0.3), spec.height / 2, spec.depth - 0.3),
         [0.3, spec.height, 0.3],
       );
-    if (spec.stairs) stairs = porchStairs(steps, edge, s, spec.width, body.depth, spec.stairs);
-    else
+    if (spec.stairs) {
+      stairs = porchStairs(steps, edge, s, spec.width, body.depth, spec.stairs);
+      const rails = meshPart('porch-rails', 'detail', '#c4c8ca');
+      porchRails(rails, boxes, edge, s, spec.width, body.depth, spec.stairs);
+      parts.push(rails);
+    } else
       addOrientedBox(
         steps,
         along(edge, s, 0.12, body.depth + 0.8),

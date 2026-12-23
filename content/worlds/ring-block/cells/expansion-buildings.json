@@ -4524,6 +4524,26 @@
       }
     },
     {
+      "entityId": "osm-way-117867292",
+      "assetId": "osm-way-117867292",
+      "position": {
+        "x": -413.49,
+        "y": 0,
+        "z": -1232.78
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "sourceRef": {
+        "provider": "osm",
+        "type": "way",
+        "id": "117867292"
+      }
+    },
+    {
       "entityId": "osm-way-118038979",
       "assetId": "osm-way-118038979",
       "position": {

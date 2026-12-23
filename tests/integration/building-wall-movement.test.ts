@@ -71,3 +71,67 @@ describe('бег в стену дома на отдельном фундамен
     60_000,
   );
 });
+
+// Строки 3526, 3527, 3428, 3429 и 2884 матрицы S-242-other-houses.csv.
+// На стыке с фундаментом после остановки капсула входила в стену на 3 см.
+const STOPS = [
+  {
+    id: 'osm-way-92104556',
+    move: [0.42093710837741416, 0.907089825094991],
+    starts: [
+      [-199.01281132513225, -330.371269475285],
+      [-199.0338581805511, -330.4166239665397],
+    ],
+  },
+  {
+    id: 'osm-way-85585763',
+    move: [-0.9047572102715964, 0.4259276821968235],
+    starts: [
+      [-106.68572836918521, -305.72778304659045],
+      [-106.64049050867163, -305.7490794307003],
+    ],
+  },
+  {
+    id: 'osm-way-1317554464',
+    move: [-0.8823529411764708, 0.4705882352941175],
+    starts: [[96.6470588235294, -22.961764705882352]],
+  },
+] as const;
+
+it.each(STOPS)(
+  '$id: точное восстановление у стены с проверкой реального пересечения',
+  async ({ id, move: [moveX, moveZ], starts }) => {
+    const { world, ground } = await buildingMovement(id);
+    try {
+      for (const [x, z] of starts)
+        for (const pause of [0, 30]) {
+          const center = world.getPlayerSpawnPosition({ x, y: ground(x, z), z });
+          expect(world.addPlayerAtPosition('p', center)).toBeTruthy();
+          for (let tick = 0; tick < pause; tick++) world.step();
+          world.setInput('p', { moveX, moveZ, sprint: true });
+          for (let tick = 0; tick < 20; tick++) world.step();
+          world.setInput('p', { moveX: 0, moveZ: 0 });
+          for (let tick = 0; tick < 150; tick++) world.step();
+          const { position, grounded } = world.getPlayerState('p')!;
+          expect(grounded).toBe(true);
+          expect((position.x - x) * moveX + (position.z - z) * moveZ).toBeGreaterThan(2.5);
+          expect(world.checkPlayerSpawnPosition(position, 'p')).toEqual({ ok: true });
+          expect(world.respawnPlayerAtPosition('p', position)).toBe(true);
+          const intoWall = {
+            ...position,
+            x: position.x + 0.15 * moveX,
+            z: position.z + 0.15 * moveZ,
+          };
+          expect(world.checkPlayerSpawnPosition(intoWall, 'p')).toEqual({
+            ok: false,
+            reason: 'BLOCKED',
+          });
+          expect(world.respawnPlayerAtPosition('p', intoWall)).toBe(false);
+          world.removePlayer('p');
+        }
+    } finally {
+      world.dispose();
+    }
+  },
+  60_000,
+);

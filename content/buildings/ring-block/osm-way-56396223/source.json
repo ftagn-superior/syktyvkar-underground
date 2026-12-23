@@ -47,7 +47,13 @@
       "height": 2.6,
       "wallColor": "#e4ded2",
       "roofColor": "#b8b8b4",
-      "doorColor": "#efede7"
+      "doorColor": "#efede7",
+      "stairs": {
+        "landing": 1.2,
+        "steps": 9,
+        "rise": 0.14,
+        "run": 0.36
+      }
     }
   },
   "merge": true

@@ -464,6 +464,20 @@ function generatePrism(
       restitution: fixed.restitution,
     });
   });
+  if (facade.stairs) {
+    const { depth, vertices, indices } = facade.stairs;
+    // Лестница уходит ниже пола: без цоколя такой глубины она вышла бы под начало модели.
+    if (!(recipe.socle !== undefined && recipe.socle >= depth))
+      throw new Error(`Porch stairs need a socle of at least ${depth.toFixed(2)} m: ${assetId}`);
+    colliders.push({
+      id: 'stairs',
+      kind: 'mesh',
+      position: { x: 0, y: 0, z: 0 },
+      ...fixed,
+      vertices,
+      indices,
+    });
+  }
   return {
     parts,
     physics: { assetId, bounds: boundsOf(parts), colliders },

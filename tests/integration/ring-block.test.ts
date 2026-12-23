@@ -4,7 +4,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  sampleTerrain,
   validateBuildingPhysicsAsset,
+  validateClosedMeshTopology,
+  validateTerrainGrid,
   pointInsideClosedMesh,
 } from '../../packages/contracts/src/index.js';
 import { triangulate, clipRing, type Point2 } from '../../tools/world-build/src/triangulate.js';
@@ -303,6 +306,94 @@ describe('детали фасадов и модели из конструкто�
     expect(pointInsideClosedMesh({ x: 20, y: 1, z: 0 }, bridge.vertices, bridge.indices)).toBe(
       false,
     );
+  });
+
+  it('лестница крыльца: видимые ступени и замкнутое тело ниже пола, без неё — прежняя плита', () => {
+    const porch = {
+      facing: 'S' as const,
+      width: 5,
+      depth: 1.6,
+      height: 2.8,
+      wallColor: '#e7c548',
+      roofColor: '#e9e6df',
+    };
+    const stairs = { landing: 1.2, steps: 5, rise: 0.15, run: 0.3 };
+    const build = (socle: number | undefined, details: object) =>
+      generateFootprint('test-stairs', {
+        ...base,
+        socle,
+        details: { porch: { ...porch, ...details } },
+      });
+    const yOf = (built: ReturnType<typeof build>) =>
+      built.parts
+        .find((part) => part.partId === 'porch-steps')!
+        .positions.filter((_, i) => i % 3 === 1);
+
+    const plate = build(2, {});
+    expect(plate.physics.colliders.map((c) => c.id)).toEqual(['body', 'detail-0', 'socle-0']);
+    expect(Math.min(...yOf(plate))).toBeCloseTo(2, 9);
+    expect(Math.max(...yOf(plate))).toBeCloseTo(2.24, 9);
+
+    const built = build(2, { stairs });
+    validateBuildingPhysicsAsset(built.physics);
+    // Площадка вровень с полом, низ на 0,3 м глубже последней ступени.
+    expect(Math.max(...yOf(built))).toBeCloseTo(2, 9);
+    expect(Math.min(...yOf(built))).toBeCloseTo(2 - 5 * 0.15 - 0.3, 9);
+    const body = built.physics.colliders.find((c) => c.id === 'stairs')!;
+    if (body.kind !== 'mesh') throw new Error('mesh expected');
+    expect(validateClosedMeshTopology(body.vertices, body.indices)).toBe(true);
+    // Крыльцо стоит на самом длинном южном фасаде: вынос — вдоль +Z от него.
+    const xs = body.vertices.filter((_, i) => i % 3 === 0),
+      zs = body.vertices.filter((_, i) => i % 3 === 2);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2,
+      wall = Math.min(...zs);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(5, 9);
+    expect(Math.max(...zs) - wall).toBeCloseTo(1.2 + 1.2 + 5 * 0.3, 9);
+    const inside = (out: number, y: number) =>
+      pointInsideClosedMesh(
+        { x: x + 0.1, y: y - body.position.y, z: wall + out },
+        body.vertices,
+        body.indices,
+      );
+    expect(inside(1, 1.95)).toBe(true);
+    expect(inside(1, 2.05)).toBe(false);
+    // Середина марша: тело доходит до кромок ступеней, но не выше.
+    expect(inside(2.4 + 0.75, 2 - 0.375 - 0.03)).toBe(true);
+    expect(inside(2.4 + 0.75, 2 - 0.375 + 0.03)).toBe(false);
+
+    expect(() => build(undefined, { stairs })).toThrow('Porch stairs need a socle');
+    expect(() => build(1, { stairs })).toThrow('Porch stairs need a socle');
+    expect(() => build(2, { stairs: { ...stairs, steps: 0 } })).toThrow('Invalid porch stairs');
+  });
+
+  it('лестница детсада на Интернациональной, 169 опирается на рельеф по всему контуру', async () => {
+    const id = 'osm-way-56396223',
+      world = 'content/worlds/ring-block';
+    const json = async (file: string) => JSON.parse(await readFile(file, 'utf8'));
+    const release = await json(`${world}/terrain-release.json`);
+    const grid = validateTerrainGrid(await json(`${world}/${release.groundTerrain.grid.file}`));
+    const { position } = (await json(`${world}/cells/expansion-buildings.json`)).buildings.find(
+      (b: { entityId: string }) => b.entityId === id,
+    );
+    const { physics } = generateFootprint(
+      id,
+      await json(`content/buildings/ring-block/${id}/source.json`),
+    );
+    const stairs = physics.colliders.find((c) => c.id === 'stairs')!;
+    if (stairs.kind !== 'mesh') throw new Error('mesh expected');
+    const y0 = release.groundTerrain.seedY[id] + stairs.position.y;
+    // Вершины тела: по пять на каждом боку — низ у стены, низ марша, последняя ступень, площадка, стена.
+    const corners = Array.from({ length: 10 }, (_, i) => stairs.vertices.slice(i * 3, i * 3 + 3));
+    const ground = ([x, , z]: number[]) =>
+      sampleTerrain(grid, position.x + x, position.z + z)!.height;
+    for (const side of [corners.slice(0, 5), corners.slice(5)]) {
+      const [wallBase, flightBase, lastStep, landing] = side;
+      for (const base of [wallBase, flightBase])
+        expect(y0 + base[1]).toBeLessThan(ground(base) - 0.05);
+      // Марш заканчивается под землёй, площадка — над ней.
+      expect(y0 + lastStep[1]).toBeLessThan(ground(lastStep));
+      expect(y0 + landing[1]).toBeGreaterThan(ground(landing) + 0.5);
+    }
   });
 
   it('heightScale растягивает стены, но не окна', () => {

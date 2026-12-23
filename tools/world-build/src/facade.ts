@@ -103,7 +103,21 @@ export interface FacadeDetails {
     roofColor: string;
     signColor?: string;
     doorColor?: string;
+    /** Лестница от пола к рельефу вместо плиты у двери: дому с высоким `socle`. */
+    stairs?: PorchStairs;
   };
+}
+
+/**
+ * Сплошное крыльцо шириной с навес: площадка на уровне пола и марш вниз. Размеры в метрах,
+ * `landing` — площадка перед дверью тамбура. Низ закопан на 0,3 м глубже последней ступени,
+ * вся глубина должна помещаться в `socle`.
+ */
+export interface PorchStairs {
+  landing: number;
+  steps: number;
+  rise: number;
+  run: number;
 }
 
 export interface RoofSign {
@@ -563,6 +577,60 @@ export interface FacadeResult {
   roofCollider?: { vertices: number[]; indices: number[] };
   /** Повёрнутые коробки столкновений деталей: ось u — ширина. */
   boxes: { center: number[]; size: number[]; u: Point2 }[];
+  /** Замкнутое тело лестницы крыльца и его глубина ниже пола. */
+  stairs?: { vertices: number[]; indices: number[]; depth: number };
+}
+
+/**
+ * Видимые ступени и тело столкновений. Персонаж не умеет шагать на уступ, поэтому тело марша —
+ * наклонная плоскость по кромкам ступеней, а низ и бока совпадают с видимыми.
+ */
+function porchStairs(
+  part: StaticMeshPart,
+  edge: Edge,
+  s: number,
+  width: number,
+  bodyDepth: number,
+  spec: PorchStairs,
+): NonNullable<FacadeResult['stairs']> {
+  const { landing, steps, rise, run } = spec;
+  if (
+    !(Number.isInteger(steps) && steps >= 1 && steps <= 24) ||
+    !(rise >= 0.08 && rise <= 0.22 && run >= 0.25 && run <= 0.6 && landing >= 0.8 && landing <= 6)
+  )
+    throw new Error('Invalid porch stairs');
+  const top = bodyDepth + landing,
+    end = top + steps * run,
+    drop = steps * rise,
+    depth = drop + 0.3;
+  const block = (from: number, to: number, y: number) =>
+    addOrientedBox(
+      part,
+      along(edge, s, (y - depth) / 2, (from + to) / 2),
+      [width, y + depth, to - from],
+      edge.d,
+    );
+  block(0, top, 0);
+  for (let k = 1; k <= steps; k++) block(top + (k - 1) * run, top + k * run, -k * rise);
+  // Профиль [вынос, высота] против часовой стрелки, если смотреть против edge.d.
+  const profile = [
+    [0, -depth],
+    [end, -depth],
+    [end, -drop],
+    [top, 0],
+    [0, 0],
+  ];
+  const n = profile.length;
+  const vertices = [s - width / 2, s + width / 2].flatMap((at) =>
+    profile.flatMap(([out, y]) => along(edge, at, y, out)),
+  );
+  const indices: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    indices.push(i, j, n + j, i, n + j, n + i);
+    if (i > 0 && i < n - 1) indices.push(n, n + i, n + i + 1, 0, i + 1, i);
+  }
+  return { vertices, indices, depth };
 }
 
 /** Рёбра с витринами первого этажа: на них нет окон первого этажа. */
@@ -602,6 +670,7 @@ export function buildFacade(
   const edges = edgesOf(ring);
   const parts: StaticMeshPart[] = [];
   const boxes: FacadeResult['boxes'] = [];
+  let stairs: FacadeResult['stairs'];
   const lights: StaticLightSource[] = [];
   const storey = (height - elevation) / floors;
   const shopEdges = shopfrontEdges(edges, details);
@@ -865,12 +934,14 @@ export function buildFacade(
         [0.3, spec.height, 0.3],
         edge.d,
       );
-    addOrientedBox(
-      steps,
-      along(edge, s, 0.12, body.depth + 0.8),
-      [body.width + 1, 0.24, 1.6],
-      edge.d,
-    );
+    if (spec.stairs) stairs = porchStairs(steps, edge, s, spec.width, body.depth, spec.stairs);
+    else
+      addOrientedBox(
+        steps,
+        along(edge, s, 0.12, body.depth + 0.8),
+        [body.width + 1, 0.24, 1.6],
+        edge.d,
+      );
     parts.push(walls, roof, sign, door, steps);
   }
   return {
@@ -879,6 +950,7 @@ export function buildFacade(
     parapet,
     roofCollider,
     boxes,
+    stairs,
     lights,
   };
 }

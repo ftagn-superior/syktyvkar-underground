@@ -196,7 +196,34 @@ export function socleOutlines(recipe: FootprintRecipe): Point2[][] {
     : [recipe.outline];
 }
 
-/** Поднимает готовое здание на `socle` и ставит под ним сплошной цоколь с коллайдером. */
+/**
+ * Поднимает коллайдеры на `s`; наземный корпус продолжается до низа цоколя, а корпуса того же
+ * контура прямо над ним входят в ту же призму. На стыке двух тел в плоскости стены (и на пологой
+ * диагонали низкой призмы) опора персонажа считалась наклонной, и его подбрасывало на метры.
+ */
+function raiseColliders(colliders: StaticCollider[], s: number): StaticCollider[] {
+  const isBody = (c: StaticCollider): c is Extract<StaticCollider, { kind: 'mesh' }> =>
+    c.kind === 'mesh' && /(^|-)body$/.test(c.id);
+  const plan = (vertices: number[]) => vertices.filter((_, i) => i % 3 !== 1).join();
+  const bodies = colliders.filter(isBody);
+  const grounded = new Set<StaticCollider>(bodies.filter((body) => body.vertices[1] === 0));
+  const merged = new Set<StaticCollider>();
+  for (const c of colliders) if (!grounded.has(c)) c.position.y += s;
+  for (const body of bodies) {
+    if (!grounded.has(body)) continue;
+    // Вершины призмы: нижнее кольцо, затем верхнее.
+    let top = body.vertices.at(-2)!;
+    for (const above of bodies)
+      if (above.vertices[1] === top && plan(above.vertices) === plan(body.vertices)) {
+        top = above.vertices.at(-2)!;
+        merged.add(above);
+      }
+    body.vertices = body.vertices.map((v, i) => (i % 3 === 1 && v > 0 ? top + s : v));
+  }
+  return colliders.filter((c) => !merged.has(c));
+}
+
+/** Поднимает готовое здание на `socle` и ставит под ним сплошной видимый цоколь. */
 function addSocle(
   built: { parts: StaticMeshPart[]; physics: BuildingPhysicsAsset; lights: StaticLightSource[] },
   recipe: FootprintRecipe,
@@ -208,41 +235,21 @@ function addSocle(
   for (const part of built.parts)
     for (let i = 1; i < part.positions.length; i += 3) part.positions[i] += s;
   for (const light of built.lights) light.position.y += s;
-  for (const collider of built.physics.colliders) collider.position.y += s;
+  built.physics.colliders = raiseColliders(built.physics.colliders, s);
   const part = meshPart('socle', 'wall', recipe.details?.plinth?.color ?? recipe.wallColor);
-  socleOutlines(recipe).forEach((outline, k) => {
-    const shape = triangulate(outline);
-    const ring = shape.points,
-      n = ring.length;
-    const vertices: number[] = [];
-    for (const [x, z] of ring) vertices.push(x, 0, z);
-    for (const [x, z] of ring) vertices.push(x, s, z);
-    const indices: number[] = [];
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
+  for (const outline of socleOutlines(recipe)) {
+    const ring = triangulate(outline).points;
+    for (let i = 0; i < ring.length; i++) {
       const [px, pz] = ring[i],
-        [qx, qz] = ring[j];
+        [qx, qz] = ring[(i + 1) % ring.length];
       addFace(part, [
         [px, 0, pz],
         [px, s, pz],
         [qx, s, qz],
         [qx, 0, qz],
       ]);
-      indices.push(i, n + i, n + j, i, n + j, j);
     }
-    for (let t = 0; t < shape.triangles.length; t += 3) {
-      const [a, b, c] = shape.triangles.slice(t, t + 3);
-      indices.push(a, b, c, n + a, n + c, n + b);
-    }
-    built.physics.colliders.push({
-      id: `socle-${k}`,
-      kind: 'mesh',
-      position: { x: 0, y: 0, z: 0 },
-      ...fixed,
-      vertices,
-      indices,
-    });
-  });
+  }
   built.parts.push(part);
   built.physics.bounds = boundsOf(built.parts);
 }

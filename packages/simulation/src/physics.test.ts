@@ -21,6 +21,18 @@ describe('Havok shared world', () => {
       world.dispose();
     }
   });
+  it('drops leftover upward speed once the character has no support', async () => {
+    const world = await createPhysicsWorld(fixture(), await loadServerWasm(), false);
+    try {
+      world.createCharacter('own', { x: 0, y: 3, z: 0 });
+      world.restoreCharacter({ ...world.state('own'), velocity: { x: 0, y: 12, z: 0 } });
+      world.advance(1 / 60);
+      expect(world.state('own').velocity.y).toBeLessThanOrEqual(0);
+      expect(world.state('own').position.y).toBeLessThanOrEqual(3);
+    } finally {
+      world.dispose();
+    }
+  });
   it('reads one player without exposing mutable physics state and handles removal', async () => {
     const world = await createAuthoritativeWorld(fixture());
     try {

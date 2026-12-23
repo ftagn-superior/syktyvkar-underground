@@ -111,11 +111,13 @@ export class SimulatedCharacter {
     const support = this.controller.checkSupport(dt, down);
     this.grounded = support.supportedState === CharacterSupportedState.SUPPORTED;
     const normal = support.averageSurfaceNormal;
+    // There is no jump: upward speed without support is left over from a tilted
+    // contact normal (a mesh edge in a wall, a low ledge) and must not launch the player.
     const vertical =
       this.grounded && normal.y >= this.controller.maxSlopeCosine
         ? support.averageSurfaceVelocity.y -
           ((normal.x * input.moveX + normal.z * input.moveZ) * speed) / normal.y
-        : this.controller.getVelocity().y + gravity.y * dt;
+        : Math.min(this.controller.getVelocity().y, 0) + gravity.y * dt;
     this.controller.setVelocity(new Vector3(input.moveX * speed, vertical, input.moveZ * speed));
     contacts?.sampleCharacter(this.controller, this.body);
     if (input.facingYaw !== undefined) this.yaw = input.facingYaw;

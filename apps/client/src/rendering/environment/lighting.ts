@@ -658,8 +658,30 @@ export class WorldLighting {
     const pipeline = this.pipeline;
     if (!pipeline) return;
     const enabled = this.dark >= BLOOM_MIN_DARK;
-    if (pipeline.bloomEnabled !== enabled) pipeline.bloomEnabled = enabled;
+    if (pipeline.bloomEnabled !== enabled) this.toggleBloom(pipeline, enabled);
     if (enabled) pipeline.bloomWeight = BLOOM_WEIGHT * this.dark;
+  }
+
+  /**
+   * Пересборка цепочки снимает обработку картинки и тут же ставит её обратно, и на каждое
+   * изменение все материалы обходят все сетки сцены: в большом городе это сотни миллисекунд.
+   * Шейдеры материалов зависят только от итога, поэтому на время пересборки пометка
+   * запрещена, а материалы помечаются один раз и только если итог действительно другой.
+   */
+  private toggleBloom(pipeline: DefaultRenderingPipeline, enabled: boolean): void {
+    const { scene } = this;
+    const imageProcessing = scene.imageProcessingConfiguration;
+    const applied = imageProcessing.applyByPostProcess;
+    const blocked = scene.blockMaterialDirtyMechanism;
+    // Публичное свойство не подходит: при снятии запрета оно само помечает все материалы.
+    scene._forceBlockMaterialDirtyMechanism(true);
+    try {
+      pipeline.bloomEnabled = enabled;
+    } finally {
+      scene._forceBlockMaterialDirtyMechanism(blocked);
+      if (imageProcessing.applyByPostProcess !== applied)
+        scene.markAllMaterialsAsDirty(Constants.MATERIAL_ImageProcessingDirtyFlag);
+    }
   }
 
   /**

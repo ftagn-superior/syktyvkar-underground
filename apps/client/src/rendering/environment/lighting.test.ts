@@ -4,6 +4,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
@@ -567,6 +568,99 @@ describe('night bloom', () => {
       scene.dispose();
       engine.dispose();
     }
+  });
+
+  describe('switching with the day', () => {
+    const NOON = 12;
+    const MIDNIGHT = 0;
+
+    /** Дневная сцена с уже нарисованной сеткой: её шейдер готов и пометок не ждёт. */
+    function drawnScene({ hdr = true } = {}) {
+      const engine = new NullEngine();
+      // Без HDR-буферов картинку обрабатывают сами материалы, а не последний проход.
+      engine.getCaps().textureHalfFloatRender = hdr;
+      const scene = new Scene(engine);
+      const camera = new ArcRotateCamera('camera', 0, 1, 120, Vector3.Zero(), scene);
+      const lighting = new WorldLighting(scene, camera);
+      const box = MeshBuilder.CreateBox('box', {}, scene);
+      box.material = new PBRMaterial('box', scene);
+      lighting.setQuality('standard');
+      lighting.setTimeOfDay(NOON);
+      scene.render();
+      const imageProcessing = scene.imageProcessingConfiguration;
+      return {
+        scene,
+        lighting,
+        imageProcessing,
+        materialDirty: () => {
+          const defines = box.subMeshes[0].materialDefines;
+          if (!defines) throw new Error('The mesh has not been drawn');
+          return defines.isDirty;
+        },
+        dispose: () => {
+          scene.dispose();
+          engine.dispose();
+        },
+      };
+    }
+
+    it.each([
+      { hdr: true, applied: 'the last pass' },
+      { hdr: false, applied: 'the materials' },
+    ])('does not mark the materials when image processing is applied by $applied', ({ hdr }) => {
+      const { scene, lighting, imageProcessing, materialDirty, dispose } = drawnScene({ hdr });
+      try {
+        expect(materialDirty()).toBe(false);
+        expect(imageProcessing.applyByPostProcess).toBe(hdr);
+        for (const hour of [MIDNIGHT, NOON]) {
+          const rebuilt = vi.fn();
+          const observer = imageProcessing.onUpdateParameters.add(rebuilt);
+          lighting.setTimeOfDay(hour);
+          imageProcessing.onUpdateParameters.remove(observer);
+
+          // Babylon still takes image processing off and puts it back.
+          expect(rebuilt).toHaveBeenCalled();
+          expect(materialDirty()).toBe(false);
+          expect(lighting.bloomDiagnostics().enabled).toBe(hour === MIDNIGHT);
+          expect(imageProcessing.applyByPostProcess).toBe(hdr);
+          // Later changes must reach the materials again.
+          expect(scene.blockMaterialDirtyMechanism).toBe(false);
+          scene.render();
+        }
+        imageProcessing.exposure += 0.1;
+        expect(materialDirty()).toBe(true);
+      } finally {
+        dispose();
+      }
+    });
+
+    it('marks the materials when the rebuild changes who applies image processing', () => {
+      const { scene, lighting, imageProcessing, materialDirty, dispose } = drawnScene();
+      try {
+        imageProcessing.applyByPostProcess = false;
+        scene.render();
+        expect(materialDirty()).toBe(false);
+
+        lighting.setTimeOfDay(MIDNIGHT);
+        expect(imageProcessing.applyByPostProcess).toBe(true);
+        expect(materialDirty()).toBe(true);
+      } finally {
+        dispose();
+      }
+    });
+
+    it('keeps a block on material marking that was already in force', () => {
+      const { scene, lighting, materialDirty, dispose } = drawnScene();
+      try {
+        scene.blockMaterialDirtyMechanism = true;
+        lighting.setTimeOfDay(MIDNIGHT);
+        expect(lighting.bloomDiagnostics().enabled).toBe(true);
+        expect(scene.blockMaterialDirtyMechanism).toBe(true);
+        expect(materialDirty()).toBe(false);
+      } finally {
+        dispose();
+      }
+    });
   });
 });
 

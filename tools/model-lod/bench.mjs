@@ -7,6 +7,18 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { serve } from './server.mjs';
 
+function adapter() {
+  try {
+    const id = (key) =>
+      readFileSync('/sys/class/drm/card0/device/' + key, 'utf8')
+        .trim()
+        .slice(2);
+    const pci = id('vendor') + ':' + id('device');
+    return (pci === '1af4:1050' ? 'Virtio GPU ' : '') + 'PCI ' + pci;
+  } catch {
+    return 'см. строку WebGL';
+  }
+}
 const file = (path) => join(import.meta.dirname, path);
 const viewport = { width: 1920, height: 1080 };
 const order = ['empty', 'detail', 'lod', 'lod', 'detail', 'empty'];
@@ -153,10 +165,24 @@ async function run(browser, url) {
   console.log(context);
   const captures = await capture(page);
   const runs = [];
-  const result = { context, order, repeats, warmup, samples, zoom: 50, captures, runs };
+  const settings = { context, order, repeats, warmup, samples, zoom: 50, captures };
+  if (process.argv.includes('--resume')) {
+    const { runs: previous, ...prior } = JSON.parse(
+      readFileSync(file('output/bench-progress.json')),
+    );
+    assert.deepEqual(prior, settings, 'Изменились условия замера');
+    // Keep only completed groups. A fresh browser restarts all three
+    // repeats of any interrupted condition (count × throttle).
+    for (const group of Map.groupBy(previous, (r) => r.rate + '/' + r.count).values()) {
+      if (group.length === repeats) runs.push(...group);
+    }
+  }
+  const result = { ...settings, runs };
+  const resumedAfter = runs.length;
   for (const rate of [1, 4]) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate });
     for (const count of [10, 100, 500]) {
+      if (runs.some((r) => r.rate === rate && r.count === count)) continue;
       for (let repeat = 1; repeat <= repeats; repeat++) {
         const row = await series(page, cdp, count, rate, repeat, hardware);
         runs.push(row);
@@ -171,6 +197,8 @@ async function run(browser, url) {
     }
   }
   assert.deepEqual(errors, []);
+  result.context.adapter = adapter();
+  if (resumedAfter) result.resumedAfter = resumedAfter;
   writeFileSync(file('results/bench.json'), JSON.stringify(result, null, 2) + '\n');
 }
 

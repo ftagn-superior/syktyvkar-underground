@@ -1,0 +1,6674 @@
+{
+  "context": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "dpr": 1,
+    "antialias": false,
+    "cpu": "AMD EPYC-Rome-v4 Processor (no XSAVES)",
+    "logicalCPUs": 8,
+    "system": "linux 6.8.0-147-generic",
+    "chrome": "154.0.8037.97",
+    "graphics": "software",
+    "modelSHA256": "1ebbd7983e8484dad15af66bc17de7e797bd9b0b711bf7fc95111312beb0d1e4",
+    "adapter": "Virtio GPU PCI 1af4:1050"
+  },
+  "order": [
+    "empty",
+    "detail",
+    "lod",
+    "lod",
+    "detail",
+    "empty"
+  ],
+  "repeats": 3,
+  "warmup": 1,
+  "samples": 5,
+  "zoom": 50,
+  "captures": [
+    {
+      "name": "near",
+      "zoom": 0,
+      "counts": [
+        152,
+        323,
+        25
+      ],
+      "draws": 3,
+      "triangles": 1888440
+    },
+    {
+      "name": "mixed",
+      "zoom": 50,
+      "counts": [
+        36,
+        240,
+        224
+      ],
+      "draws": 3,
+      "triangles": 793360
+    },
+    {
+      "name": "far",
+      "zoom": 100,
+      "counts": [
+        0,
+        0,
+        500
+      ],
+      "draws": 1,
+      "triangles": 145000
+    }
+  ],
+  "runs": [
+    {
+      "count": 10,
+      "rate": 1,
+      "repeat": 1,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 205,
+              "submitUs": 245
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 194,
+              "submitUs": 335
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 166,
+              "submitUs": 175
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 139,
+              "submitUs": 199
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 114,
+              "submitUs": 127
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 227,
+              "submitUs": 313
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 175,
+              "submitUs": 228
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 184,
+              "submitUs": 3742
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 161,
+              "submitUs": 269
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 127,
+              "submitUs": 279
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 159,
+              "submitUs": 371
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 157,
+              "submitUs": 248
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 197,
+              "submitUs": 175
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 157,
+              "submitUs": 456
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 126,
+              "submitUs": 156
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 162,
+              "submitUs": 175
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 177,
+              "submitUs": 190
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 223,
+              "submitUs": 273
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 156,
+              "submitUs": 287
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 228,
+              "submitUs": 244
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 160,
+              "submitUs": 171
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 123,
+              "submitUs": 205
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 170,
+              "submitUs": 183
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 165,
+              "submitUs": 181
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 209,
+              "submitUs": 229
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 138,
+              "submitUs": 114
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 138,
+              "submitUs": 152
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 121,
+              "submitUs": 133
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 114,
+              "submitUs": 125
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 100,
+              "submitUs": 112
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 10,
+      "rate": 1,
+      "repeat": 2,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 158,
+              "submitUs": 422
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 95,
+              "submitUs": 108
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 149,
+              "submitUs": 762
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 89,
+              "submitUs": 100
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 103,
+              "submitUs": 149
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 161,
+              "submitUs": 174
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 125,
+              "submitUs": 138
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 153,
+              "submitUs": 212
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 188,
+              "submitUs": 585
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 156,
+              "submitUs": 170
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 157,
+              "submitUs": 169
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 161,
+              "submitUs": 190
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 211,
+              "submitUs": 615
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 196,
+              "submitUs": 1181
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 232,
+              "submitUs": 246
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 196,
+              "submitUs": 208
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 188,
+              "submitUs": 247
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 177,
+              "submitUs": 237
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 438,
+              "submitUs": 10351
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 162,
+              "submitUs": 177
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 156,
+              "submitUs": 671
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 167,
+              "submitUs": 427
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 134,
+              "submitUs": 148
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 207,
+              "submitUs": 269
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 138,
+              "submitUs": 153
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 78,
+              "submitUs": 102
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 80,
+              "submitUs": 91
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 139,
+              "submitUs": 317
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 183,
+              "submitUs": 2176
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 102,
+              "submitUs": 191
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 10,
+      "rate": 1,
+      "repeat": 3,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 121,
+              "submitUs": 137
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 103,
+              "submitUs": 120
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 106,
+              "submitUs": 207
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 139,
+              "submitUs": 403
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 136,
+              "submitUs": 578
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 127,
+              "submitUs": 121
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 119,
+              "submitUs": 148
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 105,
+              "submitUs": 168
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 156,
+              "submitUs": 167
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 186,
+              "submitUs": 198
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 167,
+              "submitUs": 198
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 144,
+              "submitUs": 380
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 128,
+              "submitUs": 140
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 164,
+              "submitUs": 179
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 127,
+              "submitUs": 140
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 159,
+              "submitUs": 391
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 141,
+              "submitUs": 153
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 190,
+              "submitUs": 184
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 152,
+              "submitUs": 164
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 173,
+              "submitUs": 447
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 210,
+              "submitUs": 441
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 166,
+              "submitUs": 179
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 137,
+              "submitUs": 152
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 147,
+              "submitUs": 162
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 221,
+              "submitUs": 8970
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 145,
+              "submitUs": 368
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 84,
+              "submitUs": 99
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 132,
+              "submitUs": 146
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 127,
+              "submitUs": 142
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 91,
+              "submitUs": 299
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 100,
+      "rate": 1,
+      "repeat": 1,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 96,
+              "submitUs": 126
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 102,
+              "submitUs": 116
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 88,
+              "submitUs": 101
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 128,
+              "submitUs": 148
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 139,
+              "submitUs": 284
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 251,
+              "submitUs": 4008
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 149,
+              "submitUs": 250
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 140,
+              "submitUs": 350
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 174,
+              "submitUs": 205
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 135,
+              "submitUs": 182
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 194,
+              "submitUs": 426
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 152,
+              "submitUs": 221
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 217,
+              "submitUs": 552
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 162,
+              "submitUs": 207
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 137,
+              "submitUs": 184
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 266,
+              "submitUs": 2512
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 185,
+              "submitUs": 199
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 180,
+              "submitUs": 193
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 152,
+              "submitUs": 307
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 206,
+              "submitUs": 265
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 142,
+              "submitUs": 174
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 124,
+              "submitUs": 201
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 146,
+              "submitUs": 194
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 131,
+              "submitUs": 188
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 210,
+              "submitUs": 3148
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 162,
+              "submitUs": 173
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 148,
+              "submitUs": 1082
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 95,
+              "submitUs": 131
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 92,
+              "submitUs": 104
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 85,
+              "submitUs": 95
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 100,
+      "rate": 1,
+      "repeat": 2,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 130,
+              "submitUs": 144
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 110,
+              "submitUs": 124
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 122,
+              "submitUs": 979
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 102,
+              "submitUs": 117
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 105,
+              "submitUs": 1038
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 153,
+              "submitUs": 266
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 223,
+              "submitUs": 475
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 132,
+              "submitUs": 174
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 160,
+              "submitUs": 457
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 109,
+              "submitUs": 139
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 153,
+              "submitUs": 227
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 183,
+              "submitUs": 334
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 236,
+              "submitUs": 10099
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 144,
+              "submitUs": 156
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 146,
+              "submitUs": 160
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 212,
+              "submitUs": 961
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 150,
+              "submitUs": 307
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 153,
+              "submitUs": 187
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 196,
+              "submitUs": 209
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 136,
+              "submitUs": 149
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 158,
+              "submitUs": 197
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 138,
+              "submitUs": 418
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 147,
+              "submitUs": 364
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 172,
+              "submitUs": 558
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 136,
+              "submitUs": 169
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 100,
+              "submitUs": 135
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 97,
+              "submitUs": 112
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 183,
+              "submitUs": 310
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 102,
+              "submitUs": 117
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 157,
+              "submitUs": 516
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 100,
+      "rate": 1,
+      "repeat": 3,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 88,
+              "submitUs": 101
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 148,
+              "submitUs": 194
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 101,
+              "submitUs": 106
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 128,
+              "submitUs": 160
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 113,
+              "submitUs": 127
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 132,
+              "submitUs": 164
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 139,
+              "submitUs": 192
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 124,
+              "submitUs": 141
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 183,
+              "submitUs": 421
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 142,
+              "submitUs": 310
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 132,
+              "submitUs": 144
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 203,
+              "submitUs": 217
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 171,
+              "submitUs": 202
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 168,
+              "submitUs": 287
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 149,
+              "submitUs": 210
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 162,
+              "submitUs": 174
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 144,
+              "submitUs": 179
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 161,
+              "submitUs": 205
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 171,
+              "submitUs": 209
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 211,
+              "submitUs": 1141
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 165,
+              "submitUs": 179
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 162,
+              "submitUs": 191
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 151,
+              "submitUs": 389
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 214,
+              "submitUs": 3177
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 138,
+              "submitUs": 194
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 91,
+              "submitUs": 103
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 90,
+              "submitUs": 120
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 95,
+              "submitUs": 104
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 113,
+              "submitUs": 280
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 85,
+              "submitUs": 96
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 500,
+      "rate": 1,
+      "repeat": 1,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 101,
+              "submitUs": 286
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 94,
+              "submitUs": 120
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 127,
+              "submitUs": 150
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 85,
+              "submitUs": 98
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 158,
+              "submitUs": 173
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 211,
+              "submitUs": 3266
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 129,
+              "submitUs": 275
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 188,
+              "submitUs": 289
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 186,
+              "submitUs": 239
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 207,
+              "submitUs": 277
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 290,
+              "submitUs": 408
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 231,
+              "submitUs": 243
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 255,
+              "submitUs": 467
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 227,
+              "submitUs": 238
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 223,
+              "submitUs": 352
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 206,
+              "submitUs": 244
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 299,
+              "submitUs": 399
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 263,
+              "submitUs": 319
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 378,
+              "submitUs": 2879
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 221,
+              "submitUs": 254
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 164,
+              "submitUs": 212
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 207,
+              "submitUs": 413
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 181,
+              "submitUs": 213
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 192,
+              "submitUs": 462
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 143,
+              "submitUs": 174
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 87,
+              "submitUs": 103
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 156,
+              "submitUs": 1031
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 122,
+              "submitUs": 137
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 101,
+              "submitUs": 119
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 280,
+              "submitUs": 2262
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 500,
+      "rate": 1,
+      "repeat": 2,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 119,
+              "submitUs": 179
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 113,
+              "submitUs": 127
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 117,
+              "submitUs": 131
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 125,
+              "submitUs": 138
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 89,
+              "submitUs": 101
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 177,
+              "submitUs": 307
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 203,
+              "submitUs": 524
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 232,
+              "submitUs": 6739
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 284,
+              "submitUs": 1263
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 207,
+              "submitUs": 4854
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 290,
+              "submitUs": 351
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 232,
+              "submitUs": 258
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 209,
+              "submitUs": 220
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 228,
+              "submitUs": 305
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 231,
+              "submitUs": 289
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 250,
+              "submitUs": 464
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 257,
+              "submitUs": 293
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 306,
+              "submitUs": 317
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 244,
+              "submitUs": 296
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 220,
+              "submitUs": 256
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 200,
+              "submitUs": 235
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 218,
+              "submitUs": 314
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 167,
+              "submitUs": 199
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 198,
+              "submitUs": 3687
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 142,
+              "submitUs": 170
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 145,
+              "submitUs": 157
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 93,
+              "submitUs": 106
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 130,
+              "submitUs": 263
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 90,
+              "submitUs": 128
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 110,
+              "submitUs": 123
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 500,
+      "rate": 1,
+      "repeat": 3,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 127,
+              "submitUs": 161
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 137,
+              "submitUs": 356
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 98,
+              "submitUs": 116
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 134,
+              "submitUs": 326
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 135,
+              "submitUs": 151
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 213,
+              "submitUs": 266
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 263,
+              "submitUs": 586
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 236,
+              "submitUs": 924
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 225,
+              "submitUs": 285
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 310,
+              "submitUs": 353
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 325,
+              "submitUs": 342
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 327,
+              "submitUs": 452
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 252,
+              "submitUs": 305
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 312,
+              "submitUs": 607
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 277,
+              "submitUs": 309
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 309,
+              "submitUs": 448
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 282,
+              "submitUs": 603
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 361,
+              "submitUs": 802
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 257,
+              "submitUs": 323
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 237,
+              "submitUs": 265
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 151,
+              "submitUs": 206
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 177,
+              "submitUs": 240
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 247,
+              "submitUs": 1178
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 203,
+              "submitUs": 460
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 173,
+              "submitUs": 302
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 77,
+              "submitUs": 92
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 144,
+              "submitUs": 161
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 111,
+              "submitUs": 126
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 162,
+              "submitUs": 2130
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 104,
+              "submitUs": 142
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 10,
+      "rate": 4,
+      "repeat": 1,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 431,
+              "submitUs": 466
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 92,
+              "submitUs": 104
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 1464,
+              "submitUs": 1741
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 344,
+              "submitUs": 581
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 125,
+              "submitUs": 137
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 159,
+              "submitUs": 173
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 522,
+              "submitUs": 561
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 2890,
+              "submitUs": 3947
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 111,
+              "submitUs": 125
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 104,
+              "submitUs": 180
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 1274,
+              "submitUs": 1285
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 532,
+              "submitUs": 543
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 729,
+              "submitUs": 1466
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 1156,
+              "submitUs": 1169
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 1222,
+              "submitUs": 1379
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 131,
+              "submitUs": 2093
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 808,
+              "submitUs": 899
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 1267,
+              "submitUs": 1972
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 774,
+              "submitUs": 6062
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 1040,
+              "submitUs": 3976
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 105,
+              "submitUs": 117
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 1215,
+              "submitUs": 1294
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 114,
+              "submitUs": 153
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 1095,
+              "submitUs": 1124
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 123,
+              "submitUs": 137
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 107,
+              "submitUs": 120
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 577,
+              "submitUs": 590
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 104,
+              "submitUs": 118
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 563,
+              "submitUs": 575
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 120,
+              "submitUs": 154
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 10,
+      "rate": 4,
+      "repeat": 2,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 125,
+              "submitUs": 138
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 80,
+              "submitUs": 104
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 1849,
+              "submitUs": 1858
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 3733,
+              "submitUs": 17065
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 97,
+              "submitUs": 108
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 97,
+              "submitUs": 110
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 673,
+              "submitUs": 726
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 454,
+              "submitUs": 502
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 866,
+              "submitUs": 935
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 767,
+              "submitUs": 778
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 104,
+              "submitUs": 115
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 1589,
+              "submitUs": 2335
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 110,
+              "submitUs": 161
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 146,
+              "submitUs": 157
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 567,
+              "submitUs": 577
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 972,
+              "submitUs": 665
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 108,
+              "submitUs": 119
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 161,
+              "submitUs": 190
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 102,
+              "submitUs": 141
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 796,
+              "submitUs": 806
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 124,
+              "submitUs": 139
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 886,
+              "submitUs": 979
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 112,
+              "submitUs": 251
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 144,
+              "submitUs": 190
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 189,
+              "submitUs": 221
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 2975,
+              "submitUs": 3191
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 112,
+              "submitUs": 132
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 1441,
+              "submitUs": 1634
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 389,
+              "submitUs": 441
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 239,
+              "submitUs": 798
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 10,
+      "rate": 4,
+      "repeat": 3,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 108,
+              "submitUs": 784
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 788,
+              "submitUs": 827
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 112,
+              "submitUs": 125
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 94,
+              "submitUs": 107
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 87,
+              "submitUs": 102
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 154,
+              "submitUs": 181
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 101,
+              "submitUs": 176
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 863,
+              "submitUs": 876
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 721,
+              "submitUs": 733
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 798,
+              "submitUs": 833
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 186,
+              "submitUs": 203
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 677,
+              "submitUs": 710
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 161,
+              "submitUs": 210
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 2691,
+              "submitUs": 3106
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 139,
+              "submitUs": 249
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 4348,
+              "submitUs": 7631
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 872,
+              "submitUs": 929
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 560,
+              "submitUs": 594
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 785,
+              "submitUs": 816
+            },
+            {
+              "counts": [
+                2,
+                5,
+                3
+              ],
+              "draws": 3,
+              "triangles": 26920,
+              "threadUs": 513,
+              "submitUs": 516
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 3921,
+              "submitUs": 4322
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 718,
+              "submitUs": 1021
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 3705,
+              "submitUs": 4033
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 659,
+              "submitUs": 716
+            },
+            {
+              "counts": [
+                10,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 87000,
+              "threadUs": 780,
+              "submitUs": 830
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 626,
+              "submitUs": 1216
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 941,
+              "submitUs": 1083
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 86,
+              "submitUs": 99
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 3352,
+              "submitUs": 4771
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 130,
+              "submitUs": 130
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 100,
+      "rate": 4,
+      "repeat": 1,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 975,
+              "submitUs": 1008
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 3106,
+              "submitUs": 3151
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 138,
+              "submitUs": 208
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 107,
+              "submitUs": 123
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 1807,
+              "submitUs": 6435
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 1401,
+              "submitUs": 2176
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 732,
+              "submitUs": 829
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 170,
+              "submitUs": 213
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 1183,
+              "submitUs": 1291
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 147,
+              "submitUs": 2190
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 142,
+              "submitUs": 731
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 218,
+              "submitUs": 5303
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 1552,
+              "submitUs": 1565
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 846,
+              "submitUs": 864
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 698,
+              "submitUs": 712
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 183,
+              "submitUs": 214
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 2388,
+              "submitUs": 5567
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 649,
+              "submitUs": 1472
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 184,
+              "submitUs": 199
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 151,
+              "submitUs": 199
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 2751,
+              "submitUs": 3036
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 1646,
+              "submitUs": 3578
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 125,
+              "submitUs": 200
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 142,
+              "submitUs": 176
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 132,
+              "submitUs": 811
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 90,
+              "submitUs": 970
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 107,
+              "submitUs": 126
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 716,
+              "submitUs": 731
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 590,
+              "submitUs": 604
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 493,
+              "submitUs": 504
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 100,
+      "rate": 4,
+      "repeat": 2,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 95,
+              "submitUs": 127
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 106,
+              "submitUs": 143
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 109,
+              "submitUs": 123
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 753,
+              "submitUs": 786
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 92,
+              "submitUs": 106
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 162,
+              "submitUs": 192
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 742,
+              "submitUs": 1360
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 758,
+              "submitUs": 862
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 2260,
+              "submitUs": 6027
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 1103,
+              "submitUs": 1319
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 941,
+              "submitUs": 1093
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 166,
+              "submitUs": 205
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 1046,
+              "submitUs": 1059
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 151,
+              "submitUs": 164
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 1617,
+              "submitUs": 5034
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 1008,
+              "submitUs": 2219
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 159,
+              "submitUs": 170
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 289,
+              "submitUs": 15518
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 728,
+              "submitUs": 795
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 151,
+              "submitUs": 182
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 809,
+              "submitUs": 2763
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 778,
+              "submitUs": 2076
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 2509,
+              "submitUs": 7688
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 812,
+              "submitUs": 895
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 736,
+              "submitUs": 847
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 370,
+              "submitUs": 406
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 102,
+              "submitUs": 135
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 1681,
+              "submitUs": 5335
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 93,
+              "submitUs": 107
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 125,
+              "submitUs": 164
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 100,
+      "rate": 4,
+      "repeat": 3,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 111,
+              "submitUs": 123
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 1724,
+              "submitUs": 4500
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 153,
+              "submitUs": 166
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 76,
+              "submitUs": 97
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 560,
+              "submitUs": 587
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 968,
+              "submitUs": 2201
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 752,
+              "submitUs": 791
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 189,
+              "submitUs": 864
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 157,
+              "submitUs": 190
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 1679,
+              "submitUs": 7318
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 143,
+              "submitUs": 172
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 997,
+              "submitUs": 3190
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 953,
+              "submitUs": 993
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 1385,
+              "submitUs": 1838
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 2938,
+              "submitUs": 8477
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 1314,
+              "submitUs": 4471
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 281,
+              "submitUs": 283
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 2441,
+              "submitUs": 11577
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 970,
+              "submitUs": 2187
+            },
+            {
+              "counts": [
+                3,
+                50,
+                47
+              ],
+              "draws": 3,
+              "triangles": 126230,
+              "threadUs": 1665,
+              "submitUs": 1758
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 427,
+              "submitUs": 1360
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 4070,
+              "submitUs": 8191
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 984,
+              "submitUs": 2173
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 1883,
+              "submitUs": 8331
+            },
+            {
+              "counts": [
+                100,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 870000,
+              "threadUs": 155,
+              "submitUs": 216
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 111,
+              "submitUs": 145
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 114,
+              "submitUs": 146
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 140,
+              "submitUs": 154
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 1387,
+              "submitUs": 1792
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 98,
+              "submitUs": 111
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 500,
+      "rate": 4,
+      "repeat": 1,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 148,
+              "submitUs": 159
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 180,
+              "submitUs": 275
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 139,
+              "submitUs": 141
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 1353,
+              "submitUs": 7164
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 1771,
+              "submitUs": 2242
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 293,
+              "submitUs": 403
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 258,
+              "submitUs": 286
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 253,
+              "submitUs": 6888
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 775,
+              "submitUs": 1310
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 975,
+              "submitUs": 1395
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 2311,
+              "submitUs": 2611
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 4566,
+              "submitUs": 11577
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 401,
+              "submitUs": 2660
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 795,
+              "submitUs": 4355
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 254,
+              "submitUs": 286
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 979,
+              "submitUs": 2207
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 815,
+              "submitUs": 1606
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 1082,
+              "submitUs": 1180
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 251,
+              "submitUs": 342
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 963,
+              "submitUs": 2561
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 190,
+              "submitUs": 218
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 2980,
+              "submitUs": 3345
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 252,
+              "submitUs": 245
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 1028,
+              "submitUs": 1062
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 1300,
+              "submitUs": 2025
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 127,
+              "submitUs": 193
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 126,
+              "submitUs": 138
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 456,
+              "submitUs": 467
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 2027,
+              "submitUs": 2571
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 90,
+              "submitUs": 97
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 500,
+      "rate": 4,
+      "repeat": 2,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 118,
+              "submitUs": 133
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 77,
+              "submitUs": 89
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 145,
+              "submitUs": 182
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 90,
+              "submitUs": 101
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 109,
+              "submitUs": 123
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 132,
+              "submitUs": 160
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 148,
+              "submitUs": 179
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 302,
+              "submitUs": 832
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 1001,
+              "submitUs": 5117
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 144,
+              "submitUs": 173
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 818,
+              "submitUs": 901
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 1053,
+              "submitUs": 2199
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 1397,
+              "submitUs": 1491
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 3047,
+              "submitUs": 7414
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 1664,
+              "submitUs": 2689
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 4132,
+              "submitUs": 4725
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 2912,
+              "submitUs": 3547
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 198,
+              "submitUs": 304
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 310,
+              "submitUs": 343
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 1344,
+              "submitUs": 842
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 184,
+              "submitUs": 229
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 797,
+              "submitUs": 1586
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 181,
+              "submitUs": 220
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 2839,
+              "submitUs": 3222
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 971,
+              "submitUs": 1026
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 97,
+              "submitUs": 111
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 774,
+              "submitUs": 835
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 163,
+              "submitUs": 234
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 855,
+              "submitUs": 909
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 118,
+              "submitUs": 184
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "count": 500,
+      "rate": 4,
+      "repeat": 3,
+      "blocks": [
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 128,
+              "submitUs": 151
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 676,
+              "submitUs": 737
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 778,
+              "submitUs": 1429
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 949,
+              "submitUs": 1481
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 699,
+              "submitUs": 714
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 618,
+              "submitUs": 1346
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 2384,
+              "submitUs": 2755
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 874,
+              "submitUs": 943
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 1086,
+              "submitUs": 1158
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 1818,
+              "submitUs": 1978
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 1173,
+              "submitUs": 1322
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 257,
+              "submitUs": 305
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 1574,
+              "submitUs": 1734
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 1756,
+              "submitUs": 2778
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 1000,
+              "submitUs": 1678
+            }
+          ]
+        },
+        {
+          "mode": "lod",
+          "frames": [
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 1795,
+              "submitUs": 1246
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 3735,
+              "submitUs": 4105
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 349,
+              "submitUs": 387
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 457,
+              "submitUs": 1023
+            },
+            {
+              "counts": [
+                36,
+                240,
+                224
+              ],
+              "draws": 3,
+              "triangles": 793360,
+              "threadUs": 4158,
+              "submitUs": 4770
+            }
+          ]
+        },
+        {
+          "mode": "detail",
+          "frames": [
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 1661,
+              "submitUs": 1948
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 210,
+              "submitUs": 1305
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 1111,
+              "submitUs": 988
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 1205,
+              "submitUs": 1333
+            },
+            {
+              "counts": [
+                500,
+                0,
+                0
+              ],
+              "draws": 1,
+              "triangles": 4350000,
+              "threadUs": 1231,
+              "submitUs": 1388
+            }
+          ]
+        },
+        {
+          "mode": "empty",
+          "frames": [
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 2446,
+              "submitUs": 2986
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 890,
+              "submitUs": 904
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 123,
+              "submitUs": 154
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 879,
+              "submitUs": 908
+            },
+            {
+              "counts": [
+                0,
+                0,
+                0
+              ],
+              "draws": 0,
+              "triangles": 0,
+              "threadUs": 140,
+              "submitUs": 236
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resumedAfter": 15
+}

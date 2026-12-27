@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Движение по плану · Сыктывкар</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./demo/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg aria-hidden="true" viewBox="0 0 56 56" width="56" height="56">
+          <rect x="1" y="1" width="54" height="54" rx="13" fill="#222b28" />
+          <path
+            d="M7 22H27Q35 22 35 14V7M49 34H29Q21 34 21 42V49"
+            fill="none"
+            stroke="#f8efdc"
+            stroke-width="5"
+          />
+          <circle cx="15" cy="12" r="4" fill="#ffb534" />
+          <circle cx="41" cy="44" r="4" fill="#6bd7a4" />
+        </svg>
+        <div class="title">
+          <small>Сыктывкар · Ring-block</small>
+          <h1>Движение по плану</h1>
+        </div>
+        <div class="time"><small>Время сервера</small><strong id="time">00:00</strong></div>
+        <button id="pause">Пауза</button>
+        <button id="restart">Сначала</button>
+      </header>
+      <section class="bar" aria-label="Сценарий">
+        <label
+          >Участники
+          <input type="range" id="count" min="50" max="500" step="10" value="500" /><output
+            for="count"
+            >500</output
+          ></label
+        >
+        <div id="legend"></div>
+        <button id="block" aria-pressed="false">Поставить препятствие</button>
+      </section>
+      <div id="panes"></div>
+      <template id="pane">
+        <section class="panel">
+          <div class="tools">
+            <h2></h2>
+            <label
+              >Задержка<input type="range" min="100" max="400" step="10" /><output></output
+            ></label>
+            <span class="tick"></span>
+          </div>
+          <div class="map"><canvas></canvas><span class="status"></span></div>
+        </section>
+      </template>
+      <nav aria-label="Общая камера">
+        <div class="group">
+          <button id="center">Перекрёсток</button>
+          <button id="train">К поезду</button>
+        </div>
+        <span>Перетащите карту или выберите участок на схеме</span>
+        <div class="group">
+          <button id="minus" aria-label="Отдалить">−</button>
+          <button id="plus" aria-label="Приблизить">+</button>
+        </div>
+      </nav>
+      <canvas id="overview" aria-label="Обзор всех маршрутов"></canvas>
+      <footer>
+        <span>© OpenStreetMap contributors · ODbL 1.0</span><span id="feedback" role="status"></span
+        ><span>Разброс ±50 мс · Потери 2 %</span>
+      </footer>
+    </main>
+    <script type="module" src="./demo/main.ts"></script>
+  </body>
+</html>

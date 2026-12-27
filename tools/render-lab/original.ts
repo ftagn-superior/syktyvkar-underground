@@ -2,17 +2,49 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { Material } from '@babylonjs/core/Materials/material';
+import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import '@babylonjs/core/Rendering/edgesRenderer';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { BuildingViews } from '../../apps/client/src/rendering/buildings';
 import { StaticViews } from '../../apps/client/src/rendering/statics';
 import { StaticShadowGenerator } from '../../apps/client/src/rendering/environment/lighting';
 import { applyNearTerrainOrder } from '../../apps/client/src/rendering/terrain-order';
+import { applyRadialFog, type RadialState } from '../../apps/client/src/rendering/radial-fog';
 import { houses, light, shadowSize, sun } from './camera';
 import { createScene } from './scene';
 import { json, type Backend } from './runtime';
 import type { GL } from './drawing';
 import type { WorldDefinition, WorldManifest } from '../../packages/contracts/src/index';
+
+// GLB materials explicitly set OPAQUE, so mesh.visibility alone cannot fade them.
+// As in BuildingViews, retain the shared source and lazily own a blended copy.
+function houseFade(radial: RadialState) {
+  const shared = new Map<AbstractMesh, Material>();
+  const copies = new Map<Material, Material>();
+  function blend(source: Material): Material {
+    const cached = copies.get(source);
+    if (cached) return cached;
+    const copy = source.clone('house-fade-' + source.name);
+    if (!copy) throw Error('Cannot clone ' + source.name);
+    copies.set(source, copy);
+    if (source instanceof MultiMaterial && copy instanceof MultiMaterial) {
+      copy.subMaterials = source.subMaterials.map((m) => (m ? blend(m) : null));
+    } else {
+      copy.alpha = source.alpha * 0.22;
+      copy.transparencyMode = Material.MATERIAL_ALPHABLEND;
+    }
+    return copy;
+  }
+  return (mesh: AbstractMesh, faded: boolean) => {
+    const source = shared.get(mesh) ?? mesh.material;
+    if (!source) throw Error('No house material on ' + mesh.name);
+    shared.set(mesh, source);
+    mesh.material = faded ? blend(source) : source;
+    if (faded) applyRadialFog(mesh, radial, 0);
+  };
+}
 
 export async function original(gl: GL): Promise<Backend> {
   const data = await json<WorldDefinition & WorldManifest>('original.json');
@@ -40,6 +72,7 @@ export async function original(gl: GL): Promise<Backend> {
   const models = new Map(data.buildings.map((b) => [b.entityId, b]));
   const boxes = new Map(data.entities.map((b) => [b.entityId, b]));
   const roots = new Map<string, TransformNode>();
+  let changeMaterial: ReturnType<typeof houseFade> | undefined;
   let faded = false,
     key = '';
   return {
@@ -96,9 +129,11 @@ export async function original(gl: GL): Promise<Backend> {
       if (faded !== f.p.fade) {
         const t = performance.now();
         faded = f.p.fade;
+        changeMaterial ??= houseFade(radial);
         for (const id of houses)
           for (const mesh of roots.get(id)!.getChildMeshes()) {
-            mesh.visibility = faded ? 0.22 : 1;
+            if (!mesh.getTotalVertices()) continue;
+            changeMaterial(mesh, faded);
             if (faded) shadow.removeShadowCaster(mesh);
             else shadow.addShadowCaster(mesh);
           }

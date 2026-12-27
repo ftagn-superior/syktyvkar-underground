@@ -7,7 +7,7 @@ const screens = new URL('./screens/', import.meta.url);
 const results = new URL('./results/', import.meta.url);
 await Promise.all([screens, results].map((directory) => mkdir(directory, { recursive: true })));
 
-await inChrome(async (page, { renderer, chrome, url }) => {
+await inChrome(async (page, { renderer, chrome }) => {
   const shot = (name) =>
     page.screenshot({ path: fileURLToPath(new URL(name + '.jpg', screens)), quality: 92 });
   async function arrange(view, count, night = false, winter = false) {
@@ -128,11 +128,16 @@ await inChrome(async (page, { renderer, chrome, url }) => {
   await warm(page, 4);
   await shot('avatars');
 
-  // Exercise the real interactive entry point and native controls as well.
-  await page.goto(url);
+  await writeFile(new URL('render.json', results), JSON.stringify(checks, null, 2) + '\n');
+  console.log('Far pixels', checks.farPixels, '1000 pedestrians', checks.full);
+});
+
+// Exercise the interactive entry point with its own browser and animation loop.
+await inChrome(async (page) => {
+  page.setDefaultTimeout(90000);
   await page.waitForFunction(() => window.lab?.scene.isReady() && window.lab.stats().visible > 0);
   await page.getByRole('button', { name: 'Пауза' }).click();
-  await shot('controls');
+  await page.screenshot({ path: fileURLToPath(new URL('controls.jpg', screens)), quality: 92 });
   for (const name of ['Ночь', 'Зима', 'Сверху']) {
     const button = page.getByRole('button', { name });
     await button.click();
@@ -144,6 +149,4 @@ await inChrome(async (page, { renderer, chrome, url }) => {
   await slider.press('End');
   await page.waitForFunction(() => window.lab.stats().visible > 0);
   assert.equal(await slider.inputValue(), '1000');
-  await writeFile(new URL('render.json', results), JSON.stringify(checks, null, 2) + '\n');
-  console.log('Far pixels', checks.farPixels, '1000 pedestrians', checks.full);
-});
+}, '');

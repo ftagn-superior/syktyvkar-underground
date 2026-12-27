@@ -112,9 +112,11 @@ window.lab = lab;
 if (manual) {
   document.querySelector('main')!.hidden = true;
 } else {
+  let dirty = true;
   const slider = document.querySelector('input')!;
   const count = document.querySelector('output')!;
   function changeCount() {
+    dirty = true;
     count.value = slider.value;
     setMode(+slider.value);
   }
@@ -126,6 +128,7 @@ if (manual) {
     button.addEventListener('click', () => {
       const active = button.getAttribute('aria-pressed') !== 'true';
       button.setAttribute('aria-pressed', String(active));
+      dirty = true;
       change(active);
     });
   }
@@ -139,6 +142,7 @@ if (manual) {
   canvas.addEventListener('pointerdown', (event) => canvas.setPointerCapture(event.pointerId));
   canvas.addEventListener('pointermove', (event) => {
     if (!canvas.hasPointerCapture(event.pointerId)) return;
+    dirty = true;
     camera.rotation.y -= event.movementX * 0.004;
     camera.rotation.x = Math.min(
       1.54,
@@ -149,16 +153,21 @@ if (manual) {
   window.addEventListener('keydown', (e) => held.add(e.code));
   window.addEventListener('keyup', (e) => held.delete(e.code));
   window.addEventListener('blur', () => held.clear());
-  window.addEventListener('resize', () => engine.resize());
+  window.addEventListener('resize', () => {
+    engine.resize();
+    dirty = true;
+  });
   engine.runRenderLoop(() => {
     const dt = Math.min(0.1, engine.getDeltaTime() / 1000);
     if (!paused) time += dt;
     const dx = +held.has('KeyD') - +held.has('KeyA');
     const dz = +held.has('KeyS') - +held.has('KeyW');
+    if (paused && !dirty && !dx && !dz) return;
     const s = Math.sin(camera.rotation.y),
       c = Math.cos(camera.rotation.y);
     camera.position.x += dt * 4 * (c * dx + s * dz);
     camera.position.z += dt * 4 * (c * dz - s * dx);
     render(time, dt);
+    dirty = paused && !scene.isReady();
   });
 }

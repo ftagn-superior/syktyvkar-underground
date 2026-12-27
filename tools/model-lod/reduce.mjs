@@ -241,7 +241,16 @@ function collapse({ faces, part, closed }) {
   return options;
 }
 
+// Reduce small emissive boxes to their exposed lens before sacrificing
+// them altogether. Do not use the lens as a closed cover in trimJoints.
 function choices(s) {
+  if (s.lamp && !s.required && s.closed && s.faces.length === 12) {
+    const lens = s.faces[s.exposure.indexOf(Math.max(...s.exposure))];
+    const direction = (f) => unit(normal(...f.v.map((q) => q.p)));
+    const plane = direction(lens);
+    const faces = s.faces.filter((f) => dot(direction(f), plane) > 0.99999);
+    if (faces.length === 2) return [{ faces, loss: 0.012 }];
+  }
   if (s.faces.length <= 12) return [];
   const specific = s.closed ? revolved(s) : band(s);
   return specific?.length ? specific : collapse(s);
@@ -256,6 +265,7 @@ function trimJoints(items) {
     const { faces } = item.options[0];
     if (
       !item.closed ||
+      faces.length < 4 ||
       !faces.length ||
       faces.length > 128 ||
       faces.some((f) => f.v.some((q) => q.c[3] < 1))
@@ -288,11 +298,14 @@ export function simplify(faces, limits) {
   const groups = shells(faces);
   const scores = visibility(groups);
   const items = groups.map((s, i) => {
-    const { area, rim } = scores[i];
-    const score = area + rim * 45;
+    const { area, rim, exposure } = scores[i];
+    const lamp = s.faces.every((f) => f.v.every((q) => q.light[0] + q.light[1] + q.light[2] > 0));
+    const score = area * (lamp ? 9 : 1) + rim * 45;
     return {
       ...s,
       score,
+      lamp,
+      exposure,
       required: !s.closed && s.faces.length > 12,
       options: [{ faces: s.faces, loss: 0 }],
     };

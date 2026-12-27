@@ -1,6 +1,6 @@
 // Orthographic CPU z-buffer. All LODs share the bounds and sampling grid of
 // the detailed input. No vendor-dependent multisample locations or readbacks.
-import { axes, bounds, cross, dot, normal, scale, srgb, sub, unit } from './math.mjs';
+import { axes, bounds, cross, dot, normal, srgb, sub, unit } from './math.mjs';
 export const directions = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
 export const views = [...directions.map((a) => [a, 0]), [0, Math.PI / 2]];
 export const sizes = [168, 96, 32];
@@ -81,6 +81,7 @@ function raster(faces, project, n, shaded) {
 export function visibility(shells) {
   const faces = shells.flatMap((s) => s.faces);
   const ids = shells.flatMap((s, id) => s.faces.map(() => id));
+  const hits = new Uint32Array(faces.length);
   const area = new Uint32Array(shells.length),
     rim = new Uint32Array(shells.length);
   const n = 384;
@@ -90,6 +91,7 @@ export function visibility(shells) {
     for (let i = 0; i < owner.length; i++) {
       const id = ids[owner[i]];
       if (id === undefined) continue;
+      hits[owner[i]]++;
       area[id]++;
       if (
         i % n === 0 ||
@@ -104,12 +106,25 @@ export function visibility(shells) {
         rim[id]++;
     }
   }
-  return shells.map((_, i) => ({ area: area[i], rim: rim[i] }));
+  let start = 0;
+  return shells.map((s, i) => {
+    const exposure = hits.subarray(start, start + s.faces.length);
+    start += s.faces.length;
+    return { area: area[i], rim: rim[i], exposure };
+  });
 }
 
 export function render(faces, project, size, aa = 4) {
+  // Leave room for simplifications that extend beyond the reference.
+  const pad = Math.ceil(size * 0.06);
+  const pixels = size * aa;
+  size += 2 * pad;
   const n = size * aa;
-  const { owner, rgb } = raster(faces, project, n, true);
+  const padded = (p) => {
+    const [x, y, z] = project(p, pixels);
+    return [x + pad * aa, y + pad * aa, z];
+  };
+  const { owner, rgb } = raster(faces, padded, n, true);
   const data = new Uint8Array(size * size * 3),
     mask = new Float32Array(size * size);
   const samples = aa * aa;

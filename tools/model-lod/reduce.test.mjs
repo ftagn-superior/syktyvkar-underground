@@ -28,14 +28,12 @@ test('sealed objects hide internal shells and prune buried joints', () => {
     levels.map((l) => l.length),
     [24, 12, 12],
   );
-  const partial = scene
-    .slice(box.length)
-    .map((f) => ({
-      v: f.v.map((q) => ({
-        ...q,
-        p: q.p.map((x, j) => (j ? x : x + 0.7 * Math.abs(box[0].v[0].p[0] - center[0]))),
-      })),
-    }));
+  const partial = scene.slice(box.length).map((f) => ({
+    v: f.v.map((q) => ({
+      ...q,
+      p: q.p.map((x, j) => (j ? x : x + 0.7 * Math.abs(box[0].v[0].p[0] - center[0]))),
+    })),
+  }));
   const result = simplify([...box, ...partial], [60, 30]);
   assert.ok(result.levels[1].length < 24 && result.levels[1].length > 12);
 });

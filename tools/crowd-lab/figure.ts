@@ -181,7 +181,7 @@ export function figure(far: boolean) {
   if (far) {
     loft(J.Body, Paint.Jacket, 0, 4, [
       [-0.056, 0.209, 0.146],
-      [0.546, 0.234, 0.157],
+      [0.59, 0.23, 0.152],
     ]);
     loft(
       J.Head,
@@ -189,7 +189,7 @@ export function figure(far: boolean) {
       0,
       4,
       [
-        [-0.227, 0.18, 0.1775],
+        [-0.227, 0.163, 0.155],
         [0.163, 0.18, 0.1775],
       ],
       'base',

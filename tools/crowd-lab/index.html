@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Прохожие · Сыктывкар</title>
+    <link rel="icon" href="data:," />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #fbf6ed;
+        background: #25323a;
+        font:
+          500 15px system-ui,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100dvh;
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      main {
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: 96vw;
+      }
+      section {
+        background: #1b292ff5;
+        border: 1px solid #ffffff36;
+        box-shadow: 0 6px 24px #17232844;
+        padding: 14px 18px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 20px;
+        flex-wrap: wrap;
+      }
+      label {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 4px;
+        flex: 1;
+        min-width: 190px;
+        margin-right: 14px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      output {
+        font-variant-numeric: tabular-nums;
+        color: #ffd17f;
+      }
+      input {
+        accent-color: #ffc66f;
+        grid-column: span 2;
+        width: 100%;
+        margin: 0;
+        cursor: pointer;
+      }
+      button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        min-height: 44px;
+        background: #304147;
+        color: inherit;
+        font: inherit;
+        border: 1px solid #ffffff15;
+        border-radius: 12px;
+        padding: 0 14px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #41585e;
+      }
+      button[aria-pressed='true'] {
+        color: #1b292f;
+        background: #ffd17f;
+      }
+      :focus-visible {
+        outline: 3px solid #90e7ed;
+        outline-offset: 3px;
+      }
+      svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #pause[aria-pressed='false'] .play,
+      #pause[aria-pressed='true'] .stop {
+        display: none;
+      }
+      small {
+        display: block;
+        width: max-content;
+        max-width: 100%;
+        margin: 8px auto 0;
+        background: #1b292fe3;
+        border-radius: 20px;
+        padding: 5px 14px;
+        text-align: center;
+      }
+      @media (max-width: 720px) {
+        main {
+          bottom: 10px;
+          width: min(410px, 96vw);
+        }
+        label {
+          min-width: 100%;
+          margin: 0 0 6px;
+        }
+        button {
+          flex: 1;
+          padding: 0 6px;
+          font-size: 13px;
+          gap: 4px;
+        }
+        section {
+          padding: 10px;
+          gap: 5px;
+        }
+        small {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas aria-label="Городская улица"></canvas>
+    <main>
+      <section aria-label="Настройки сцены">
+        <label for="count"
+          >Прохожие <output for="count">40</output>
+          <input id="count" type="range" min="0" max="1000" step="1" value="40" />
+        </label>
+        <button id="night" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z" /></svg>Ночь
+        </button>
+        <button id="winter" aria-pressed="false" title="Зимняя одежда">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l3-1-1-4M18 5l-1 4 3 1M4 14l3 1-1 4M18 19l-1-4 3-1"
+            /></svg
+          >Зима
+        </button>
+        <button id="above" aria-pressed="false" title="Вид сверху или от первого лица">
+          <svg viewBox="0 0 24 24">
+            <path d="m2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5" /></svg
+          >Сверху
+        </button>
+        <button id="pause" aria-label="Пауза" title="Пауза" aria-pressed="false">
+          <svg viewBox="0 0 24 24">
+            <path class="stop" stroke-width="4" d="M8 5v14M16 5v14" />
+            <path class="play" d="M6 4v16l13-8Z" />
+          </svg>
+        </button>
+      </section>
+      <small>W A S D · перемещение　 /　 Потяните мышью, чтобы осмотреться</small>
+    </main>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

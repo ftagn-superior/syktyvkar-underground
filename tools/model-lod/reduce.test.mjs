@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { bounds } from './math.mjs';
 import { vehicles } from './vehicles.mjs';
 import { encode, load } from './source.mjs';
 import { unpack } from './glb.mjs';
@@ -10,18 +11,11 @@ import { views, camera, render, difference } from './raster.mjs';
 test('sealed objects hide internal shells and prune buried joints', () => {
   const models = vehicles();
   const box = shells(load(models[0].bytes)).find((s) => s.faces.length === 12).faces;
-  const scene = [
-    ...box,
-    ...box.map((f) => ({
-      v: f.v.map((q) => ({ ...q, p: q.p.map((x, j) => 0.5 * x + 0.5 * box[0].v[0].p[j]) })),
-    })),
-  ];
-  // Two concentric copies, without any shared surface.
-  const center = box
-    .flatMap((f) => f.v)
-    .reduce((a, q) => a.map((x, j) => x + q.p[j] / 36), [0, 0, 0]);
-  for (const f of scene.slice(box.length))
-    for (const q of f.v) q.p = q.p.map((x, j) => x - 0.5 * box[0].v[0].p[j] + 0.5 * center[j]);
+  const { center } = bounds(box.flatMap((f) => f.v.map((q) => q.p)));
+  const nested = box.map((f) => ({
+    v: f.v.map((q) => ({ ...q, p: q.p.map((x, j) => (x + center[j]) / 2) })),
+  }));
+  const scene = [...box, ...nested];
   const { levels, hidden } = simplify(scene, [64, 32]);
   assert.equal(hidden, 12);
   assert.deepEqual(

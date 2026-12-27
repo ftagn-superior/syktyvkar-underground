@@ -8,6 +8,7 @@ import { simplify } from './reduce.mjs';
 import { compare } from './compare.mjs';
 import { sizes } from './raster.mjs';
 import { vehicles } from './vehicles.mjs';
+import { textures } from './texture.mjs';
 import { shells } from './topology.mjs';
 
 const root = import.meta.dirname;
@@ -31,8 +32,8 @@ function save(path, data) {
   renameSync(temporary, path);
 }
 
-function processModel({ id, title, bytes, keep = [] }, limits, output, sheetPath) {
-  const original = load(bytes, keep);
+async function processModel({ id, title, bytes, keep = [] }, limits, output, sheetPath) {
+  const original = load(bytes, keep, undefined, await textures(bytes));
   const { levels, hidden } = simplify(original, limits);
   const { bytes: result, sizes: bufferBytes } = encode(levels);
   // Re-read the delivered GLB, including pivot transforms and quantization.
@@ -94,7 +95,7 @@ async function main() {
     for (const input of [...catalog(), ...vehicles()]) {
       save(join(root, 'output/source', input.id + '.glb'), input.bytes);
       models.push(
-        processModel(
+        await processModel(
           input,
           limits,
           join(root, 'output', input.id + '.glb'),
@@ -113,7 +114,7 @@ async function main() {
     );
     const prefix = output.slice(0, -4);
     const keep = (values.keep ?? []).flatMap((s) => s.split(',')).map((s) => s.trim());
-    const model = processModel(
+    const model = await processModel(
       { id, title, keep, bytes: readFileSync(file) },
       limits,
       output,

@@ -3,7 +3,7 @@ import { camera, render, views, sizes, difference } from './raster.mjs';
 
 // Pack RGB scanlines directly. The SVG contains its own pixels, including
 // the small images at their actual sampling resolution, with no external URLs.
-function png({ data, size }) {
+export function png({ data, size }) {
   function word(value) {
     const b = Buffer.alloc(4);
     b.writeUInt32BE(value);

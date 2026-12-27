@@ -1,4 +1,5 @@
 import { add, sub, cross, dot, normal, scale, unit, check } from './math.mjs';
+import { sampler } from './texture.mjs';
 import { unpack, Writer } from './glb.mjs';
 
 // Column-major glTF affine transforms. Keep origins for named rigid subtrees.
@@ -32,7 +33,7 @@ function world(parent, node) {
   return local.map((v, i) => (i === 3 ? point(parent, v) : vector(parent, v)));
 }
 
-export function load(bytes, keep = [], scene) {
+export function load(bytes, keep = [], scene, images) {
   const { doc, read } = unpack(bytes);
   check(
     !doc.animations?.length && !doc.skins?.length,
@@ -40,7 +41,9 @@ export function load(bytes, keep = [], scene) {
   );
   check(
     (doc.extensionsRequired ?? []).every((k) =>
-      ['KHR_materials_emissive_strength', 'KHR_materials_unlit'].includes(k),
+      ['KHR_materials_emissive_strength', 'KHR_materials_unlit', 'KHR_texture_transform'].includes(
+        k,
+      ),
     ),
     'Обязательное расширение не поддерживается',
   );
@@ -75,10 +78,6 @@ export function load(bytes, keep = [], scene) {
         pbr = mat?.pbrMetallicRoughness;
       const a = primitive.attributes;
       check(a?.POSITION !== undefined, 'Пустая сетка ' + name);
-      check(
-        !pbr?.baseColorTexture && !mat?.emissiveTexture,
-        'Запеките текстуры цвета и свечения в вершины перед импортом ' + name,
-      );
       const positions = read(a.POSITION, ['VEC3']);
       function attribute(id, types) {
         if (id === undefined) return;
@@ -86,12 +85,15 @@ export function load(bytes, keep = [], scene) {
         check(data.length === positions.length, 'Разная длина атрибутов ' + name);
         return data;
       }
+      const uv = (key) => attribute(a[key], ['VEC2']);
+      const albedo = sampler(doc, images, pbr?.baseColorTexture, uv);
+      const glowMap = sampler(doc, images, mat?.emissiveTexture, uv);
       const colors = attribute(a.COLOR_0, ['VEC3', 'VEC4']);
       const normals = attribute(a.NORMAL, ['VEC3']);
       const lights = attribute(a._LIGHT, ['VEC4']);
       const glow = attribute(su ? a.TEXCOORD_0 : a._GLOW, ['VEC2']);
       check(
-        colors || pbr?.baseColorFactor || mat?.emissiveFactor?.some((x) => x > 0),
+        colors || albedo || pbr?.baseColorFactor || mat?.emissiveFactor?.some((x) => x > 0),
         'Нет цвета (baseColorFactor или COLOR_0) в ' + name,
       );
       const base = pbr?.baseColorFactor ?? [1, 1, 1, 1];
@@ -106,7 +108,10 @@ export function load(bytes, keep = [], scene) {
         'Некорректный цвет ' + name,
       );
       const vertices = positions.map((pos, i) => {
-        const c = base.map((x, j) => x * (colors?.[i][j] ?? 1));
+        const texel = albedo?.(i);
+        const glowTexel = glowMap?.(i);
+        const rgb = emission.map((x, j) => x * (glowTexel?.[j] ?? 1));
+        const c = base.map((x, j) => x * (colors?.[i][j] ?? 1) * (texel?.[j] ?? 1));
         if (mat?.alphaMode === 'MASK') c[3] = Number(c[3] >= (mat.alphaCutoff ?? 0.5));
         else if (mat?.alphaMode !== 'BLEND') c[3] = 1;
         check(
@@ -118,7 +123,7 @@ export function load(bytes, keep = [], scene) {
           p: point(m, pos).map(Math.fround),
           n,
           c,
-          light: lights?.[i] ?? [...emission, Number(mat?.extras?.paint === true)],
+          light: lights?.[i] ?? [...rgb, Number(mat?.extras?.paint === true)],
           glow: glow?.[i],
         };
       });

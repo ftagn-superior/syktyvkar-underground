@@ -166,12 +166,18 @@ export function encode(levels) {
     alphaMode: levels[0].some((f) => f.v.some((q) => q.c[3] < 1)) ? 'BLEND' : 'OPAQUE',
   });
   const sizes = [];
+  const previous = new Map();
   for (const [i, faces] of levels.entries()) {
     const name = ['detail', 'medium', 'far'][i],
       start = w.offset;
     const scene = { name, nodes: [] };
     d.scenes.push(scene);
     for (const [part, group] of Map.groupBy(faces, (f) => f.part)) {
+      const same = previous.get(part);
+      if (same && same.faces.size === group.length && group.every((f) => same.faces.has(f))) {
+        scene.nodes.push(same.node);
+        continue;
+      }
       const pivot = part?.pivot ?? [0, 0, 0];
       const vertices = [],
         ids = new Map(),
@@ -215,7 +221,9 @@ export function encode(levels) {
           'VEC2',
         );
       const mesh = d.meshes.push({ name: part?.name ?? name, primitives: [prim] }) - 1;
-      scene.nodes.push(d.nodes.push({ mesh, name: part?.name ?? name, translation: pivot }) - 1);
+      const node = d.nodes.push({ mesh, name: part?.name ?? name, translation: pivot }) - 1;
+      scene.nodes.push(node);
+      previous.set(part, { faces: new Set(group), node });
     }
     sizes.push(w.offset - start);
   }

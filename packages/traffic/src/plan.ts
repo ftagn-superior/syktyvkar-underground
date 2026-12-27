@@ -33,12 +33,16 @@ export function pose(): Pose {
   return { x: 0, z: 0, dx: 0, dz: 0, speed: 0, at: 0 };
 }
 
+export function acceleration(p: Plan) {
+  return p.target >= p.speed ? bodies[p.kind].accel : -bodies[p.kind].brake;
+}
+
 // Integral of a linear speed ramp followed by a constant-speed leg.
 // Keep the unwrapped coordinate for queues, lap changes and negative trailer offsets.
 export function motion(p: Plan, tick: number, out: Pick<Pose, 'at' | 'speed'>) {
   const t = Math.max(0, (tick - p.start) / HZ);
   const delta = p.target - p.speed;
-  const rate = delta >= 0 ? bodies[p.kind].accel : -bodies[p.kind].brake;
+  const rate = acceleration(p);
   const duration = delta / rate;
   const ramp = Math.min(t, duration);
   out.speed = t >= duration ? p.target : p.speed + rate * ramp;
@@ -49,14 +53,9 @@ export function motion(p: Plan, tick: number, out: Pick<Pose, 'at' | 'speed'>) {
 export function locate(route: Route, at: number, out: Pose) {
   const s = wrap(at, route.length);
   const segments = route.segments;
-  let lo = 0,
-    hi = segments.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (s < segments[mid].end) hi = mid;
-    else lo = mid + 1;
-  }
-  const seg = segments[lo];
+  let index = route.firstSegment[Math.floor(s / route.stride)] ?? segments.length - 1;
+  while (segments[index].end <= s && index + 1 < segments.length) index++;
+  const seg = segments[index];
   out.x = seg.x + seg.dx * (s - seg.at);
   out.z = seg.z + seg.dz * (s - seg.at);
   out.dx = seg.dx;

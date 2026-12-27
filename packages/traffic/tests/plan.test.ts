@@ -57,3 +57,30 @@ describe('direct placement', () => {
     ).toThrow();
   });
 });
+
+it('resolves multiple short edges inside one length bucket without snapping to its boundary', () => {
+  const tiny = compileCity({
+    lanes: [
+      {
+        id: 'a',
+        line: [
+          [0, 0],
+          [0.5, 0],
+          [0.5, 0.5],
+          [0, 0.5],
+          [0, 0],
+        ],
+        next: ['a'],
+        type: 'walk',
+        limit: 1,
+      },
+    ],
+    routes: [{ id: 'tiny', lanes: ['a'] }],
+    junctions: [],
+    stops: [],
+  }).routes[0];
+  const walker: Plan = { id: 0, kind: 'person', speed: 1, target: 1, at: 0, route: tiny, start: 0 };
+  expect(place(walker, 30)).toMatchObject({ dx: 0, dz: 1, x: 0.5, z: 0 });
+  expect(place(walker, 210)).toMatchObject({ dx: 0, dz: -1, x: 0, z: 0.5 });
+  expect(place(walker, 225)).toMatchObject({ dx: 0, dz: -1, x: 0, z: 0.25 });
+});

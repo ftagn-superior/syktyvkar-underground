@@ -54,6 +54,8 @@ export interface Route {
   length: number;
   limit: number;
   segments: Segment[];
+  stride: number;
+  firstSegment: Uint32Array;
   gates: (Approach & { junction: Junction })[];
   stops: Stop[];
 }
@@ -83,7 +85,7 @@ function lengthOf({ line, id }: Lane) {
   let length = 0;
   for (let i = 1; i < line.length; i++) {
     const d = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]);
-    check(d > 0, id);
+    check(Number.isFinite(d) && d > 0, id);
     length += d;
   }
   return length;
@@ -138,12 +140,22 @@ export function compileCity(file: CityFile): City {
         length += d;
       }
     }
+    // Bound the lookup table even for long rail lines. Each entry points at
+    // the first segment intersecting the bucket, never a rounded position.
+    const stride = Math.max(2, Math.ceil(length / 65536));
+    const firstSegment = new Uint32Array(Math.ceil(length / stride));
+    for (let bin = 0, index = 0; bin < firstSegment.length; bin++) {
+      while (segments[index].end <= bin * stride) index++;
+      firstSegment[bin] = index;
+    }
     byId.set(id, {
       id,
       type: lanes.get(path[0])!.type,
       length,
       limit,
       segments,
+      stride,
+      firstSegment,
       gates: [],
       stops: [],
     });

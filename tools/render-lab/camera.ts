@@ -5,7 +5,7 @@ export type Route = (typeof routes)[number];
 export type Pose = { x: number; y: number; z: number; angle: number; zoom: number; fade: boolean };
 export type Tracks = Record<Route, Pose[]>;
 export const duration = 30;
-export const houses = ['1532257419', '56438161', '56438162', '117389703', '85585795'].map(
+export const houses = ['1532257419', '56438161', '56438162', '56438149', '85585795'].map(
   (id) => 'osm-way-' + id,
 );
 export const aspect = 1920 / 1080;

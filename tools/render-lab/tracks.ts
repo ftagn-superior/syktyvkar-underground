@@ -27,7 +27,7 @@ function pose(route: Route, t: number) {
     angle += (2 * Math.PI * t) / duration;
   }
   if (route === 'houses') {
-    x = -24 + t * 0.4;
+    x = -4 + t * 0.4;
     z = -187 + t * 0.55;
     angle = Math.PI / 2;
   }

@@ -39,8 +39,9 @@ export function motion(p: Plan, tick: number, out: Pick<Pose, 'at' | 'speed'>) {
   const t = Math.max(0, (tick - p.start) / HZ);
   const delta = p.target - p.speed;
   const rate = delta >= 0 ? bodies[p.kind].accel : -bodies[p.kind].brake;
-  const ramp = Math.min(t, delta / rate);
-  out.speed = ramp < t ? p.target : p.speed + rate * ramp;
+  const duration = delta / rate;
+  const ramp = Math.min(t, duration);
+  out.speed = t >= duration ? p.target : p.speed + rate * ramp;
   out.at = p.at + (p.speed + out.speed) * 0.5 * ramp + p.target * (t - ramp);
   return out;
 }

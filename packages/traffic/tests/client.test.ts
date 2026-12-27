@@ -62,3 +62,18 @@ it('includes a train by its last carriage and validates truncated records', () =
   expect(c.nearby(-9999, -9999, 2)).toEqual([]);
   expect(() => decode(city, bytes.subarray(0, -1))).toThrow();
 });
+
+it('does not rewind a predicted frame on a same-epoch resnapshot', () => {
+  const server = new Planner(city, scenario(100));
+  const client = new TrafficClient(city);
+  const refresh = () =>
+    client.receive(
+      encode(city, { epoch: 1, tick: server.tick, snapshot: true, plans: server.snapshot() }),
+    );
+  refresh();
+  client.sample(34);
+  for (let i = 0; i < 12; i++) server.step();
+  refresh();
+  expect(client.tick).toBe(34);
+  expect(client.sample(33)[0].parts[0]).toEqual(place(server.current(0), 34));
+});

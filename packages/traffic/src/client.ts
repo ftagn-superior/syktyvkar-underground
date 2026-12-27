@@ -84,7 +84,7 @@ export class TrafficClient {
         this.frame.push(actor);
       }
       this.through = tick;
-      this.tick = tick;
+      this.tick = Math.max(this.tick, tick);
       for (const t of this.reorder.keys()) if (t <= tick) this.reorder.delete(t);
     } else this.reorder.set(tick, packet);
     // A snapshot can arrive later than its first deltas, or mid-period.

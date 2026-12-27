@@ -101,7 +101,11 @@ input:focus-visible {
   background: #ffbb56;
 }
 #block:before {
-  content: '▲';
+  content: '';
+  display: inline-block;
+  border: solid transparent;
+  border-width: 0 0.45em 0.76em;
+  border-bottom-color: currentColor;
   margin-right: 0.5em;
 }
 .bar {
@@ -195,7 +199,7 @@ h2:before {
 }
 .map {
   position: relative;
-  height: max(335px, calc(100dvh - 26rem));
+  min-height: 305px;
   background: #ecdfc8;
 }
 canvas {
@@ -249,6 +253,25 @@ footer {
 }
 #feedback {
   color: var(--red);
+}
+@media (min-width: 981px) {
+  main {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+  #panes,
+  .map {
+    flex: 1;
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+  }
+  .map canvas {
+    position: absolute;
+    inset: 0;
+  }
 }
 @media (max-width: 1200px) {
   .tools {

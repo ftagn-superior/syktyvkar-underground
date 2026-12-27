@@ -132,7 +132,7 @@ function base(c: Ctx) {
       rect(c, p.x - 10, p.z + side * 4 - 1, 20, 2, '#bd8b38');
       rect(c, p.x - 9.6, p.z + side * 4 - 0.7, 19.2, 1.4, '#ffcb59');
       c.save();
-      c.translate(p.x, p.z + side * 15);
+      c.translate(p.x, p.z + side * 18);
       c.font = 'bold 4px Arial';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
@@ -154,6 +154,7 @@ function signals(c: Ctx, tick: number) {
       c.save();
       c.translate(p.x, p.z);
       c.rotate(Math.atan2(p.dz, p.dx));
+      c.translate(2.4, 0);
       rect(c, -4, -1.45, 3.8, 2.9, ink);
       disc(c, -4, 0, 1.45, ink);
       disc(c, -0.2, 0, 1.45, ink);
@@ -246,9 +247,15 @@ export function render(canvas: HTMLCanvasElement, frame: Actor[], tick: number, 
 }
 
 export function overview(canvas: HTMLCanvasElement, frame: Actor[], height: number) {
-  const w = (canvas.width = canvas.clientWidth),
-    h = (canvas.height = canvas.clientHeight);
+  const w = canvas.clientWidth,
+    h = canvas.clientHeight;
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
   const c = canvas.getContext('2d')!;
+  c.resetTransform();
+  c.clearRect(0, 0, w, h);
   c.scale(w / 3200, h / 640);
   c.translate(1500, 400);
   for (const r of city.routes) line(c, r, r.type === 'walk' ? 4 : 9, '#59615d');

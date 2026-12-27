@@ -26,7 +26,7 @@ test('culling, complementary LODs, camera reversal and a 150 ms transition', () 
     b.fill(camera, people, 0);
     assert.deepEqual([b.visible, b.near.count, b.far.count], [3, 2, 2]);
     assert.ok(b.near.states[7] > 1 && b.near.states[7] < 1.5);
-    assert.equal(b.near.states[7], b.far.states[3]);
+    assert.equal(b.near.states[7], -b.far.states[3]);
     people[0].move = Move.Phone;
     b.fill(camera, people, 1);
     assert.equal(b.near.states[0], rowAt(Move.Phone, 0.25));

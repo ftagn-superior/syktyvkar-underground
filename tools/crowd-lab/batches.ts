@@ -83,10 +83,10 @@ export class Batches {
           ? rowAt(this.previous[i], this.fromPhase[i] + elapsed / clips[this.previous[i]].period)
           : row;
       const blend = Math.min(1, elapsed / blendSeconds);
-      // Integer part indexes the palette. The fractional part carries the LOD dissolve.
+      // Integer part indexes the palette. The fraction carries the dissolve and the sign selects the LOD.
       const key = i + 0.5 * fade;
       if (fade < 1) this.near.add(p, row, prev, blend, key);
-      if (fade > 0) this.far.add(p, row, prev, blend, key);
+      if (fade > 0) this.far.add(p, row, prev, blend, -key);
     }
     this.size = people.length;
   }

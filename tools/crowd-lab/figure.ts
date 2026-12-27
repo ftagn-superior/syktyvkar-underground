@@ -23,6 +23,8 @@ enum Paint {
   Phone,
   Zip,
   Pocket,
+  Tuft,
+  Pom,
   Count,
 }
 export const paletteWidth = Paint.Count;
@@ -105,6 +107,8 @@ export function wardrobe(count: number, winter: boolean) {
     paint(Paint.Shoes, winter ? '463938' : i % 2 ? 'e8e2d4' : accent);
     paint(Paint.Sole, winter ? '302d32' : 'd0cfc5');
     paint(Paint.Hair, head);
+    paint(Paint.Tuft, head, !hat && style === 0, 0.94);
+    paint(Paint.Pom, accent, winter && i % 3 !== 1, 1.08);
     paint(Paint.Bob, head, !hat && (style === 2 || style === 4), 0.94);
     paint(Paint.Visor, head, !winter && hat);
     paint(Paint.Wool, head, winter, 0.74);
@@ -212,13 +216,22 @@ export function figure(far: boolean) {
       [-0.223, 0.095, 0.094],
       [-0.17, 0.165, 0.161],
       [-0.09, 0.19, 0.184],
-      [0.107, 0.19, 0.184],
+      [0.087, 0.187, 0.181],
       [0.181, 0.12, 0.12],
     ]);
     loft(J.Head, Paint.Hair, 0, 10, [
-      [0.066, 0.202, 0.202, -0.019],
-      [0.185, 0.203, 0.201, -0.023],
+      [0.066, 0.205, 0.218, -0.011],
+      [0.185, 0.203, 0.211, -0.014],
       [0.253, 0.114, 0.12, -0.014],
+    ]);
+    loft(J.Head, Paint.Pom, 0, 6, [
+      [0.229, 0.03, 0.03, -0.014],
+      [0.293, 0.066, 0.064, -0.014],
+      [0.346, 0.038, 0.037, -0.014],
+    ]);
+    loft(J.Head, Paint.Tuft, -0.082, 6, [
+      [0.017, 0.059, 0.039, 0.156],
+      [0.126, 0.115, 0.083, 0.139],
     ]);
     loft(J.Head, Paint.Bob, 0, 8, [
       [-0.186, 0.221, 0.138, -0.083],
@@ -253,7 +266,7 @@ export function figure(far: boolean) {
       n,
       [
         [-0.366, 0.081, 0.082],
-        [0.024, 0.105, 0.11],
+        [0.013, 0.094, 0.093],
       ],
       !far,
     );
@@ -264,7 +277,7 @@ export function figure(far: boolean) {
       n,
       [
         [-0.348, 0.074, 0.079],
-        [0.036, 0.084, 0.085],
+        [0.028, 0.078, 0.078],
       ],
       !far,
     );
@@ -288,12 +301,12 @@ export function figure(far: boolean) {
         [0.067, 0.067, 0.073],
       ]);
       loft(arm + 1, Paint.Sleeve, 0, n, [
-        [-0.234, 0.056, 0.058],
+        [-0.222, 0.053, 0.054],
         [0.031, 0.071, 0.073],
       ]);
       loft(arm + 1, Paint.Hand, 0, n, [
         [-0.303, 0.05, 0.048],
-        [-0.197, 0.064, 0.063],
+        [-0.207, 0.07, 0.069],
       ]);
     }
   }

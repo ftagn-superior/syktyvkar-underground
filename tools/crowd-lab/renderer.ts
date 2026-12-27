@@ -21,7 +21,6 @@ class Posing extends MaterialPluginBase {
     material: StandardMaterial,
     private readonly poses: RawTexture,
     private readonly looks: RawTexture,
-    private readonly far: boolean,
   ) {
     super(material, 'PedestrianPoses', 200, {}, true, true);
   }
@@ -44,7 +43,7 @@ class Posing extends MaterialPluginBase {
         CUSTOM_FRAGMENT_MAIN_BEGIN: `
         // Complementary coverage, including in the shadow pass.
         float mask=fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
-        if(mask ${this.far ? '>=' : '<'} lodWeight) discard;
+        if(lodWeight>=0. ? mask<lodWeight : mask>=-lodWeight) discard;
       `,
       };
     return {
@@ -65,8 +64,8 @@ class Posing extends MaterialPluginBase {
         }
       `,
       CUSTOM_VERTEX_UPDATE_POSITION: `
-        int person=int(motionState.w);
-        lodWeight=2.*fract(motionState.w);
+        int person=int(abs(motionState.w));
+        lodWeight=2.*fract(abs(motionState.w))*sign(motionState.w);
         vec4 shape=texelFetch(looksAtlas,ivec2(0,person),0);
         vec4 paint=texelFetch(looksAtlas,ivec2(int(color.y),person),0);
         colorUpdated=vec4(paint.rgb,1.);
@@ -113,13 +112,14 @@ function layer(scene: Scene, batch: Batch, poses: RawTexture, looks: RawTexture,
   mesh.setVerticesData('normal', normals);
   mesh.setVerticesData('color', colors);
   mesh.setIndices(indices);
+  mesh.sideOrientation = StandardMaterial.CounterClockWiseSideOrientation;
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;
   mesh.doNotSyncBoundingInfo = true;
   mesh.receiveShadows = true;
   const material = new StandardMaterial(mesh.name, scene);
   material.specularColor.setAll(0);
-  new Posing(material, poses, looks, far);
+  new Posing(material, poses, looks);
   mesh.material = material;
   if (!far) material.shadowDepthWrapper = new ShadowDepthWrapper(material, scene);
 

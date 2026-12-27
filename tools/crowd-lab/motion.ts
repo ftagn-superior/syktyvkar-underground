@@ -108,7 +108,8 @@ function bakePose(data: Float32Array, move: Move, frame: number) {
     const x = side * 0.122;
     const dz = hip - y;
     const d = hypot(dz, z);
-    const bend = sqrt(Math.max(0, 0.328 ** 2 - (d / 2) ** 2)) / d;
+    const femur = seated || run ? 0.328 : stride ? 0.316 : 0.311;
+    const bend = sqrt(Math.max(0, femur ** 2 - (d / 2) ** 2)) / d;
     const ky = (hip + y) / 2 + z * bend,
       kz = z / 2 + dz * bend;
     put(thigh, x, hip, 0, atan2(-kz, hip - ky), 0, hypot(hip - ky, kz) / 0.328);

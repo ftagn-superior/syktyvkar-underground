@@ -14,7 +14,8 @@ function median(xs) {
   return values.length % 2 ? values[i] : (values[i - 1] + values[i]) / 2;
 }
 const p95 = (xs) => ordered(xs)[Math.ceil(0.95 * xs.length) - 1];
-const num = (n, d = 2) => n.toFixed(d).replace('.', ',');
+// Subtracting decimal millisecond samples can move a midpoint just below the tie.
+const num = (n, d = 2) => (Math.round(n * 10 ** d + 1e-8) / 10 ** d).toFixed(d).replace('.', ',');
 const mib = (bytes) => bytes / 1048576;
 assert.equal(slow.rate, 4);
 assert.equal(normal.rate, 1);
@@ -92,7 +93,12 @@ for (let index = -1; index < normal.pairs.length; index++) {
 const total = labels.get('0-300'),
   increment = labels.get('100-300');
 const compare = (ms, target) => `${num(ms)} ${ms <= target ? '≤' : '>'} ${num(target, 1)} мс`;
-const ok = total <= 1.5 && increment <= 0.5;
+const passed = Number(total <= 1.5) + Number(increment <= 0.5);
+const verdict = [
+  'обе медианы выше целевых',
+  'выполнен один из двух порогов',
+  'оба порога выполнены',
+][passed];
 const times = (field) =>
   runs
     .map((run) =>
@@ -104,13 +110,13 @@ const times = (field) =>
 const max = (run) =>
   Math.max(...run.visits.flatMap((v) => v.measurements.flat(1).flatMap((s) => s.workMs)));
 const count = (pass) => render.full.calls.filter((c) => c.pass === pass).length;
-const summary = `**При ×4 оба порога ${ok ? 'выполнены' : 'одновременно не подтверждены'}.** Для 300 прохожих относительно пустой улицы получилось ${compare(total, 1.5)}, для перехода от 100 к 300 — ${compare(increment, 0.5)}. Надбавка за 50 AvatarView составила ${num(labels.get('0-avatars'))} мс.
+const summary = `**При ×4 ${verdict}.** Для 300 прохожих относительно пустой улицы получилось ${compare(total, 1.5)}, для перехода от 100 к 300 — ${compare(increment, 0.5)}. Надбавка за 50 AvatarView составила ${num(labels.get('0-avatars'))} мс.
 
 | Пара | Видно B | ×1, мс | ×4, мс | МиБ ×1 / ×4 |
 |---|---:|---:|---:|---:|
 ${rows.join('\n')}
 
-В каждой ячейке времени приведены медиана / p95 [разброс медиан трёх заходов]. В первой строке указано абсолютное время A из пары 0 → 50, далее — разности B − A. Память — медиана V8 с буферами после GC для всей сцены B. Наибольший отдельный кадр за все режимы занял ${num(max(normal))} / ${num(max(slow))} мс.
+В каждой ячейке времени приведены медиана / p95 [разброс медиан трёх заходов]. В первой строке указано абсолютное время A из пары 0 → 50, далее — разности B − A. Память — медиана V8 с буферами после GC для всей сцены в указанном режиме. Наибольший отдельный кадр за все режимы занял ${num(max(normal))} / ${num(max(slow))} мс.
 
 Для ×1 / ×4 три замера в мс по возрастанию (минимум · медиана · p95). Загрузка страницы до готового кадра с 300 заняла ${times('readyMs')}, из них создание рендерера толпы — ${times('setupMs')}. Загрузка модуля и создание 50 AvatarView заняли ${times('avatarSetupMs')}.
 

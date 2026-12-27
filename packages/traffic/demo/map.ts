@@ -51,7 +51,7 @@ function landscape(c: Ctx) {
   }
   for (const side of [-1, 1])
     for (let x = -1440; x <= 1590; x += 65) {
-      for (const z of [42, 102, 192]) {
+      for (const z of [42, 102, 181]) {
         if (Math.abs(x + 670) < 53 || Math.abs(x - 542) < 53) continue;
         c.save();
         c.translate(x, z * side);
@@ -77,6 +77,14 @@ function landscape(c: Ctx) {
       }
       for (let j = 0; j < 5; j++) tree(x + 13 * j, side * (36 + random() * 2));
     }
+  // The park inside the rail loop is schematic, like the surrounding blocks.
+  rect(c, -1398, -309, 2960, 62, '#c7cfa6');
+  rect(c, -1398, -276, 2960, 3, '#efe7d4');
+  for (let x = -1390; x < 1560; x += 16) {
+    for (const z of [-304, -290, -260, -251]) {
+      if (random() > 0.26) tree(x + random() * 11, z + random() * 5);
+    }
+  }
   for (let x = -1350; x < 1566; x += 12) {
     if (Math.abs(x + 647) < 18 || Math.abs(x - 564) < 18) continue;
     tree(x, 0);

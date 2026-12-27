@@ -3,10 +3,18 @@ import type { network } from '../tests/network.js';
 
 const load = async (name: string) =>
   JSON.parse(await readFile('packages/traffic/results/' + name + '.json', 'utf8'));
-const server: { ns: number[][]; period: number } = await load('server');
-const { samples }: { samples: { index: number; rate: number; us: number[] }[] } =
-  await load('browser');
-const checks: { network: ReturnType<typeof network>[] } = await load('checks');
+const prefix = process.argv.includes('--first')
+  ? 'first-'
+  : process.argv.includes('--indexed')
+    ? 'indexed-'
+    : '';
+const server: { ns: number[][]; period: number } = await load(prefix + 'server');
+const { samples }: { samples: { index: number; rate: number; us: number[] }[] } = await load(
+  prefix + 'browser',
+);
+const checks: { network: ReturnType<typeof network>[] } = await load(
+  prefix ? 'initial-checks' : 'checks',
+);
 
 const mean = (a: number[]) => a.reduce((s, n) => s + n, 0) / a.length;
 const fmt = (n: number) =>

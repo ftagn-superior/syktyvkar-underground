@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { cpus, platform, release, loadavg } from 'node:os';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { ringFile } from '../example/ring.js';
 import { city, SEED } from '../example/scenario.js';
 import { TrafficClient } from '../src/client.js';
 import { HZ, PERIOD } from '../src/plan.js';
@@ -33,6 +34,8 @@ console.log('Node timings saved');
 await inChrome(async (page, url) => {
   await page.goto(url + 'bench/');
   await page.waitForFunction(() => !!window.replay);
+  const source = await page.evaluate(() => window.ringFile());
+  assert.deepEqual(source, JSON.parse(JSON.stringify(ringFile())));
   const cdp = await page.context().newCDPSession(page);
   const browser = page.context().browser()!;
   const info = await (await browser.newBrowserCDPSession()).send('SystemInfo.getInfo');
@@ -70,7 +73,7 @@ await inChrome(async (page, url) => {
       const maxDelta = Math.max(
         ...state.flatMap((p, i) => p.map((v, j) => Math.abs(v - expected[i][j]))),
       );
-      assert.ok(maxDelta < 1e-8);
+      assert.equal(maxDelta, 0);
       assert.equal(us.length, FRAMES);
       samples.push({ index, first, rate, checksum, maxDelta, parts: state.length, us });
       console.log(index + 1, rate, us.reduce((a, b) => a + b) / us.length, 'µs');

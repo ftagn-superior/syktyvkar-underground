@@ -1,4 +1,5 @@
 import { TrafficClient } from '../src/client.js';
+import { ringFile } from '../example/ring.js';
 import { city } from '../example/scenario.js';
 import { PERIOD } from '../src/plan.js';
 
@@ -41,7 +42,9 @@ export function replay({ first, frames, warmup, packets }: Input) {
 
 declare global {
   interface Window {
+    ringFile: () => ReturnType<typeof ringFile>;
     replay: typeof replay;
   }
 }
+window.ringFile = () => JSON.parse(JSON.stringify(ringFile()));
 window.replay = replay;

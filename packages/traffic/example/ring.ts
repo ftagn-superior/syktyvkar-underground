@@ -27,7 +27,13 @@ function arc(x: number, z: number, r: number, from: number, to: number, n = 8) {
   const points: Point[] = [];
   for (let i = 0; i <= n; i++) {
     const a = from + ((to - from) * i) / n;
-    points.push([x + r * Math.cos(a), z + r * Math.sin(a)]);
+    // Node and Chrome can differ in the last bits of trigonometric
+    // functions. Store synthetic vertices at micrometre precision so the
+    // two generated input files are identical before compiling any lengths.
+    points.push([
+      Math.round((x + r * Math.cos(a)) * 1e6) / 1e6,
+      Math.round((z + r * Math.sin(a)) * 1e6) / 1e6,
+    ]);
   }
   return points;
 }

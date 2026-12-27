@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { format } from 'prettier';
 import { readFile, writeFile } from 'node:fs/promises';
 
 const load = async (file) =>
@@ -92,7 +93,7 @@ for (let index = -1; index < normal.pairs.length; index++) {
 
 const total = labels.get('0-300'),
   increment = labels.get('100-300');
-const compare = (ms, target) => `${num(ms)} ${ms <= target ? '≤' : '>'} ${num(target, 1)} мс`;
+const compare = (ms, target) => `${num(ms)} мс при лимите ${num(target, 1)} мс`;
 const passed = Number(total <= 1.5) + Number(increment <= 0.5);
 const verdict = [
   'обе медианы выше целевых',
@@ -106,19 +107,23 @@ const times = (field) =>
         .map((x) => num(x, 1))
         .join(' · '),
     )
-    .join(' / ');
+    .join(' | ');
 const max = (run) =>
   Math.max(...run.visits.flatMap((v) => v.measurements.flat(1).flatMap((s) => s.workMs)));
 const count = (pass) => render.full.calls.filter((c) => c.pass === pass).length;
-const summary = `**При ×4 ${verdict}.** Для 300 прохожих относительно пустой улицы получилось ${compare(total, 1.5)}, для перехода от 100 к 300 — ${compare(increment, 0.5)}. Надбавка за 50 AvatarView составила ${num(labels.get('0-avatars'))} мс.
+const summary = `**При ×4 ${verdict}.** Для 300 прохожих относительно пустой улицы получилось ${compare(total, 1.5)}, для перехода от 100 к 300 — ${compare(increment, 0.5)}. Для 50 новых прохожих надбавка составила ${num(labels.get('0-50'))} мс, для 50 AvatarView — ${num(labels.get('0-avatars'))} мс.
 
 | Пара | Видно B | ×1, мс | ×4, мс | МиБ ×1 / ×4 |
 |---|---:|---:|---:|---:|
 ${rows.join('\n')}
 
-В каждой ячейке времени приведены медиана / p95 [разброс медиан трёх заходов]. В первой строке указано абсолютное время A из пары 0 → 50, далее — разности B − A. Память — медиана V8 с буферами после GC для всей сцены в указанном режиме. Наибольший отдельный кадр за все режимы занял ${num(max(normal))} / ${num(max(slow))} мс.
+Время на кадр дано как медиана / p95 [диапазон медиан трёх заходов]. В первой строке указано абсолютное время A из пары 0 → 50, далее — разности B − A. Память — медиана V8 с буферами после GC для всей сцены в указанном режиме. Самый долгий кадр занял ${num(max(normal))} / ${num(max(slow))} мс.
 
-Для ×1 / ×4 три замера в мс по возрастанию (минимум · медиана · p95). Загрузка страницы до готового кадра с 300 заняла ${times('readyMs')}, из них создание рендерера толпы — ${times('setupMs')}. Загрузка модуля и создание 50 AvatarView заняли ${times('avatarSetupMs')}.
+| Загрузка, мс (мин · медиана · p95) | ×1 | ×4 |
+|---|---:|---:|
+| Страница до готового кадра с 300 | ${times('readyMs')} |
+| Из них создание рендерера толпы | ${times('setupMs')} |
+| Отдельно модуль и создание 50 AvatarView | ${times('avatarSetupMs')} |
 
 ${normal.cpu}, Chrome ${normal.chrome}, 1920 × 1080, DPR 1. WebGL — \`${normal.renderer}\`. В контрольном кадре с 1000 прохожими в поле зрения ${render.full.visible}, для них ${count('main')} вызова на цвет и ${count('shadow')} на тени. В кадре с 30 м работал только дальний уровень.`;
 
@@ -128,13 +133,12 @@ if (process.argv.includes('--write')) {
   const start = '<!-- results -->',
     end = '<!-- /results -->';
   assert.ok(original.includes(start) && original.includes(end));
-  await writeFile(
-    path,
+  const report =
     original.slice(0, original.indexOf(start) + start.length) +
-      '\n\n' +
-      summary +
-      '\n\n' +
-      original.slice(original.indexOf(end)),
-  );
+    '\n\n' +
+    summary +
+    '\n\n' +
+    original.slice(original.indexOf(end));
+  await writeFile(path, await format(report, { parser: 'markdown', printWidth: 100 }));
 }
 console.log(summary);

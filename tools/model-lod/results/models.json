@@ -1,0 +1,3121 @@
+{
+  "limits": [
+    2000,
+    300
+  ],
+  "sizes": [
+    168,
+    96,
+    32
+  ],
+  "models": [
+    {
+      "id": "osm-way-146724915",
+      "title": "Театр оперы и балета",
+      "keep": [],
+      "triangles": [
+        3403,
+        1553,
+        293
+      ],
+      "inputBytes": 263324,
+      "outputBytes": 321744,
+      "bufferBytes": [
+        214060,
+        88980,
+        15704
+      ],
+      "hidden": 16,
+      "inputSHA256": "09f56c2b78dbf71b71a3d07a9d68eaed7b99edf8b88e46ecf58a331047144d37",
+      "outputSHA256": "edd133fc157a288e2179e3e22c1f0a6bb82c5115fdbce5798467e7441d26b869",
+      "summary": [
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0.3471616192552312
+        },
+        {
+          "max": 2.845982142857143,
+          "mean": 1.9854886979630249,
+          "rgb": 2.339820357818366
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 2017.5625,
+            "delta": 0,
+            "union": 2017.5625,
+            "color": 7997,
+            "silhouette": 0,
+            "rgb": 0.5181299102873804
+          },
+          "far": {
+            "area": 224,
+            "delta": 6.375,
+            "union": 224,
+            "color": 4991,
+            "silhouette": 2.845982142857143,
+            "rgb": 2.912581699346405
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 2443,
+            "delta": 0,
+            "union": 2443,
+            "color": 9741,
+            "silhouette": 0,
+            "rgb": 0.5212170828216673
+          },
+          "far": {
+            "area": 268,
+            "delta": 2.625,
+            "union": 268,
+            "color": 4525,
+            "silhouette": 0.9794776119402985,
+            "rgb": 2.207101746171105
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 1415.8125,
+            "delta": 0,
+            "union": 1415.8125,
+            "color": 1847,
+            "silhouette": 0,
+            "rgb": 0.17052957824339876
+          },
+          "far": {
+            "area": 153.875,
+            "delta": 3.8125,
+            "union": 153.875,
+            "color": 3386,
+            "silhouette": 2.47766043866775,
+            "rgb": 2.8764541289031182
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 1371.375,
+            "delta": 0,
+            "union": 1371.375,
+            "color": 3554,
+            "silhouette": 0,
+            "rgb": 0.338765956356717
+          },
+          "far": {
+            "area": 152,
+            "delta": 4,
+            "union": 152,
+            "color": 2571,
+            "silhouette": 2.6315789473684212,
+            "rgb": 2.2110423116615068
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 2017.5625,
+            "delta": 0,
+            "union": 2017.5625,
+            "color": 7112,
+            "silhouette": 0,
+            "rgb": 0.46079028660295734
+          },
+          "far": {
+            "area": 224,
+            "delta": 6.375,
+            "union": 224,
+            "color": 5238,
+            "silhouette": 2.845982142857143,
+            "rgb": 3.05672268907563
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 2443,
+            "delta": 0,
+            "union": 2443,
+            "color": 10440,
+            "silhouette": 0,
+            "rgb": 0.5586188630179866
+          },
+          "far": {
+            "area": 268,
+            "delta": 2.625,
+            "union": 268,
+            "color": 4850,
+            "silhouette": 0.9794776119402985,
+            "rgb": 2.3656228660618477
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 1415.8125,
+            "delta": 0,
+            "union": 1415.8125,
+            "color": 3784,
+            "silhouette": 0,
+            "rgb": 0.34936866490147317
+          },
+          "far": {
+            "area": 153.875,
+            "delta": 3.8125,
+            "union": 153.875,
+            "color": 2653,
+            "silhouette": 2.47766043866775,
+            "rgb": 2.253760426455987
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 1371.375,
+            "delta": 0,
+            "union": 1371.375,
+            "color": 2172,
+            "silhouette": 0,
+            "rgb": 0.20703423106550067
+          },
+          "far": {
+            "area": 152,
+            "delta": 4,
+            "union": 152,
+            "color": 2999,
+            "silhouette": 2.6315789473684212,
+            "rgb": 2.5791193670450636
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 3161.625,
+            "delta": 0,
+            "union": 3161.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 351.375,
+            "delta": 0,
+            "union": 351.375,
+            "color": 1602,
+            "silhouette": 0,
+            "rgb": 0.5959779856446313
+          }
+        }
+      ]
+    },
+    {
+      "id": "trudovaya-slava",
+      "title": "Памятник «Трудовая слава»",
+      "keep": [],
+      "triangles": [
+        540,
+        498,
+        282
+      ],
+      "inputBytes": 53244,
+      "outputBytes": 59448,
+      "bufferBytes": [
+        24716,
+        22952,
+        9192
+      ],
+      "hidden": 0,
+      "inputSHA256": "ee5011be38d31f1925c15992b34ec5df1245640cbf66a036957df072e85b823d",
+      "outputSHA256": "824f67d61f27212a409c80e9ee2337222c502da17a897fec9306f049ce3856a5",
+      "summary": [
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        },
+        {
+          "max": 2.2058823529411766,
+          "mean": 0.669263201198928,
+          "rgb": 2.0998805709312593
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 1450.75,
+            "delta": 0,
+            "union": 1450.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 165.375,
+            "delta": 0.75,
+            "union": 165.375,
+            "color": 2893,
+            "silhouette": 0.45351473922902497,
+            "rgb": 2.2867418572367217
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 1416.5625,
+            "delta": 0,
+            "union": 1416.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 155.875,
+            "delta": 0.5625,
+            "union": 155.875,
+            "color": 2470,
+            "silhouette": 0.3608660785886127,
+            "rgb": 2.0713765324360165
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 1168.6875,
+            "delta": 0,
+            "union": 1168.6875,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 127.8125,
+            "delta": 0.9375,
+            "union": 127.8125,
+            "color": 2515,
+            "silhouette": 0.7334963325183375,
+            "rgb": 2.5721910606133243
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 1416.5625,
+            "delta": 0,
+            "union": 1416.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 155.875,
+            "delta": 0.5625,
+            "union": 155.875,
+            "color": 2715,
+            "silhouette": 0.3608660785886127,
+            "rgb": 2.2768369577181313
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 1450.75,
+            "delta": 0,
+            "union": 1450.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 165.375,
+            "delta": 0.75,
+            "union": 165.375,
+            "color": 2071,
+            "silhouette": 0.45351473922902497,
+            "rgb": 1.6370004792040274
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 1416.5625,
+            "delta": 0,
+            "union": 1416.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 155.875,
+            "delta": 0.5625,
+            "union": 155.875,
+            "color": 2551,
+            "silhouette": 0.3608660785886127,
+            "rgb": 2.139304264876226
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 1168.6875,
+            "delta": 0,
+            "union": 1168.6875,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 127.8125,
+            "delta": 0.9375,
+            "union": 127.8125,
+            "color": 2186,
+            "silhouette": 0.7334963325183375,
+            "rgb": 2.2357096057656967
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 1416.5625,
+            "delta": 0,
+            "union": 1416.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 155.875,
+            "delta": 0.5625,
+            "union": 155.875,
+            "color": 2090,
+            "silhouette": 0.3608660785886127,
+            "rgb": 1.7527032197535524
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 7041.75,
+            "delta": 0,
+            "union": 7041.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 782,
+            "delta": 17.25,
+            "union": 783,
+            "color": 11543,
+            "silhouette": 2.2058823529411766,
+            "rgb": 1.9270611607776358
+          }
+        }
+      ]
+    },
+    {
+      "id": "bus-stop-32df9c483410f2a3",
+      "title": "Остановочный павильон, вариант 01",
+      "keep": [],
+      "triangles": [
+        84,
+        84,
+        84
+      ],
+      "inputBytes": 8400,
+      "outputBytes": 4148,
+      "bufferBytes": [
+        3064,
+        0,
+        0
+      ],
+      "hidden": 0,
+      "inputSHA256": "54a3e25be3ea4ffb66b4c711a0c49813490b2f5cbeaf623ece352977f853531d",
+      "outputSHA256": "4253afcd347a2ad0f46c5cafe3d26445b6fcec16216ee86df4043e350fd38346",
+      "summary": [
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        },
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 4015.5,
+            "delta": 0,
+            "union": 4015.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 445.5,
+            "delta": 0,
+            "union": 445.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 4530.5625,
+            "delta": 0,
+            "union": 4530.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 504.625,
+            "delta": 0,
+            "union": 504.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 4714.125,
+            "delta": 0,
+            "union": 4714.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 524.125,
+            "delta": 0,
+            "union": 524.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 5824.125,
+            "delta": 0,
+            "union": 5824.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 647.3125,
+            "delta": 0,
+            "union": 647.3125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 4015.5,
+            "delta": 0,
+            "union": 4015.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 445.5,
+            "delta": 0,
+            "union": 445.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 4530.5625,
+            "delta": 0,
+            "union": 4530.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 504.625,
+            "delta": 0,
+            "union": 504.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 4714.125,
+            "delta": 0,
+            "union": 4714.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 524.125,
+            "delta": 0,
+            "union": 524.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 5824.125,
+            "delta": 0,
+            "union": 5824.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 647.3125,
+            "delta": 0,
+            "union": 647.3125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 2625.0625,
+            "delta": 0,
+            "union": 2625.0625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 295.5625,
+            "delta": 0,
+            "union": 295.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "fence-road-long",
+      "title": "Секция дорожного ограждения, длинная",
+      "keep": [],
+      "triangles": [
+        228,
+        200,
+        200
+      ],
+      "inputBytes": 20424,
+      "outputBytes": 20104,
+      "bufferBytes": [
+        9848,
+        8560,
+        0
+      ],
+      "hidden": 0,
+      "inputSHA256": "c3bf47080309631c6a754eb29d74f4328d3e9ebd9b97940e4fb2b7f2995f3da8",
+      "outputSHA256": "a6977042139ca180b4ea45eeffd1257b14b13eb09f267fb877e058a2efc0518f",
+      "summary": [
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        },
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 426.625,
+            "delta": 0,
+            "union": 426.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 34.125,
+            "delta": 0,
+            "union": 34.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 918.125,
+            "delta": 0,
+            "union": 918.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 99.25,
+            "delta": 0,
+            "union": 99.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 576,
+            "delta": 0,
+            "union": 576,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 64,
+            "delta": 0,
+            "union": 64,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 918.125,
+            "delta": 0,
+            "union": 918.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 99.25,
+            "delta": 0,
+            "union": 99.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 426.625,
+            "delta": 0,
+            "union": 426.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 34.125,
+            "delta": 0,
+            "union": 34.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 918.125,
+            "delta": 0,
+            "union": 918.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 99.25,
+            "delta": 0,
+            "union": 99.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 576,
+            "delta": 0,
+            "union": 576,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 64,
+            "delta": 0,
+            "union": 64,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 918.125,
+            "delta": 0,
+            "union": 918.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 99.25,
+            "delta": 0,
+            "union": 99.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 98.25,
+            "delta": 0,
+            "union": 98.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 16,
+            "delta": 0,
+            "union": 16,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "lamp-five-globe",
+      "title": "Фонарь с пятью шарами",
+      "keep": [],
+      "triangles": [
+        176,
+        176,
+        176
+      ],
+      "inputBytes": 17800,
+      "outputBytes": 9448,
+      "bufferBytes": [
+        8224,
+        0,
+        0
+      ],
+      "hidden": 0,
+      "inputSHA256": "86485d1fa583c19fd756f3f8a91c162ccb2f80b1caa26086df264f6a7dd4458a",
+      "outputSHA256": "fc8a699f0dfeddb60049f3b4bdfb8403e794eef82871587ab0ca909a1b05ef4f",
+      "summary": [
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        },
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 657.25,
+            "delta": 0,
+            "union": 657.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 65.875,
+            "delta": 0,
+            "union": 65.875,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 737.25,
+            "delta": 0,
+            "union": 737.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 76.125,
+            "delta": 0,
+            "union": 76.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 657.25,
+            "delta": 0,
+            "union": 657.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 65.875,
+            "delta": 0,
+            "union": 65.875,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 737.25,
+            "delta": 0,
+            "union": 737.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 76.125,
+            "delta": 0,
+            "union": 76.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 657.25,
+            "delta": 0,
+            "union": 657.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 65.875,
+            "delta": 0,
+            "union": 65.875,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 737.25,
+            "delta": 0,
+            "union": 737.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 76.125,
+            "delta": 0,
+            "union": 76.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 657.25,
+            "delta": 0,
+            "union": 657.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 65.875,
+            "delta": 0,
+            "union": 65.875,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 737.25,
+            "delta": 0,
+            "union": 737.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 76.125,
+            "delta": 0,
+            "union": 76.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 2270.25,
+            "delta": 0,
+            "union": 2270.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 250,
+            "delta": 0,
+            "union": 250,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "theatre-fountain",
+      "title": "Фонтан Театральной площади",
+      "keep": [],
+      "triangles": [
+        164,
+        144,
+        144
+      ],
+      "inputBytes": 13324,
+      "outputBytes": 9192,
+      "bufferBytes": [
+        4024,
+        3424,
+        0
+      ],
+      "hidden": 0,
+      "inputSHA256": "1723c881f1fa99d2b42b3186cb84bda64ffd7cefa67016616e1984c3fa72d839",
+      "outputSHA256": "9be8f2382e2de8880d407a14b58d3d3beaa00d88a7568f3d3eb722e224268a94",
+      "summary": [
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        },
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 662.25,
+            "delta": 0,
+            "union": 662.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 70.625,
+            "delta": 0,
+            "union": 70.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 721.75,
+            "delta": 0,
+            "union": 721.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 77.375,
+            "delta": 0,
+            "union": 77.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 662.25,
+            "delta": 0,
+            "union": 662.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 70.625,
+            "delta": 0,
+            "union": 70.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 721.75,
+            "delta": 0,
+            "union": 721.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 77.375,
+            "delta": 0,
+            "union": 77.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 662.25,
+            "delta": 0,
+            "union": 662.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 70.625,
+            "delta": 0,
+            "union": 70.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 721.75,
+            "delta": 0,
+            "union": 721.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 77.375,
+            "delta": 0,
+            "union": 77.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 662.25,
+            "delta": 0,
+            "union": 662.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 70.625,
+            "delta": 0,
+            "union": 70.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 721.75,
+            "delta": 0,
+            "union": 721.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 77.375,
+            "delta": 0,
+            "union": 77.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 7123,
+            "delta": 0,
+            "union": 7123,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 789.75,
+            "delta": 0,
+            "union": 789.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "water-kiosk",
+      "title": "Киоск питьевой воды",
+      "keep": [],
+      "triangles": [
+        152,
+        152,
+        152
+      ],
+      "inputBytes": 16408,
+      "outputBytes": 5276,
+      "bufferBytes": [
+        4192,
+        0,
+        0
+      ],
+      "hidden": 0,
+      "inputSHA256": "29de9d319dcf6cd0702c1f7a72a079a1abf94858ad57eff3272b9f007c29aa62",
+      "outputSHA256": "3061a40f22d23ba07d420a8be8f0076270f70e430d083bd915f9378b2fe76f49",
+      "summary": [
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        },
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 5193.25,
+            "delta": 0,
+            "union": 5193.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 575.375,
+            "delta": 0,
+            "union": 575.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 5863.125,
+            "delta": 0,
+            "union": 5863.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 651.5,
+            "delta": 0,
+            "union": 651.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 4413.5,
+            "delta": 0,
+            "union": 4413.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 489,
+            "delta": 0,
+            "union": 489,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 5863.125,
+            "delta": 0,
+            "union": 5863.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 651.5,
+            "delta": 0,
+            "union": 651.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 5193.25,
+            "delta": 0,
+            "union": 5193.25,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 575.375,
+            "delta": 0,
+            "union": 575.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 5863.125,
+            "delta": 0,
+            "union": 5863.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 651.5,
+            "delta": 0,
+            "union": 651.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 4413.5,
+            "delta": 0,
+            "union": 4413.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 489,
+            "delta": 0,
+            "union": 489,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 5863.125,
+            "delta": 0,
+            "union": 5863.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 651.5,
+            "delta": 0,
+            "union": 651.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 7939.125,
+            "delta": 0,
+            "union": 7939.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 880,
+            "delta": 0,
+            "union": 880,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "tree-birch-large",
+      "title": "Берёза, крупный размер",
+      "keep": [],
+      "triangles": [
+        112,
+        101,
+        101
+      ],
+      "inputBytes": 14368,
+      "outputBytes": 9744,
+      "bufferBytes": [
+        4012,
+        3948,
+        0
+      ],
+      "hidden": 0,
+      "inputSHA256": "9c6aebde18ac2c04b921d5c5a0fef8cca8563f183a7811760f1a6fb43936ba9e",
+      "outputSHA256": "1e34622324521bf6e87f810935733f1485ced8b5c7f6b91138c219bdc354ba14",
+      "summary": [
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        },
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 1979,
+            "delta": 0,
+            "union": 1979,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 218.625,
+            "delta": 0,
+            "union": 218.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 1884.8125,
+            "delta": 0,
+            "union": 1884.8125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 210.125,
+            "delta": 0,
+            "union": 210.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 1861.6875,
+            "delta": 0,
+            "union": 1861.6875,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 208.375,
+            "delta": 0,
+            "union": 208.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 1887.75,
+            "delta": 0,
+            "union": 1887.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 209.4375,
+            "delta": 0,
+            "union": 209.4375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 1979,
+            "delta": 0,
+            "union": 1979,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 218.625,
+            "delta": 0,
+            "union": 218.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 1884.8125,
+            "delta": 0,
+            "union": 1884.8125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 210.125,
+            "delta": 0,
+            "union": 210.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 1861.6875,
+            "delta": 0,
+            "union": 1861.6875,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 208.375,
+            "delta": 0,
+            "union": 208.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 1887.75,
+            "delta": 0,
+            "union": 1887.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 209.4375,
+            "delta": 0,
+            "union": 209.4375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 6210.0625,
+            "delta": 0,
+            "union": 6210.0625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 690.9375,
+            "delta": 0,
+            "union": 690.9375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "tree-birch-medium",
+      "title": "Берёза, средний размер",
+      "keep": [],
+      "triangles": [
+        112,
+        101,
+        101
+      ],
+      "inputBytes": 14344,
+      "outputBytes": 9708,
+      "bufferBytes": [
+        4012,
+        3948,
+        0
+      ],
+      "hidden": 0,
+      "inputSHA256": "25ac712dbbc120e7eb25837735498652a172a4db8413c9e3a992f66e32c27114",
+      "outputSHA256": "2e003e4a5fc3df5e2c8735d452a94b60b8361aac6084e7ef64b85648b0a2695c",
+      "summary": [
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        },
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 1996.9375,
+            "delta": 0,
+            "union": 1996.9375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 224.5625,
+            "delta": 0,
+            "union": 224.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 1902.875,
+            "delta": 0,
+            "union": 1902.875,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 213.125,
+            "delta": 0,
+            "union": 213.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 1870.75,
+            "delta": 0,
+            "union": 1870.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 211.4375,
+            "delta": 0,
+            "union": 211.4375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 1905.625,
+            "delta": 0,
+            "union": 1905.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 212.375,
+            "delta": 0,
+            "union": 212.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 1996.9375,
+            "delta": 0,
+            "union": 1996.9375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 224.5625,
+            "delta": 0,
+            "union": 224.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 1902.875,
+            "delta": 0,
+            "union": 1902.875,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 213.125,
+            "delta": 0,
+            "union": 213.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 1870.75,
+            "delta": 0,
+            "union": 1870.75,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 211.4375,
+            "delta": 0,
+            "union": 211.4375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 1905.625,
+            "delta": 0,
+            "union": 1905.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 212.375,
+            "delta": 0,
+            "union": 212.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 6210.0625,
+            "delta": 0,
+            "union": 6210.0625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 690.9375,
+            "delta": 0,
+            "union": 690.9375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "tree-birch-small",
+      "title": "Берёза, малый размер",
+      "keep": [],
+      "triangles": [
+        112,
+        101,
+        101
+      ],
+      "inputBytes": 14356,
+      "outputBytes": 9744,
+      "bufferBytes": [
+        4012,
+        3948,
+        0
+      ],
+      "hidden": 0,
+      "inputSHA256": "4c1a4ecf35989c01b9ec908a4149d24488bce133e5b6d771dd7a66439dd7d7c6",
+      "outputSHA256": "8c4dd08e892750c9e30e8bdefd8a8f25bb9cf211a003b52800bfebd9e838da43",
+      "summary": [
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        },
+        {
+          "max": 0,
+          "mean": 0,
+          "rgb": 0
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 2014.625,
+            "delta": 0,
+            "union": 2014.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 224.5,
+            "delta": 0,
+            "union": 224.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 1929.5625,
+            "delta": 0,
+            "union": 1929.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 213.125,
+            "delta": 0,
+            "union": 213.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 1888.9375,
+            "delta": 0,
+            "union": 1888.9375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 211.4375,
+            "delta": 0,
+            "union": 211.4375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 1923.4375,
+            "delta": 0,
+            "union": 1923.4375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 215.375,
+            "delta": 0,
+            "union": 215.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 2014.625,
+            "delta": 0,
+            "union": 2014.625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 224.5,
+            "delta": 0,
+            "union": 224.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 1929.5625,
+            "delta": 0,
+            "union": 1929.5625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 213.125,
+            "delta": 0,
+            "union": 213.125,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 1888.9375,
+            "delta": 0,
+            "union": 1888.9375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 211.4375,
+            "delta": 0,
+            "union": 211.4375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 1923.4375,
+            "delta": 0,
+            "union": 1923.4375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 215.375,
+            "delta": 0,
+            "union": 215.375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 6210.0625,
+            "delta": 0,
+            "union": 6210.0625,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 690.9375,
+            "delta": 0,
+            "union": 690.9375,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "saloon",
+      "title": "Седан",
+      "keep": [
+        "wheel-1-r",
+        "wheel-1-l",
+        "wheel-2-r",
+        "wheel-2-l"
+      ],
+      "triangles": [
+        8700,
+        1730,
+        290
+      ],
+      "inputBytes": 120208,
+      "outputBytes": 207592,
+      "bufferBytes": [
+        149160,
+        38636,
+        8208
+      ],
+      "hidden": 96,
+      "inputSHA256": "cb9418bae2f6910816a313f62a2725c9178ac2b3494493883e56c3c46d511117",
+      "outputSHA256": "1ebbd7983e8484dad15af66bc17de7e797bd9b0b711bf7fc95111312beb0d1e4",
+      "summary": [
+        {
+          "max": 0.7226485911153436,
+          "mean": 0.3830695462206685,
+          "rgb": 1.6608061805491738
+        },
+        {
+          "max": 3.1479085812850367,
+          "mean": 1.3755123840583032,
+          "rgb": 4.536381040600031
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 1891.125,
+            "delta": 0.0625,
+            "union": 1891.125,
+            "color": 10186,
+            "silhouette": 0.003304911097891467,
+            "rgb": 0.7040799883528884
+          },
+          "far": {
+            "area": 210.625,
+            "delta": 2.125,
+            "union": 210.75,
+            "color": 7142,
+            "silhouette": 1.0089020771513353,
+            "rgb": 4.429868428193737
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 2231.375,
+            "delta": 16.125,
+            "union": 2247.5,
+            "color": 39484,
+            "silhouette": 0.7226485911153436,
+            "rgb": 2.2964659352803043
+          },
+          "far": {
+            "area": 249.5625,
+            "delta": 2.875,
+            "union": 249.9375,
+            "color": 9922,
+            "silhouette": 1.1520160280490859,
+            "rgb": 5.189271174002651
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 5207.5,
+            "delta": 11.5,
+            "union": 5219,
+            "color": 84302,
+            "silhouette": 0.22083533365338454,
+            "rgb": 2.1114905692749093
+          },
+          "far": {
+            "area": 579.75,
+            "delta": 18.25,
+            "union": 581.5,
+            "color": 26816,
+            "silhouette": 3.1479085812850367,
+            "rgb": 6.028133236670994
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 2231.375,
+            "delta": 16.125,
+            "union": 2247.5,
+            "color": 38641,
+            "silhouette": 0.7226485911153436,
+            "rgb": 2.2474354220739095
+          },
+          "far": {
+            "area": 249.5625,
+            "delta": 1.4375,
+            "union": 249.9375,
+            "color": 9158,
+            "silhouette": 0.5760080140245429,
+            "rgb": 4.789694155565035
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 1891.125,
+            "delta": 0.0625,
+            "union": 1891.125,
+            "color": 9305,
+            "silhouette": 0.003304911097891467,
+            "rgb": 0.6431832212471654
+          },
+          "far": {
+            "area": 210.625,
+            "delta": 2.125,
+            "union": 210.75,
+            "color": 6766,
+            "silhouette": 1.0089020771513353,
+            "rgb": 4.196652168182418
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 2231.375,
+            "delta": 16.125,
+            "union": 2247.5,
+            "color": 39413,
+            "silhouette": 0.7226485911153436,
+            "rgb": 2.292336437726741
+          },
+          "far": {
+            "area": 249.5625,
+            "delta": 2.875,
+            "union": 249.9375,
+            "color": 9424,
+            "silhouette": 1.1520160280490859,
+            "rgb": 4.928813902822111
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 5207.5,
+            "delta": 11.5,
+            "union": 5219,
+            "color": 87597,
+            "silhouette": 0.22083533365338454,
+            "rgb": 2.1940195890580796
+          },
+          "far": {
+            "area": 579.75,
+            "delta": 18.25,
+            "union": 581.5,
+            "color": 24699,
+            "silhouette": 3.1479085812850367,
+            "rgb": 5.552239812520021
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 2231.375,
+            "delta": 16.125,
+            "union": 2247.5,
+            "color": 40369,
+            "silhouette": 0.7226485911153436,
+            "rgb": 2.3479392498564127
+          },
+          "far": {
+            "area": 249.5625,
+            "delta": 1.4375,
+            "union": 249.9375,
+            "color": 8910,
+            "silhouette": 0.5760080140245429,
+            "rgb": 4.6599885265434
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 3678.125,
+            "delta": 4,
+            "union": 3682,
+            "color": 3107,
+            "silhouette": 0.10875106202209006,
+            "rgb": 0.11030521207215459
+          },
+          "far": {
+            "area": 409.875,
+            "delta": 2.5,
+            "union": 409.875,
+            "color": 3301,
+            "silhouette": 0.609942055504727,
+            "rgb": 1.0527679608999236
+          }
+        }
+      ]
+    },
+    {
+      "id": "estate",
+      "title": "Универсал",
+      "keep": [
+        "wheel-1-r",
+        "wheel-1-l",
+        "wheel-2-r",
+        "wheel-2-l"
+      ],
+      "triangles": [
+        8748,
+        1730,
+        290
+      ],
+      "inputBytes": 120876,
+      "outputBytes": 209744,
+      "bufferBytes": [
+        150600,
+        39228,
+        8352
+      ],
+      "hidden": 96,
+      "inputSHA256": "ba5dfb5cc1c401bafc9af86131f6aa931e75628c73e86e065901fe7c9e60bac7",
+      "outputSHA256": "495a39dddebc32438e1c1a9e20a598c82fa6b396928f80b8085f6e85543a6612",
+      "summary": [
+        {
+          "max": 0.6838263542066846,
+          "mean": 0.35852877499202185,
+          "rgb": 1.4203871587011112
+        },
+        {
+          "max": 3.251610222314565,
+          "mean": 1.9374562017329084,
+          "rgb": 4.5556258832230805
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 2103.25,
+            "delta": 0.25,
+            "union": 2103.25,
+            "color": 10496,
+            "silhouette": 0.011886366337810532,
+            "rgb": 0.6523362148060619
+          },
+          "far": {
+            "area": 232.125,
+            "delta": 5.6875,
+            "union": 232.125,
+            "color": 8324,
+            "silhouette": 2.4501884760366184,
+            "rgb": 4.687580291495525
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 2440.3125,
+            "delta": 16.6875,
+            "union": 2457,
+            "color": 36053,
+            "silhouette": 0.6838263542066846,
+            "rgb": 1.9181157743249246
+          },
+          "far": {
+            "area": 267.5625,
+            "delta": 3.8125,
+            "union": 269.0625,
+            "color": 10342,
+            "silhouette": 1.4249007241298761,
+            "rgb": 5.024466155025696
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 5398.5,
+            "delta": 10.875,
+            "union": 5409.375,
+            "color": 77486,
+            "silhouette": 0.20144484579049737,
+            "rgb": 1.8724693497657103
+          },
+          "far": {
+            "area": 601.625,
+            "delta": 19.5625,
+            "union": 604.25,
+            "color": 24353,
+            "silhouette": 3.251610222314565,
+            "rgb": 5.268347029889048
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 2440.3125,
+            "delta": 16.6875,
+            "union": 2457,
+            "color": 35186,
+            "silhouette": 0.6838263542066846,
+            "rgb": 1.871989061531545
+          },
+          "far": {
+            "area": 267.5625,
+            "delta": 2.5,
+            "union": 269.0625,
+            "color": 9901,
+            "silhouette": 0.934361130576968,
+            "rgb": 4.810214600745447
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 2103.25,
+            "delta": 0.25,
+            "union": 2103.25,
+            "color": 9115,
+            "silhouette": 0.011886366337810532,
+            "rgb": 0.5665057734334275
+          },
+          "far": {
+            "area": 232.125,
+            "delta": 5.6875,
+            "union": 232.125,
+            "color": 9092,
+            "silhouette": 2.4501884760366184,
+            "rgb": 5.120072081965079
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 2440.3125,
+            "delta": 16.6875,
+            "union": 2457,
+            "color": 35978,
+            "silhouette": 0.6838263542066846,
+            "rgb": 1.9141255742562933
+          },
+          "far": {
+            "area": 267.5625,
+            "delta": 3.8125,
+            "union": 269.0625,
+            "color": 10489,
+            "silhouette": 1.4249007241298761,
+            "rgb": 5.095883339785779
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 5398.5,
+            "delta": 10.875,
+            "union": 5409.375,
+            "color": 81205,
+            "silhouette": 0.20144484579049737,
+            "rgb": 1.9623399523491276
+          },
+          "far": {
+            "area": 601.625,
+            "delta": 19.5625,
+            "union": 604.25,
+            "color": 22759,
+            "silhouette": 3.251610222314565,
+            "rgb": 4.923512916406391
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 2440.3125,
+            "delta": 16.6875,
+            "union": 2457,
+            "color": 36670,
+            "silhouette": 0.6838263542066846,
+            "rgb": 1.9509418202228659
+          },
+          "far": {
+            "area": 267.5625,
+            "delta": 2.5,
+            "union": 269.0625,
+            "color": 9745,
+            "silhouette": 0.934361130576968,
+            "rgb": 4.734424935285768
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 3665.625,
+            "delta": 2.375,
+            "union": 3668,
+            "color": 2095,
+            "silhouette": 0.06479113384484228,
+            "rgb": 0.07466090762004547
+          },
+          "far": {
+            "area": 408.75,
+            "delta": 5.375,
+            "union": 408.75,
+            "color": 4178,
+            "silhouette": 1.3149847094801224,
+            "rgb": 1.3361315984089863
+          }
+        }
+      ]
+    },
+    {
+      "id": "bus",
+      "title": "Городской автобус",
+      "keep": [
+        "wheel-1-r",
+        "wheel-1-l",
+        "wheel-2-r",
+        "wheel-2-l"
+      ],
+      "triangles": [
+        8896,
+        1766,
+        294
+      ],
+      "inputBytes": 123408,
+      "outputBytes": 215932,
+      "bufferBytes": [
+        155232,
+        40580,
+        8628
+      ],
+      "hidden": 168,
+      "inputSHA256": "1092e9a10b88eeaceea8c15c055224da057fc6cc7e23164d4b12d40dec5df414",
+      "outputSHA256": "03bbf9a7ebe178dd8126b2af1e5fe23ecc70f89b6e3c794ab47a8478ac26e432",
+      "summary": [
+        {
+          "max": 0.27177668248191994,
+          "mean": 0.16354591448570174,
+          "rgb": 0.6035514749506613
+        },
+        {
+          "max": 1.8418201516793067,
+          "mean": 0.8635614793144115,
+          "rgb": 3.234620438027
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 2326.25,
+            "delta": 0.125,
+            "union": 2326.25,
+            "color": 4505,
+            "silhouette": 0.0053734551316496505,
+            "rgb": 0.25314944175771686
+          },
+          "far": {
+            "area": 259.125,
+            "delta": 2.375,
+            "union": 259.125,
+            "color": 5778,
+            "silhouette": 0.9165460684997588,
+            "rgb": 2.9147867540648678
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 2713.625,
+            "delta": 7.375,
+            "union": 2721,
+            "color": 18503,
+            "silhouette": 0.27177668248191994,
+            "rgb": 0.8888984970442912
+          },
+          "far": {
+            "area": 301.1875,
+            "delta": 0.625,
+            "union": 301.375,
+            "color": 9890,
+            "silhouette": 0.20751193193608633,
+            "rgb": 4.289707034479767
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 6641,
+            "delta": 8.875,
+            "union": 6649.875,
+            "color": 35990,
+            "silhouette": 0.1336395121216684,
+            "rgb": 0.7074682100639024
+          },
+          "far": {
+            "area": 742.25,
+            "delta": 12.125,
+            "union": 744.75,
+            "color": 19780,
+            "silhouette": 1.633546648703267,
+            "rgb": 3.4717971333100768
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 2713.625,
+            "delta": 7.375,
+            "union": 2721,
+            "color": 18108,
+            "silhouette": 0.27177668248191994,
+            "rgb": 0.8699223901247379
+          },
+          "far": {
+            "area": 301.1875,
+            "delta": 0.625,
+            "union": 301.375,
+            "color": 8423,
+            "silhouette": 0.20751193193608633,
+            "rgb": 3.653407720063001
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 2326.25,
+            "delta": 0.125,
+            "union": 2326.25,
+            "color": 3941,
+            "silhouette": 0.0053734551316496505,
+            "rgb": 0.22145659266751658
+          },
+          "far": {
+            "area": 259.125,
+            "delta": 2.375,
+            "union": 259.125,
+            "color": 4911,
+            "silhouette": 0.9165460684997588,
+            "rgb": 2.4774174020790176
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 2713.625,
+            "delta": 7.375,
+            "union": 2721,
+            "color": 17234,
+            "silhouette": 0.27177668248191994,
+            "rgb": 0.8279347510166629
+          },
+          "far": {
+            "area": 301.1875,
+            "delta": 0.625,
+            "union": 301.375,
+            "color": 8074,
+            "silhouette": 0.20751193193608633,
+            "rgb": 3.5020318095439475
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 6641,
+            "delta": 8.875,
+            "union": 6649.875,
+            "color": 37094,
+            "silhouette": 0.1336395121216684,
+            "rgb": 0.7291699300947595
+          },
+          "far": {
+            "area": 742.25,
+            "delta": 12.125,
+            "union": 744.75,
+            "color": 17945,
+            "silhouette": 1.633546648703267,
+            "rgb": 3.14971686335942
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 2713.625,
+            "delta": 7.375,
+            "union": 2721,
+            "color": 17599,
+            "silhouette": 0.27177668248191994,
+            "rgb": 0.8454696346258704
+          },
+          "far": {
+            "area": 301.1875,
+            "delta": 0.625,
+            "union": 301.375,
+            "color": 9685,
+            "silhouette": 0.20751193193608633,
+            "rgb": 4.200789952369721
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 2107.125,
+            "delta": 2.25,
+            "union": 2109.375,
+            "color": 1428,
+            "silhouette": 0.10678056593699947,
+            "rgb": 0.08849382716049382
+          },
+          "far": {
+            "area": 230.75,
+            "delta": 4.25,
+            "union": 230.75,
+            "color": 2563,
+            "silhouette": 1.8418201516793067,
+            "rgb": 1.4519292729731834
+          }
+        }
+      ]
+    },
+    {
+      "id": "coach",
+      "title": "Пассажирский вагон",
+      "keep": [
+        "wheel-1-r",
+        "wheel-1-l",
+        "wheel-2-r",
+        "wheel-2-l",
+        "wheel-3-r",
+        "wheel-3-l",
+        "wheel-4-r",
+        "wheel-4-l"
+      ],
+      "triangles": [
+        17228,
+        1784,
+        286
+      ],
+      "inputBytes": 228968,
+      "outputBytes": 364132,
+      "bufferBytes": [
+        293832,
+        42960,
+        7164
+      ],
+      "hidden": 312,
+      "inputSHA256": "a46a27822fd7e917adf3697f3810a3f14bf9342922967ca5b4b0fa422bc37e77",
+      "outputSHA256": "9c7b6037f26f1281da89eaf9da517495eec40920f62e68378c8ff077281b3e59",
+      "summary": [
+        {
+          "max": 0.58013799732244,
+          "mean": 0.28786918507508785,
+          "rgb": 0.6764234591490448
+        },
+        {
+          "max": 4.547202461065179,
+          "mean": 1.7180535459733641,
+          "rgb": 3.723040744849877
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 1293.625,
+            "delta": 1,
+            "union": 1293.625,
+            "color": 3258,
+            "silhouette": 0.07730215479756498,
+            "rgb": 0.32921623572610026
+          },
+          "far": {
+            "area": 144.875,
+            "delta": 1.25,
+            "union": 144.875,
+            "color": 2368,
+            "silhouette": 0.8628127696289906,
+            "rgb": 2.1366176611570715
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 1820.6875,
+            "delta": 10.5625,
+            "union": 1830.9375,
+            "color": 15288,
+            "silhouette": 0.58013799732244,
+            "rgb": 1.0914798416379694
+          },
+          "far": {
+            "area": 199.5,
+            "delta": 1.6875,
+            "union": 200.5,
+            "color": 7512,
+            "silhouette": 0.8458646616541353,
+            "rgb": 4.89756002151484
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 5835.75,
+            "delta": 3.375,
+            "union": 5839.125,
+            "color": 24183,
+            "silhouette": 0.05783318339545045,
+            "rgb": 0.5413784549205978
+          },
+          "far": {
+            "area": 650.125,
+            "delta": 29.5625,
+            "union": 650.25,
+            "color": 23418,
+            "silhouette": 4.547202461065179,
+            "rgb": 4.707691611823507
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 1820.6875,
+            "delta": 10.5625,
+            "union": 1830.9375,
+            "color": 15383,
+            "silhouette": 0.58013799732244,
+            "rgb": 1.0982623236471012
+          },
+          "far": {
+            "area": 199.5,
+            "delta": 1.6875,
+            "union": 200.5,
+            "color": 6803,
+            "silhouette": 0.8458646616541353,
+            "rgb": 4.435316936417127
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 1293.625,
+            "delta": 1,
+            "union": 1293.625,
+            "color": 3170,
+            "silhouette": 0.07730215479756498,
+            "rgb": 0.32032396171017125
+          },
+          "far": {
+            "area": 144.875,
+            "delta": 1.25,
+            "union": 144.875,
+            "color": 2330,
+            "silhouette": 0.8628127696289906,
+            "rgb": 2.102330722337828
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 1820.6875,
+            "delta": 10.5625,
+            "union": 1830.9375,
+            "color": 15125,
+            "silhouette": 0.58013799732244,
+            "rgb": 1.0798425304012484
+          },
+          "far": {
+            "area": 199.5,
+            "delta": 1.6875,
+            "union": 200.5,
+            "color": 7016,
+            "silhouette": 0.8458646616541353,
+            "rgb": 4.574185451404169
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 5835.75,
+            "delta": 3.375,
+            "union": 5839.125,
+            "color": 24541,
+            "silhouette": 0.05783318339545045,
+            "rgb": 0.5493929066785093
+          },
+          "far": {
+            "area": 650.125,
+            "delta": 29.5625,
+            "union": 650.25,
+            "color": 20102,
+            "silhouette": 4.547202461065179,
+            "rgb": 4.041080228067133
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 1820.6875,
+            "delta": 10.5625,
+            "union": 1830.9375,
+            "color": 15098,
+            "silhouette": 0.58013799732244,
+            "rgb": 1.0779148776197058
+          },
+          "far": {
+            "area": 199.5,
+            "delta": 1.6875,
+            "union": 200.5,
+            "color": 7650,
+            "silhouette": 0.8458646616541353,
+            "rgb": 4.987531172069826
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 1287.5,
+            "delta": 0,
+            "union": 1287.5,
+            "color": 0,
+            "silhouette": 0,
+            "rgb": 0
+          },
+          "far": {
+            "area": 139,
+            "delta": 1.75,
+            "union": 139,
+            "color": 1728,
+            "silhouette": 1.2589928057553956,
+            "rgb": 1.6250528988573847
+          }
+        }
+      ]
+    },
+    {
+      "id": "engine",
+      "title": "Тепловоз",
+      "keep": [
+        "wheel-1-r",
+        "wheel-1-l",
+        "wheel-2-r",
+        "wheel-2-l",
+        "wheel-3-r",
+        "wheel-3-l",
+        "wheel-4-r",
+        "wheel-4-l"
+      ],
+      "triangles": [
+        17852,
+        1758,
+        282
+      ],
+      "inputBytes": 237740,
+      "outputBytes": 391712,
+      "bufferBytes": [
+        312552,
+        51796,
+        7284
+      ],
+      "hidden": 168,
+      "inputSHA256": "2a76909d59cddae8d6615ca3d19e91dd65a2fd858a6f866829aa51c2a481907b",
+      "outputSHA256": "6d1e57a79487e0a04f3a4a2573d93ff4ce8a6075b4ed13f5713ad3d3dc29bb05",
+      "summary": [
+        {
+          "max": 0.5068888349645447,
+          "mean": 0.3291323847216725,
+          "rgb": 0.5782975790337911
+        },
+        {
+          "max": 4.0456229284460905,
+          "mean": 2.782535938060017,
+          "rgb": 5.129195683475136
+        }
+      ],
+      "rows": [
+        {
+          "angle": "0°",
+          "medium": {
+            "area": 1639.625,
+            "delta": 3.125,
+            "union": 1640.125,
+            "color": 8054,
+            "silhouette": 0.1905923610581688,
+            "rgb": 0.6419086700808413
+          },
+          "far": {
+            "area": 182.875,
+            "delta": 4.875,
+            "union": 182.875,
+            "color": 7578,
+            "silhouette": 2.6657552973342447,
+            "rgb": 5.416750432230309
+          }
+        },
+        {
+          "angle": "45°",
+          "medium": {
+            "area": 2318.0625,
+            "delta": 11.75,
+            "union": 2329.8125,
+            "color": 15712,
+            "silhouette": 0.5068888349645447,
+            "rgb": 0.8815542920944611
+          },
+          "far": {
+            "area": 255.25,
+            "delta": 7.0625,
+            "union": 255.75,
+            "color": 10804,
+            "silhouette": 2.7668952007835457,
+            "rgb": 5.522141081913378
+          }
+        },
+        {
+          "angle": "90°",
+          "medium": {
+            "area": 5760.75,
+            "delta": 12.375,
+            "union": 5770.625,
+            "color": 12306,
+            "silhouette": 0.21481577919541725,
+            "rgb": 0.27876139083381646
+          },
+          "far": {
+            "area": 641.125,
+            "delta": 25.9375,
+            "union": 643,
+            "color": 24804,
+            "silhouette": 4.0456229284460905,
+            "rgb": 5.042539566370872
+          }
+        },
+        {
+          "angle": "135°",
+          "medium": {
+            "area": 2318.0625,
+            "delta": 11.75,
+            "union": 2329.8125,
+            "color": 15132,
+            "silhouette": 0.5068888349645447,
+            "rgb": 0.8490121911897521
+          },
+          "far": {
+            "area": 255.25,
+            "delta": 7.0625,
+            "union": 255.75,
+            "color": 11278,
+            "silhouette": 2.7668952007835457,
+            "rgb": 5.764411988320907
+          }
+        },
+        {
+          "angle": "180°",
+          "medium": {
+            "area": 1639.625,
+            "delta": 3.125,
+            "union": 1640.125,
+            "color": 7442,
+            "silhouette": 0.1905923610581688,
+            "rgb": 0.593131900017584
+          },
+          "far": {
+            "area": 182.875,
+            "delta": 4.875,
+            "union": 182.875,
+            "color": 8097,
+            "silhouette": 2.6657552973342447,
+            "rgb": 5.787731360486778
+          }
+        },
+        {
+          "angle": "225°",
+          "medium": {
+            "area": 2318.0625,
+            "delta": 11.75,
+            "union": 2329.8125,
+            "color": 14728,
+            "silhouette": 0.5068888349645447,
+            "rgb": 0.8263449346975066
+          },
+          "far": {
+            "area": 255.25,
+            "delta": 7.0625,
+            "union": 255.75,
+            "color": 11259,
+            "silhouette": 2.7668952007835457,
+            "rgb": 5.754700707262377
+          }
+        },
+        {
+          "angle": "270°",
+          "medium": {
+            "area": 5760.75,
+            "delta": 12.375,
+            "union": 5770.625,
+            "color": 10144,
+            "silhouette": 0.21481577919541725,
+            "rgb": 0.22978673400115668
+          },
+          "far": {
+            "area": 641.125,
+            "delta": 25.9375,
+            "union": 643,
+            "color": 23602,
+            "silhouette": 4.0456229284460905,
+            "rgb": 4.79817847304811
+          }
+        },
+        {
+          "angle": "315°",
+          "medium": {
+            "area": 2318.0625,
+            "delta": 11.75,
+            "union": 2329.8125,
+            "color": 15495,
+            "silhouette": 0.5068888349645447,
+            "rgb": 0.869379057790458
+          },
+          "far": {
+            "area": 255.25,
+            "delta": 7.0625,
+            "union": 255.75,
+            "color": 10665,
+            "silhouette": 2.7668952007835457,
+            "rgb": 5.451095394169398
+          }
+        },
+        {
+          "angle": "Сверху",
+          "medium": {
+            "area": 1615.25,
+            "delta": 2,
+            "union": 1615.25,
+            "color": 430,
+            "silhouette": 0.12381984212970129,
+            "rgb": 0.034799040598543496
+          },
+          "far": {
+            "area": 181,
+            "delta": 1,
+            "union": 181,
+            "color": 3635,
+            "silhouette": 0.5524861878453039,
+            "rgb": 2.625212147474091
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -69,7 +69,7 @@ pnpm install --frozen-lockfile && pnpm build && pnpm check && pnpm test
 cd tools/model-lod
 node cli.mjs all && node verify.mjs && node --test *.test.mjs
 node cli.mjs output/source/saloon.glb --keep wheel-1-l,wheel-1-r,wheel-2-l,wheel-2-r --medium 2000 --far 300
-node bench.mjs && node report.mjs
+node smoke.mjs && node bench.mjs && node report.mjs
 node server.mjs # http://127.0.0.1:8088
 \`\`\`
 

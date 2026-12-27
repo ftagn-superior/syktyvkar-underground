@@ -1,0 +1,309 @@
+{
+  "cameras": {
+    "run": 900,
+    "zoom3": 900,
+    "zoom30": 900,
+    "turn": 360,
+    "houses": 900
+  },
+  "comparisons": {
+    "run-0A": {
+      "changed": 1641218,
+      "peak": 157,
+      "newSky": 0,
+      "mean": 6.4247421553497945
+    },
+    "run-AB": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "run-AC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "run-BC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "zoom3-0A": {
+      "changed": 2073516,
+      "peak": 93,
+      "newSky": 0,
+      "mean": 10.754802115483539
+    },
+    "zoom3-AB": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "zoom3-AC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "zoom3-BC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "zoom30-0A": {
+      "changed": 2069445,
+      "peak": 168,
+      "newSky": 463,
+      "mean": 9.92849135159465
+    },
+    "zoom30-AB": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "zoom30-AC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "zoom30-BC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "turn-0A": {
+      "changed": 2073587,
+      "peak": 93,
+      "newSky": 0,
+      "mean": 7.401119148662551
+    },
+    "turn-AB": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "turn-AC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "turn-BC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "houses-A": {
+      "changed": 750000,
+      "peak": 167,
+      "newSky": 0,
+      "mean": 17.212751736111112
+    },
+    "houses-B": {
+      "changed": 750000,
+      "peak": 167,
+      "newSky": 0,
+      "mean": 17.212751736111112
+    },
+    "houses-C": {
+      "changed": 750000,
+      "peak": 167,
+      "newSky": 0,
+      "mean": 17.212751736111112
+    },
+    "before-0A": {
+      "changed": 2073148,
+      "peak": 147,
+      "newSky": 0,
+      "mean": 8.189930394804527
+    },
+    "before-AB": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "before-AC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "before-BC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "faded-0A": {
+      "changed": 2073140,
+      "peak": 93,
+      "newSky": 0,
+      "mean": 8.631123810442388
+    },
+    "faded-AB": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "faded-AC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "faded-BC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "back-0A": {
+      "changed": 2073148,
+      "peak": 147,
+      "newSky": 0,
+      "mean": 8.189930394804527
+    },
+    "back-AB": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "back-AC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    },
+    "back-BC": {
+      "changed": 0,
+      "peak": 0,
+      "newSky": 0,
+      "mean": 0
+    }
+  },
+  "transitions": [
+    {
+      "mode": "A",
+      "i": 599,
+      "stable": true,
+      "bytes": 31631780
+    },
+    {
+      "mode": "A",
+      "i": 600,
+      "stable": true,
+      "bytes": 31631780
+    },
+    {
+      "mode": "A",
+      "i": 601,
+      "stable": true,
+      "bytes": 31631780
+    },
+    {
+      "mode": "A",
+      "i": 1199,
+      "stable": true,
+      "bytes": 31631780
+    },
+    {
+      "mode": "A",
+      "i": 1200,
+      "stable": true,
+      "bytes": 31631780
+    },
+    {
+      "mode": "A",
+      "i": 1201,
+      "stable": true,
+      "bytes": 31631780
+    },
+    {
+      "mode": "B",
+      "i": 599,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "B",
+      "i": 600,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "B",
+      "i": 601,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "B",
+      "i": 1199,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "B",
+      "i": 1200,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "B",
+      "i": 1201,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "C",
+      "i": 599,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "C",
+      "i": 600,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "C",
+      "i": 601,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "C",
+      "i": 1199,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "C",
+      "i": 1200,
+      "stable": true,
+      "bytes": 31631508
+    },
+    {
+      "mode": "C",
+      "i": 1201,
+      "stable": true,
+      "bytes": 31631508
+    }
+  ],
+  "mapVersion": "9c3985558a8c6bbbfc166f78a685296b052c6473f8c7c09ad329a75519005a06",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+}

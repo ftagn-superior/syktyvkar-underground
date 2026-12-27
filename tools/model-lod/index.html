@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Полигон моделей · Седан</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./stand.css" />
+  </head>
+  <body>
+    <canvas
+      aria-label="Колонны разноцветных седанов. Расстояние до машин меняется ползунком или колёсиком."
+    ></canvas>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 42 42" width="42" height="42" aria-hidden="true">
+          <path fill="#c85431" d="M1 12 21 2l20 10-20 10z" />
+          <path fill="#a84022" d="M1 18l20 10 20-10v5L21 33 1 23z" />
+          <path fill="#2f4d47" d="M1 28l20 10 20-10v4L21 42 1 32z" />
+        </svg>
+        <div>
+          <h1>Полигон моделей</h1>
+          <span>Седан · WebGL 2</span>
+        </div>
+      </div>
+      <div class="group" role="group" aria-label="Число машин">
+        <span>Машины</span>
+        <button data-count="10">10</button><button data-count="100">100</button
+        ><button data-count="500">500</button>
+      </div>
+      <div class="group" role="group" aria-label="Детализация">
+        <button data-mode="detail">Только подробные</button
+        ><button data-mode="lod">По размеру</button>
+      </div>
+      <button id="pause">Пауза</button>
+    </header>
+    <footer>
+      <div id="levels">
+        <div><span>Подробные · &gt; 96 px</span><strong>—</strong></div>
+        <div><span>Средние · 33–96 px</span><strong>—</strong></div>
+        <div><span>Дальние · ≤ 32 px</span><strong>—</strong></div>
+      </div>
+      <div id="totals">
+        <div><span>Треугольники</span><strong>—</strong></div>
+        <div><span>Вызовы машин</span><strong>—</strong></div>
+      </div>
+      <div id="camera">
+        <button data-zoom="0">Вблизи</button>
+        <input type="range" min="0" max="100" value="50" aria-label="Расстояние до машин" />
+        <button data-zoom="100">Вдали</button>
+      </div>
+    </footer>
+    <p role="alert" hidden></p>
+    <script type="module" src="./stand.mjs"></script>
+  </body>
+</html>

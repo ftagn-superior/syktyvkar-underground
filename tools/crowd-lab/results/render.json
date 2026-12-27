@@ -1,0 +1,172 @@
+{
+  "chrome": "154.0.8037.97",
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "day": {
+    "visible": 40,
+    "near": 24,
+    "far": 23,
+    "calls": [
+      {
+        "pass": "shadow",
+        "triangles": 900,
+        "instances": 24
+      },
+      {
+        "pass": "main",
+        "triangles": 900,
+        "instances": 24
+      },
+      {
+        "pass": "main",
+        "triangles": 150,
+        "instances": 23
+      }
+    ]
+  },
+  "night": {
+    "visible": 40,
+    "near": 24,
+    "far": 23,
+    "calls": [
+      {
+        "pass": "shadow",
+        "triangles": 900,
+        "instances": 24
+      },
+      {
+        "pass": "main",
+        "triangles": 900,
+        "instances": 24
+      },
+      {
+        "pass": "main",
+        "triangles": 150,
+        "instances": 23
+      }
+    ]
+  },
+  "close": {
+    "visible": 40,
+    "near": 26,
+    "far": 21,
+    "calls": [
+      {
+        "pass": "shadow",
+        "triangles": 900,
+        "instances": 26
+      },
+      {
+        "pass": "main",
+        "triangles": 900,
+        "instances": 26
+      },
+      {
+        "pass": "main",
+        "triangles": 150,
+        "instances": 21
+      }
+    ]
+  },
+  "above": {
+    "visible": 48,
+    "near": 33,
+    "far": 30,
+    "calls": [
+      {
+        "pass": "shadow",
+        "triangles": 900,
+        "instances": 33
+      },
+      {
+        "pass": "main",
+        "triangles": 900,
+        "instances": 33
+      },
+      {
+        "pass": "main",
+        "triangles": 150,
+        "instances": 30
+      }
+    ]
+  },
+  "winter": {
+    "visible": 40,
+    "near": 26,
+    "far": 21,
+    "calls": [
+      {
+        "pass": "shadow",
+        "triangles": 900,
+        "instances": 26
+      },
+      {
+        "pass": "main",
+        "triangles": 900,
+        "instances": 26
+      },
+      {
+        "pass": "main",
+        "triangles": 150,
+        "instances": 21
+      }
+    ]
+  },
+  "forty": {
+    "visible": 40,
+    "near": 40,
+    "far": 0,
+    "calls": [
+      {
+        "pass": "shadow",
+        "triangles": 900,
+        "instances": 40
+      },
+      {
+        "pass": "main",
+        "triangles": 900,
+        "instances": 40
+      }
+    ]
+  },
+  "30m": {
+    "visible": 40,
+    "near": 0,
+    "far": 40,
+    "calls": [
+      {
+        "pass": "main",
+        "triangles": 150,
+        "instances": 40
+      }
+    ]
+  },
+  "farPixels": 73853,
+  "empty": {
+    "visible": 0,
+    "near": 0,
+    "far": 0,
+    "calls": []
+  },
+  "full": {
+    "visible": 750,
+    "near": 171,
+    "far": 629,
+    "calls": [
+      {
+        "pass": "shadow",
+        "triangles": 900,
+        "instances": 171
+      },
+      {
+        "pass": "main",
+        "triangles": 900,
+        "instances": 171
+      },
+      {
+        "pass": "main",
+        "triangles": 150,
+        "instances": 629
+      }
+    ]
+  }
+}

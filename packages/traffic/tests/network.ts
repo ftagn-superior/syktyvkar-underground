@@ -7,10 +7,10 @@ import { encode } from '../src/wire.js';
 
 // Each receiver runs on its own clock. Save unmatched frames by tick, not wall
 // time. A third, independent playback of the server log checks both replicas.
-export function network(seconds = 120) {
+export function network(seconds = 120, seed = SEED) {
   const fleet = scenario();
   const server = new Planner(city, fleet);
-  const links = [100, 400].map((latency) => new Link(city, latency, SEED + latency));
+  const links = [100, 400].map((latency) => new Link(city, latency, seed + latency));
   const history = fleet.map((p) => [p]);
   const frames = new Map<number, Float64Array>();
   const pool: Float64Array[] = [];
@@ -83,6 +83,7 @@ export function network(seconds = 120) {
     }
   }
   return {
+    seed,
     join,
     joined,
     comparisons,

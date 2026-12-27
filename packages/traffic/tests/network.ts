@@ -31,6 +31,12 @@ export function network(seconds = 120, seed = SEED) {
     if (tick === 60 * HZ) server.setObstacle();
     const changes = server.step();
     for (const p of changes) history[p.id].push(p);
+    // Between decisions neither active nor queued plans change. Inspect every
+    // possible snapshot size, including short bursts between whole seconds.
+    if (tick % PERIOD === 0)
+      sizes.push(
+        encode(city, { epoch: 1, tick, snapshot: true, plans: server.snapshot() }).byteLength,
+      );
     if (tick < join) continue;
     if (tick === join || tick % PERIOD === 0) {
       const snapshot = tick === join;
@@ -42,10 +48,6 @@ export function network(seconds = 120, seed = SEED) {
       });
       for (const link of links) link.send(data, now);
     }
-    if (tick % HZ === 1)
-      sizes.push(
-        encode(city, { epoch: 1, tick, snapshot: true, plans: server.snapshot() }).byteLength,
-      );
     for (const [i, link] of links.entries()) {
       const estimate = link.pump(now);
       if (estimate < previous[i]) throw new Error('Clock reversed');

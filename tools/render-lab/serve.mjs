@@ -55,6 +55,46 @@ export async function serve(port = 0) {
   return { url, close: () => server.close() };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { url } = await serve(Number(process.env.PORT ?? 4178));
-  console.log(url + '?mode=B&route=zoom3');
+  const { url, close } = await serve(Number(process.env.PORT ?? 4178));
+  const address = url + '?mode=B&route=zoom3';
+  console.log(address);
+  if (process.argv.includes('--open')) {
+    const { chromium } = await import('playwright');
+    async function open(software = false) {
+      const browser = await chromium.launch({
+        channel: 'chrome',
+        headless: false,
+        args: software ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] : [],
+      });
+      try {
+        const page = await browser.newPage({
+          viewport: { width: 1920, height: 1080 },
+          deviceScaleFactor: 1,
+        });
+        await page.goto(address);
+        const ready = await page.evaluate(async () => {
+          try {
+            await window.lab;
+            return true;
+          } catch (error) {
+            const gl = document.querySelector('canvas').getContext('webgl2');
+            if (!gl || gl.isContextLost()) return false;
+            throw error;
+          }
+        });
+        if (!ready) {
+          if (software) throw Error('WebGL2 unavailable');
+          console.warn('WebGL2 context unavailable, retrying local preview with SwiftShader.');
+          await browser.close();
+          return open(true);
+        }
+        browser.on('disconnected', close);
+        page.on('close', () => browser.close());
+      } catch (error) {
+        await browser.close();
+        throw error;
+      }
+    }
+    await open();
+  }
 }

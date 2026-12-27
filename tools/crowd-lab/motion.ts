@@ -95,7 +95,7 @@ function bakePose(data: Float32Array, move: Move, frame: number) {
     const arm = side < 0 ? Joint.LArm : Joint.RArm;
     const p = (phase + (side < 0 ? 0 : 0.5)) % 1;
     const support = stance / samples;
-    const u = Math.max(0, (p - support) / (1 - support));
+    const u = stride ? Math.max(0, (p - support) / (1 - support)) : 0;
     // The swing adds one stride. At either end its derivative is zero,
     // leaving exactly the negative body speed throughout contact.
     const z = seated

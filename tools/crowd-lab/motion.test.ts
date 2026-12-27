@@ -50,3 +50,15 @@ for (const move of [Move.Walk, Move.Brisk, Move.Run]) {
     }
   });
 }
+
+test('standing, waiting, looking around and sitting keep both feet on the ground', () => {
+  for (const move of [Move.Idle, Move.Phone, Move.Look, Move.Sit]) {
+    for (const joint of [Joint.LFoot, Joint.RFoot]) {
+      const sole = [0, -0.093, 0.12, 1];
+      const rest = transform(move, 0, joint, sole);
+      assert.ok(Math.abs(rest[1]) < 0.00001);
+      for (let i = 1; i < samples; i++)
+        assert.deepEqual(transform(move, i / samples, joint, sole), rest);
+    }
+  }
+});

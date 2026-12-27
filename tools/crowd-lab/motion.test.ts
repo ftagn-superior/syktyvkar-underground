@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { figure } from './figure';
 import { bakeMotion, clips, columns, Joint, Move, phaseAt, rowAt, samples } from './motion';
 
 const data = bakeMotion();
@@ -24,18 +25,30 @@ test('atlas is finite and loops without bleeding between clips', () => {
   }
 });
 
+// Sample the heel and toe of the actual generated shoe at both levels.
+function contacts(joint: Joint) {
+  return [false, true].flatMap((far) => {
+    const { colors, positions } = figure(far);
+    const points: number[][] = [];
+    for (let i = 0; i < colors.length / 4; i++) {
+      if (colors[i * 4] === joint) points.push([...positions.slice(i * 3, i * 3 + 3), 1]);
+    }
+    const bottom = Math.min(...points.map((p) => p[1]));
+    const sole = points.filter((p) => p[1] === bottom).sort((a, b) => a[2] - b[2]);
+    assert.ok(sole.length >= 2 && sole[0][2] < 0 && sole.at(-1)![2] > 0);
+    return [sole[0], sole.at(-1)!];
+  });
+}
 for (const move of [Move.Walk, Move.Brisk, Move.Run]) {
   const { name, stride, stance } = clips[move];
   test(name + ' — both soles stay planted as the body advances', () => {
     for (const joint of [Joint.LFoot, Joint.RFoot]) {
+      const supportPoints = contacts(joint);
       for (const scale of [0.92, 1, 1.08])
         for (const speed of [0.9, 1.6, 3.8]) {
           const duration = (stride * scale) / speed;
           const start = (joint === Joint.LFoot ? 1 : 1.5) * duration;
-          for (const contact of [
-            [0, -0.093, -0.08, 1],
-            [0, -0.093, 0.14, 1],
-          ]) {
+          for (const contact of supportPoints) {
             const foot = (t: number) =>
               transform(move, phaseAt(move, speed * t, scale, t), joint, contact);
             const origin = foot(start)[2];
@@ -54,11 +67,12 @@ for (const move of [Move.Walk, Move.Brisk, Move.Run]) {
 test('standing, waiting, looking around and sitting keep both feet on the ground', () => {
   for (const move of [Move.Idle, Move.Phone, Move.Look, Move.Sit]) {
     for (const joint of [Joint.LFoot, Joint.RFoot]) {
-      const sole = [0, -0.093, 0.12, 1];
-      const rest = transform(move, 0, joint, sole);
-      assert.ok(Math.abs(rest[1]) < 0.00001);
-      for (let i = 1; i < samples; i++)
-        assert.deepEqual(transform(move, i / samples, joint, sole), rest);
+      for (const sole of contacts(joint)) {
+        const rest = transform(move, 0, joint, sole);
+        assert.ok(Math.abs(rest[1]) < 0.00001);
+        for (let i = 1; i < samples; i++)
+          assert.deepEqual(transform(move, i / samples, joint, sole), rest);
+      }
     }
   }
 });

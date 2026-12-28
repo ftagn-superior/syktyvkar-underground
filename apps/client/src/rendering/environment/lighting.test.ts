@@ -664,6 +664,35 @@ describe('shadow square', () => {
   });
 });
 
+describe('shadow bias', () => {
+  it('lets a porch step cast its shadow at any hour', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const camera = new ArcRotateCamera('camera', 0, 1, 20, Vector3.Zero(), scene);
+    const lighting = new WorldLighting(scene, camera);
+    const sun = lighting.shadow.getLight() as DirectionalLight;
+    try {
+      for (let hour = 0; hour < 24; hour += 0.5) {
+        lighting.setTimeOfDay(hour);
+        const sine = -sun.direction.y / sun.direction.length();
+        // Bias is added to a depth of −1…1; the normal bias lowers a level top by its cosine.
+        const along = (lighting.shadow.bias * (sun.shadowMaxZ - sun.shadowMinZ)) / 2;
+        const lowest = along * sine + lighting.shadow.normalBias * Math.sqrt(1 - sine * sine);
+        // Even the lowest riser in the simulation fixtures should cast a shadow.
+        expect(lowest, `${hour} h`).toBeLessThan(0.15);
+        // At grazing angles a smaller normal offset leaves stripes on flat walls.
+        expect(lighting.shadow.normalBias).toBeGreaterThanOrEqual(0.08);
+        expect(lighting.staticShadow.bias).toBe(lighting.shadow.bias);
+        expect(lighting.staticShadow.normalBias).toBe(lighting.shadow.normalBias);
+      }
+    } finally {
+      lighting.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+});
+
 describe('night bloom', () => {
   it('glows only in the dark, grows with darkness and survives quality switches', () => {
     const engine = new NullEngine();

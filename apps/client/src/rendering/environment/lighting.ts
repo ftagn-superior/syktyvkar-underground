@@ -31,6 +31,11 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 const SHADOW_EXTENT = 90;
 const SUN_DISTANCE = 150;
 const SHADOW_MAP_SIZE = 2048;
+// При диапазоне глубины 300 м смещение на 0,0008 даёт вдоль луча 12 см.
+// Большее смещение отрывает тень низкой ступени от основания.
+const SHADOW_BIAS = 0.0008;
+// При меньшем смещении по нормали на стенах под скользящим светом видны полосы.
+const SHADOW_NORMAL_BIAS = 0.08;
 const PIPELINE_HDR = true;
 export const SHADOW_INVALIDATION_REASONS = [
   'casters',
@@ -511,8 +516,8 @@ export class WorldLighting {
       // PCF даёт чёткий край у основания и мягкий на расстоянии, в отличие от размытой ESM.
       shadow.usePercentageCloserFiltering = true;
       shadow.filteringQuality = ShadowGenerator.QUALITY_HIGH;
-      shadow.bias = 0.0012;
-      shadow.normalBias = 0.08;
+      shadow.bias = SHADOW_BIAS;
+      shadow.normalBias = SHADOW_NORMAL_BIAS;
       shadow.setDarkness(0.22);
     }
     const engine = scene.getEngine();
@@ -759,8 +764,8 @@ export class WorldLighting {
       this.sun.shadowMaxZ = SUN_DISTANCE * 2 * (desired / SHADOW_EXTENT);
       for (const shadow of [this.staticShadow, this.shadow]) {
         // Depth range and texel size grow together: normalized depth bias stays constant.
-        shadow.bias = 0.0012;
-        shadow.normalBias = 0.08 * (desired / SHADOW_EXTENT);
+        shadow.bias = SHADOW_BIAS;
+        shadow.normalBias = SHADOW_NORMAL_BIAS * (desired / SHADOW_EXTENT);
         shadow.resetProjection();
       }
       this.staticShadow.invalidate('resize');

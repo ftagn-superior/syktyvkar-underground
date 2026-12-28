@@ -103,9 +103,11 @@ describe.skipIf(!databaseUrl)(
         await wait(16);
       }
       input.data.moveX = 0;
-      input.send();
+      const stopSeq = input.send();
+      expect(stopSeq).toBeGreaterThan(0);
+      // The player can still be idle while the movement commands are in flight.
+      await until(() => input.lastProcessed >= stopSeq);
       await until(() => Math.abs(app.room.state.players.get(room.sessionId)?.vx ?? 100) < 0.01);
-      await wait(60);
       return position(room);
     }
     function expectSamePosition(actual: Vec3, expected: Vec3) {
@@ -667,6 +669,7 @@ describe.skipIf(!databaseUrl)(
       reconnect.connection.close(1000);
       await until(() => app.room.diagnostics().sessions === 1, 1500);
       rooms.delete(reconnect);
+      await until(() => app.room.diagnostics().playerPositions.pendingAccounts === 0);
       const newDrop = (
         await fixture.pool.query('SELECT * FROM player_positions WHERE account_id=$1', [
           player.accountId,

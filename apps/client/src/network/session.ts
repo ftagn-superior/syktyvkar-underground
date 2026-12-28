@@ -242,6 +242,7 @@ export class GameSession {
     releaseStatic: (id) => this.physics?.releaseStatic(id),
   };
   private manifestUrl?: URL;
+  private serverLost = false;
   private resources?: VerifiedResources;
   private graphics?: CellGraphics;
   private streamer?: CellStreamer;
@@ -356,6 +357,7 @@ export class GameSession {
       this.reloadRequired = !compatibleWorld(info);
       // Keep the installed map identity until preview refresh or join replaces it.
       if (this.reloadRequired || info.mapVersion === this.info.mapVersion) this.info = info;
+      if (!this.reloadRequired && info.mapVersion === this.info.mapVersion) this.resumeArea();
     },
     applyInfo: (info) => this.applyWorldInfo(info),
     cancelPublication: () => this.cancelPublication(),
@@ -700,6 +702,11 @@ export class GameSession {
   get criticalAreaProblem(): string | undefined {
     return this.streamer?.problem;
   }
+  private resumeArea(): void {
+    if (!this.serverLost && !this.resources?.needsRetry) return;
+    this.serverLost = false;
+    this.retryArea();
+  }
   retryArea(): void {
     this.streamer?.retry();
   }
@@ -736,6 +743,7 @@ export class GameSession {
         this.voice?.drop();
         this.diagnosticHistory.event('connection.drop');
         this.stalled = true;
+        this.serverLost = true;
         this.pausePrediction('connection-drop');
         this.clearEntityTracking();
         this.plan = undefined;
@@ -1002,6 +1010,7 @@ export class GameSession {
     this.trackWait(this.waitCause(false, false, false), this.prepareStartedAt);
     this.planAcknowledged = undefined;
     this.streamer?.setPreparationArea(plan.position);
+    this.resumeArea();
     const self = room.state.players?.get(room.sessionId);
     this.resumeRevision = plan.reason === 'respawn' && self ? self.revision + 1 : undefined;
     this.setState('preparing');
@@ -1192,13 +1201,17 @@ export class GameSession {
       layoutRevision: info.layoutRevision,
       worldEpoch: info.worldEpoch,
     });
+    if (this.info?.mapVersion === info.mapVersion) this.resumeArea();
     this.info = info;
     this.synchronizeWorldTime(info);
   }
   private async readWorldInfo(signal: AbortSignal): Promise<WorldInfo> {
     const sequence = ++this.worldInfoSequence;
     const started = performance.now();
-    const info = await discoverWorld(signal);
+    const info = await discoverWorld(signal).catch((error: unknown) => {
+      if (!signal.aborted) this.serverLost = true;
+      throw error;
+    });
     // Anchor at receipt, before any manifest/physics loading; half the RTT estimates transit.
     this.worldInfoSamples.set(info, { sequence, at: (started + performance.now()) / 2 });
     return info;
@@ -2144,7 +2157,8 @@ export class GameSession {
   }
   private cleanup(preserveRecovery = false): void {
     this.voice?.drop();
-    if (!preserveRecovery) this.connection.reset();
+    if (preserveRecovery) this.serverLost = true;
+    else this.connection.reset();
     this.cancelPublication();
     if (this.diagnosticPause) {
       const pause = this.diagnosticPause;

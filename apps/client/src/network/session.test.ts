@@ -272,6 +272,7 @@ describe('saved spawn resource preparation', () => {
     sessions.push(instance);
     const room = {
       sessionId: 'self',
+      leave: vi.fn(),
       reconnectionToken: 'token',
       reconnection: {},
       state: {
@@ -298,6 +299,7 @@ describe('saved spawn resource preparation', () => {
     const streamer = {
       setArea: vi.fn(),
       setPreparationArea: vi.fn(),
+      retry: vi.fn(),
       cancelTransition: vi.fn(),
       pumpFrame: vi.fn(),
       dispose: vi.fn(),
@@ -342,6 +344,34 @@ describe('saved spawn resource preparation', () => {
       instance.frame(performance.now(), 1 / 60, { moveX: 0, moveZ: 0, sprint: false });
     return { instance, room, messages, streamer, notice, plan, frame };
   }
+
+  it('loads the area again after a lost server and leaves an ordinary arrival alone', async () => {
+    const v = await joined();
+    await v.messages.get('prepareArea')!(v.plan('arrival', 'default'));
+    await v.messages.get('prepareArea')!(v.plan('respawn', 'default'));
+    expect(v.streamer.retry).not.toHaveBeenCalled();
+    v.room.onDrop.mock.calls[0][0]();
+    v.room.onReconnect.mock.calls[0][0]();
+    await v.messages.get('prepareArea')!(v.plan('return', 'saved'));
+    expect(v.streamer.retry).toHaveBeenCalledTimes(1);
+    await v.messages.get('prepareArea')!(v.plan('next', 'default'));
+    expect(v.streamer.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the area again when the entry screen sees the server return', async () => {
+    const v = await joined();
+    await v.instance.leave();
+    await v.instance.refreshPublication();
+    expect(v.streamer.retry).not.toHaveBeenCalled();
+    const served = globalThis.fetch;
+    vi.stubGlobal('fetch', async () => new Response('', { status: 502 }));
+    await expect(v.instance.refreshPublication()).rejects.toThrow('502');
+    expect(v.streamer.retry).not.toHaveBeenCalled();
+    vi.stubGlobal('fetch', served);
+    await v.instance.refreshPublication();
+    await v.instance.refreshPublication();
+    expect(v.streamer.retry).toHaveBeenCalledTimes(1);
+  });
 
   it('reports a final critical resource error once per active plan without requiring reload', async () => {
     const v = await joined();

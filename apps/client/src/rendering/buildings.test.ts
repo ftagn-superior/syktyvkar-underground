@@ -682,7 +682,7 @@ describe('incremental building ownership', () => {
         const path = new URL(String(url)).pathname.slice(1);
         if (path === model && ++downloads === 1) {
           await failureGate;
-          return new Response(null, { status: 503 });
+          return new Response(null, { status: 404 });
         }
         return new Response(Uint8Array.from(await readBytes(path)).buffer);
       },
@@ -715,7 +715,7 @@ describe('incremental building ownership', () => {
       failDownload();
       await outcomes;
       for (const owner of [first, second]) await expect(owner).rejects.toBe(failure);
-      expect(failure).toEqual(new Error(`Resource HTTP 503: ${model}`));
+      expect(failure).toEqual(new Error(`Resource HTTP 404: ${model}`));
       expect(retry).toBeDefined();
       const release = await retry!;
       expect(downloads).toBe(2);

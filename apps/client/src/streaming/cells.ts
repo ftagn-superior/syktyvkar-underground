@@ -1470,6 +1470,7 @@ export class CellStreamer {
     this.refresh();
   }
   retry() {
+    this.resources.retry();
     this.groups.retry();
     for (const cell of this.cells.values())
       if (cell.error) {

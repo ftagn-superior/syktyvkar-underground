@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
   cellsIntersectingBounds,
+  loadCellPhysics,
   canonicalJson,
   changedWorldPublicationCells,
   worldManifestIdentity,
@@ -13,6 +14,7 @@ import {
   type BuildingInstance,
   type StaticEntityDefinition,
 } from '@su/contracts';
+import * as topology from '../../../../packages/contracts/src/mesh-volume.js';
 import { buildWorld } from '../../../../tools/world-build/src/index.js';
 import { cityLodFixture } from '../../../../tests/fixtures/city-lod.js';
 import { CellStreamer, cellNeighborhood, circularCells, type CellGraphics } from './cells';
@@ -334,6 +336,64 @@ async function generatedSupportPublication(
 }
 
 describe('live publication ownership', () => {
+  it('uses the published mesh proof on initial load and on a live change', async () => {
+    const proof = vi.spyOn(topology, 'validateClosedMeshTopology');
+    const v = fixture();
+    try {
+      v.stream.setArea({ x: 0, y: 0, z: 0 });
+      await until(v.stream, () => v.stream.backgroundReady);
+      const built = manifest.cells.find((entry) =>
+        entry.assetIds.some((id) => v.reads.includes(manifest.assets[id].collisionFile)),
+      )!;
+      expect(built).toBeDefined();
+      expect(proof).not.toHaveBeenCalled();
+      const moved = await livePublication(manifest, new Map(), (cell) => {
+        for (const item of cell.buildings) item.position.y += 0.01;
+      });
+      const applied = v.stream.transition(moved.manifest, liveResources(moved, v.cache, []));
+      await until(v.stream, () => !v.stream.transitioning && v.stream.backgroundReady);
+      await applied;
+      expect(v.physics.size).toBeGreaterThan(0);
+      expect(proof).not.toHaveBeenCalled();
+      // The same mesh must still be checked in full by default.
+      await loadCellPhysics(manifest, built.cellId, (path) => readFile(join(directory, path)));
+      expect(proof).toHaveBeenCalled();
+    } finally {
+      proof.mockRestore();
+      v.stream.dispose();
+    }
+  });
+
+  it('rejects a swapped collider before using its published mesh proof', async () => {
+    const cell = manifest.cells.find((entry) => entry.assetIds.length)!;
+    const wanted = manifest.assets[cell.assetIds[0]].collisionFile;
+    const other = Object.values(manifest.assets).find((asset) => asset.collisionFile !== wanted)!;
+    let swapped = true;
+    const resources = new VerifiedResources(manifest, '/', {
+      fetch: async (url) => {
+        const path = String(url).slice(1);
+        return new Response(
+          await readFile(join(directory, swapped && path === wanted ? other.collisionFile : path)),
+        );
+      },
+    });
+    const load = () =>
+      loadCellPhysics(
+        manifest,
+        cell.cellId,
+        (path) => resources.read(path),
+        undefined,
+        'published',
+      );
+    try {
+      await expect(load()).rejects.toThrow('SHA-256 mismatch');
+      swapped = false;
+      expect(Object.keys((await load()).buildingAssets)).toContain(cell.assetIds[0]);
+    } finally {
+      resources.dispose();
+    }
+  });
+
   it('drops changed detail-only graphics in the release grace without preparing an offscreen replacement', async () => {
     const v = fixture();
     let visible = true;

@@ -448,7 +448,13 @@ export class CellStreamer {
           cell.set = { cell: loaded, buildingAssets: {} };
           if (old.physicsLoaded || this.physicsWanted.has(old.id)) {
             await resources.prefetchPhysics(old.id, signal, this.priority(old), observation);
-            const set = await loadCellPhysics(manifest, old.id, (path) => read(path), loaded);
+            const set = await loadCellPhysics(
+              manifest,
+              old.id,
+              (path) => read(path),
+              loaded,
+              'published',
+            );
             cell.set = set;
             cell.physicsLoaded = true;
             cell.physicsBytes = new TextEncoder().encode(
@@ -1046,6 +1052,7 @@ export class CellStreamer {
             cell.id,
             (path) => read(path, physicsSignal),
             cell.set.cell,
+            'published',
           );
           if (!valid()) return;
           if (this.physicsWanted.has(cell.id)) {

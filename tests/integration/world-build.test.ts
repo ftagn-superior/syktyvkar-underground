@@ -241,6 +241,12 @@ describe('world v5 release', () => {
       ]);
       const world = await load(manifest, output);
       expect(world.buildingAssets.arch.colliders[0].kind).toBe('mesh');
+      const open = structuredClone(physics);
+      if (open.colliders[0].kind === 'mesh') open.colliders[0].indices.splice(0, 3);
+      await writeJson(join(directory, 'colliders.json'), open);
+      await expect(buildWorld(source, join(root, 'open'))).rejects.toThrow(
+        'closed outward-oriented solid shells',
+      );
       physics.colliders[0].kind === 'mesh' && (physics.colliders[0].indices[0] = 99999);
       await writeJson(join(directory, 'colliders.json'), physics);
       await expect(buildWorld(source, join(root, 'bad'))).rejects.toThrow('mesh index range');

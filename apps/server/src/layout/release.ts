@@ -6,6 +6,7 @@ import {
   type PreparedGraphics,
 } from '@su/visual-build';
 import { isDeepStrictEqual } from 'node:util';
+import { readFileSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import {
@@ -31,6 +32,7 @@ import {
   type AuthoringMetadata,
   type CompiledWorldAsset,
   type PublicationStage,
+  type PublicationSource,
 } from '@su/world-release';
 import {
   validateTerrainPrivateData,
@@ -139,10 +141,14 @@ export function terrainSupportId(worldId: string, ownerId: string, role: string)
 export async function createLayoutPublication(
   release: AuthoringRelease,
   snapshot: WorldLayoutSnapshot,
+  mode: 'startup' | 'full' = 'full',
 ) {
-  const { world, publication, hash } = await prepareLayoutPublication(release, snapshot, () =>
-    readCompiledLayoutAssets(release),
-  );
+  const source = mode === 'startup' ? publicationSource(release) : undefined;
+  const { world, publication, hash } = await prepareLayoutPublication(release, snapshot, {
+    load: async () =>
+      source ? openCompiledLayoutAssets(release, source) : readCompiledLayoutAssets(release),
+    source,
+  });
   return { world, publication, hash };
 }
 type StageCheckpoint = (stage: PublicationStage | 'supportsMs') => void;
@@ -178,7 +184,7 @@ export function createReleaseLayoutPublisher(
     prepareLayoutPublication(
       release,
       snapshot,
-      () => (assets ??= readCompiledLayoutAssets(release)),
+      { load: () => (assets ??= readCompiledLayoutAssets(release)) },
       graphicsBuilder,
       supportCache,
       onStage,
@@ -188,7 +194,10 @@ export function createReleaseLayoutPublisher(
 async function prepareLayoutPublication(
   release: AuthoringRelease,
   snapshot: WorldLayoutSnapshot,
-  compiledAssets: () => Promise<Record<string, CompiledWorldAsset>>,
+  compiledAssets: {
+    load: () => Promise<Record<string, CompiledWorldAsset>>;
+    source?: PublicationSource;
+  },
   graphicsBuilder = new VisualGroupBuilder(),
   supportCache = new Map<string, CachedSupport>(),
   onStage?: StageCheckpoint,
@@ -283,7 +292,7 @@ async function prepareLayoutPublication(
     buildingAssets: { ...(change?.base.world.buildingAssets ?? release.definition.buildingAssets) },
     buildings: [...retained, ...instances.filter((_, n) => ownersToBuild[n].enabled)],
   };
-  const assets = { ...(change?.base.state.compiled ?? (await compiledAssets())) };
+  const assets = { ...(change?.base.state.compiled ?? (await compiledAssets.load())) };
   onStage?.('assetsMs');
   const visualDerived: PublishedLayout['visualDerived'] = { ...change?.base.visualDerived };
   const generatedSupports: NonNullable<WorldPublication['manifest']['generatedSupports']> = {
@@ -394,6 +403,7 @@ async function prepareLayoutPublication(
     : undefined;
   onStage?.('graphicsMs');
   const options = {
+    source: compiledAssets.source,
     partitioned: change?.partitioned,
     onStage,
     physicsPacks,
@@ -423,6 +433,41 @@ async function prepareLayoutPublication(
     publication: state.publication,
     hash: nextHash,
   };
+}
+
+function publicationSource(release: AuthoringRelease): PublicationSource {
+  const { directory, manifest } = release;
+  return {
+    files: manifest.files,
+    read(path) {
+      const bytes = readFileSync(resolve(directory, path));
+      if (hash(bytes) !== manifest.files[path])
+        throw new Error(`World resource changed during preparation: ${path}`);
+      return bytes;
+    },
+  };
+}
+
+// PublicationState builds synchronously before the room starts. Only the current
+// asset or pack needs its source bytes. Never pin these readers in the live worker.
+function openCompiledLayoutAssets(release: AuthoringRelease, source: PublicationSource) {
+  const assets: Record<string, CompiledWorldAsset> = {};
+  for (const [id, descriptor] of Object.entries(release.manifest.assets))
+    assets[id] = {
+      version: descriptor.version,
+      bounds: descriptor.bounds,
+      physics: release.definition.buildingAssets[id],
+      get model() {
+        return descriptor.modelFile ? source.read(descriptor.modelFile) : undefined;
+      },
+      get collision() {
+        return source.read(descriptor.collisionFile);
+      },
+      get parts() {
+        return source.read(descriptor.partsFile);
+      },
+    };
+  return assets;
 }
 
 async function readCompiledLayoutAssets(release: AuthoringRelease) {

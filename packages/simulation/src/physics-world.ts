@@ -315,6 +315,34 @@ export class PhysicsWorld {
     body.setLinearVelocity(Vector3.Zero());
     body.setAngularVelocity(Vector3.Zero());
   }
+  /** Conservative X/Z bounds of the pending path, including turns between answers. */
+  hasNearbyProxy(path: Iterable<PlayerState>): boolean {
+    if (!this.remotePlayers.size && !this.items.size) return false;
+    let left = Infinity,
+      right = -Infinity,
+      back = Infinity,
+      front = -Infinity;
+    for (const {
+      position: { x, z },
+    } of path) {
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      back = Math.min(back, z);
+      front = Math.max(front, z);
+    }
+    const { radius } = this.definition.simulation.character;
+    const near = ({ x, z }: Vec3, size: number) => {
+      const margin = 1 + radius + size;
+      return x >= left - margin && x <= right + margin && z >= back - margin && z <= front + margin;
+    };
+    for (const { node } of this.remotePlayers.values())
+      if (near(node.position, radius)) return true;
+    for (const { node, definition } of this.items.values()) {
+      const { x, y, z } = definition.size;
+      if (near(node.position, Math.hypot(x, y, z) / 2)) return true;
+    }
+    return false;
+  }
   setRemoteSnapshot(snapshot: LocalSimulationSnapshot | SimulationSnapshot, ownId: string) {
     if (!this.prediction) throw new Error('Remote proxies belong to prediction');
     const ids = new Set(snapshot.items.map((i) => i.entityId));
@@ -487,8 +515,16 @@ export class PhysicsWorld {
     if (this.disposed) throw new Error('Physics world is disposed');
     if (!Number.isFinite(dt) || dt <= 0 || dt > 0.1) throw new Error('Invalid physics timestep');
     this.contacts?.beginStep(dt);
-    for (const character of this.characters.values())
+    for (const character of this.characters.values()) {
+      if (character.lateInput) {
+        const current = character.input;
+        character.input = character.lateInput;
+        character.lateInput = undefined;
+        character.advance(dt, this.gravity, this.plugin, this.contacts, true);
+        character.input = current;
+      }
       character.advance(dt, this.gravity, this.plugin, this.contacts);
+    }
     this.plugin.executeStep(dt, this.physics.getBodies());
     if (!this.prediction) this.returnLostItems();
     this.contacts?.impacts.endStep();

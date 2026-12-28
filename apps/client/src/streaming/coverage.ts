@@ -26,7 +26,64 @@ const DEFAULT_PROJECTION: GraphicsProjection = {
   nearPlane: false,
 };
 
+type Planes = ReturnType<NonNullable<CellGraphics['graphicsViewPlanes']>>;
+const GUARD = 25;
+
+/** Maximum change of a plane equation anywhere in the world, including the retention margin. */
+function coversView(anchor: Planes, planes: Planes, { min, max }: Bounds): boolean {
+  const margin = GRAPHICS_STREAMING_POLICY.retainMargin;
+  return (
+    anchor.length === planes.length &&
+    planes.every(({ normal, d }, index) => {
+      const old = anchor[index];
+      return (
+        Math.abs(d - old.d) +
+          Math.abs(normal.x - old.normal.x) *
+            (Math.max(Math.abs(min.x), Math.abs(max.x)) + margin) +
+          Math.abs(normal.y - old.normal.y) * Math.max(Math.abs(min.y), Math.abs(max.y)) +
+          Math.abs(normal.z - old.normal.z) *
+            (Math.max(Math.abs(min.z), Math.abs(max.z)) + margin) <
+        GUARD
+      );
+    })
+  );
+}
+
+/** Only cells close to a clipping plane can cross a threshold while the plan holds. */
+function planCells(manifest: WorldManifest, planes: Planes) {
+  const entries: { cell: WorldCellManifest; fixed?: CellCoverage }[] = [];
+  for (const cell of manifest.cells) {
+    const { min, max } = cell.bounds;
+    let visible = Infinity,
+      preload = Infinity,
+      retain = Infinity;
+    for (const {
+      normal: { x, y, z },
+      d,
+    } of planes) {
+      const distance =
+        x * (x >= 0 ? max.x : min.x) +
+        y * (y >= 0 ? max.y : min.y) +
+        z * (z >= 0 ? max.z : min.z) +
+        d;
+      const scale = Math.abs(x) + Math.abs(z);
+      visible = Math.min(visible, distance);
+      preload = Math.min(preload, distance + scale * GRAPHICS_STREAMING_POLICY.preloadMargin);
+      retain = Math.min(retain, distance + scale * GRAPHICS_STREAMING_POLICY.retainMargin);
+      if (retain < -GUARD) break;
+    }
+    if (retain < -GUARD) continue;
+    const stable = Math.min(Math.abs(visible), Math.abs(preload), Math.abs(retain)) > GUARD;
+    entries.push({
+      cell,
+      fixed: stable ? { visible: visible > 0, preload: preload > 0, retain: true } : undefined,
+    });
+  }
+  return { manifest, planes, entries };
+}
+
 export class GraphicsCoverage {
+  private plan?: ReturnType<typeof planCells>;
   private current?: {
     manifest: WorldManifest;
     revision: number | undefined;
@@ -105,8 +162,17 @@ export class GraphicsCoverage {
       visibleGroups: GraphicsGroup[] = [];
     const preloadCells: string[] = [],
       retainedOnlyCells: string[] = [];
-    for (const cell of manifest.cells) {
-      const flags = this.flags(cell.bounds, area);
+    const planes = area && this.graphics.isGraphicsVisible && this.graphics.graphicsViewPlanes?.();
+    if (
+      planes &&
+      (!this.plan ||
+        this.plan.manifest !== manifest ||
+        !coversView(this.plan.planes, planes, manifest.bounds))
+    )
+      this.plan = planCells(manifest, planes);
+    if (!planes) this.plan = undefined;
+    const addCell = (cell: WorldCellManifest, fixed?: CellCoverage) => {
+      const flags = fixed ?? this.flags(cell.bounds, area);
       // Without a camera the legacy radius calculation checks all cells.
       const coverage =
         area && this.graphics.isGraphicsVisible
@@ -119,7 +185,10 @@ export class GraphicsCoverage {
       if (coverage.visible) visibleCells.push(cell);
       if (coverage.preload) preloadCells.push(cell.cellId);
       else if (coverage.retain) retainedOnlyCells.push(cell.cellId);
-    }
+    };
+    if (this.plan) {
+      for (const { cell, fixed } of this.plan.entries) addCell(cell, fixed);
+    } else for (const cell of manifest.cells) addCell(cell);
     if (this.graphics.prepareFarGroup)
       for (const group of manifest.graphics?.groups ?? []) {
         const flags = this.flags(group.bounds, area);

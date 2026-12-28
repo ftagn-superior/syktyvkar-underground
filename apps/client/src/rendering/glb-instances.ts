@@ -22,6 +22,7 @@ import type {
   BuildingPart,
   BuildingParts,
 } from '@su/contracts';
+import { immediate, type Step } from './frame-budget';
 import { SpatialIndex } from './spatial-index';
 import { applyRadialFog, type RadialState } from './radial-fog';
 import { INSTANCE_STATE_ATTRIBUTE, InstanceStateMaterial } from './instance-state';
@@ -191,56 +192,69 @@ export class GlbInstances {
     signal: AbortSignal,
     shadowOnly = false,
     trace?: PreparationTrace,
+    step: Step = immediate,
   ): Promise<void> {
     const asset = this.assets.get(version);
     if (!asset) return;
     for (const template of asset.templates) {
+      const { ready } = await step(() => ({
+        ready: this.prepareTemplate(template, signal, shadowOnly, trace),
+      }));
+      await ready;
+    }
+  }
+
+  private async prepareTemplate(
+    template: Template,
+    signal: AbortSignal,
+    shadowOnly: boolean,
+    trace?: PreparationTrace,
+  ) {
+    signal.throwIfAborted();
+    const mesh = template.mesh.clone('glb-shader-preparation', null, true)!;
+    mesh.makeGeometryUnique();
+    mesh.parent = null;
+    mesh.setEnabled(false);
+    mesh.receiveShadows = true;
+    const abort = () => {
+      this.residency.release(mesh);
+      mesh.dispose(false, false);
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    try {
       signal.throwIfAborted();
-      const mesh = template.mesh.clone('glb-shader-preparation', null, true)!;
-      mesh.makeGeometryUnique();
-      mesh.parent = null;
-      mesh.setEnabled(false);
-      mesh.receiveShadows = true;
-      const abort = () => {
-        this.residency.release(mesh);
-        mesh.dispose(false, false);
-      };
-      signal.addEventListener('abort', abort, { once: true });
-      try {
-        signal.throwIfAborted();
-        mesh.thinInstanceSetBuffer(
-          'matrix',
-          Float32Array.from(Matrix.Identity().asArray()),
-          16,
-          false,
-        );
-        mesh.thinInstanceSetBuffer(
-          INSTANCE_STATE_ATTRIBUTE,
-          new Float32Array([0, 1, 0, 0]),
-          4,
-          false,
-        );
-        mesh.thinInstanceCount = 1;
-        this.residency.track(mesh, [mesh]);
-        if (this.radial) applyRadialFog(mesh, this.radial, 0);
-        if (mesh.material && !shadowOnly) {
-          const finish = trace?.begin('compileMs');
-          try {
-            await abortablePreparation(
-              mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
-              signal,
-              () => {},
-            );
-          } finally {
-            finish?.();
-          }
+      mesh.thinInstanceSetBuffer(
+        'matrix',
+        Float32Array.from(Matrix.Identity().asArray()),
+        16,
+        false,
+      );
+      mesh.thinInstanceSetBuffer(
+        INSTANCE_STATE_ATTRIBUTE,
+        new Float32Array([0, 1, 0, 0]),
+        4,
+        false,
+      );
+      mesh.thinInstanceCount = 1;
+      this.residency.track(mesh, [mesh]);
+      if (this.radial) applyRadialFog(mesh, this.radial, 0);
+      if (mesh.material && !shadowOnly) {
+        const finish = trace?.begin('compileMs');
+        try {
+          await abortablePreparation(
+            mesh.material.forceCompilationAsync(mesh, { useInstances: true }),
+            signal,
+            () => {},
+          );
+        } finally {
+          finish?.();
         }
-        if (this.shadows instanceof StaticShadowGenerator)
-          await this.shadows.warmCaster(mesh, true, signal, trace);
-      } finally {
-        signal.removeEventListener('abort', abort);
-        abort();
       }
+      if (this.shadows instanceof StaticShadowGenerator)
+        await this.shadows.warmCaster(mesh, true, signal, trace);
+    } finally {
+      signal.removeEventListener('abort', abort);
+      abort();
     }
   }
   clearShadowPins(): void {

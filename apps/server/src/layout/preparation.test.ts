@@ -180,3 +180,52 @@ describe('background layout publisher', () => {
     await expect(worker.prepare(snapshot, 'late', 'epoch')).rejects.toThrow('unavailable');
   }, 15_000);
 });
+
+describe('startup publication', () => {
+  it('keeps release files on disk while storing the same authored and edited layouts', async () => {
+    const { worldDirectory, release, snapshot } = await fixture();
+    const placed = placedStaticInstance({
+      operationId: '12345678-1234-4567-8123-123456789abc',
+      worldEpoch: 'epoch',
+      assetReleaseVersion: snapshot.assetReleaseVersion,
+      expectedLayoutRevision: 1,
+      placementCatalogVersion: 'a'.repeat(64),
+      assetId: STATIC_PLACEMENT_ASSET_ID,
+      position: { x: 10, z: 10 },
+      yawStep: 0,
+    });
+    for (const instances of [snapshot.instances, [...snapshot.instances, placed]]) {
+      const candidate = { ...snapshot, instances };
+      const full = await createLayoutPublication(release, candidate);
+      const start = await createLayoutPublication(release, candidate, 'startup');
+      expect(start.world).toEqual(full.world);
+      expect(start.hash).toBe(full.hash);
+      const { manifest, payloads } = start.publication;
+      expect(manifest).toEqual(full.publication.manifest);
+      const changed = Object.keys(manifest.files).filter(
+        (path) => manifest.files[path] !== release.manifest.files[path],
+      );
+      expect([...payloads.keys()].sort()).toEqual(changed.sort());
+      expect(changed.length > 0).toBe(instances !== snapshot.instances);
+      const expected = partitionPublication(full.publication);
+      const first = await storeLayoutPublication(worldDirectory, start.publication);
+      expect(first.assembled.rootSha).toBe(expected.root.sha);
+      await assertStoredPartition(first.store, expected, full.publication);
+      const again = await storeLayoutPublication(worldDirectory, start.publication);
+      expect(again.startup.writtenObjects).toBe(0);
+    }
+  });
+
+  it('rejects a changed release file before filling an empty store', async () => {
+    const { worldDirectory, release, snapshot } = await fixture();
+    const { publication } = await createLayoutPublication(release, snapshot, 'startup');
+    const [asset] = Object.values(release.manifest.assets);
+    await writeFile(join(worldDirectory, asset.partsFile), '{}');
+    await expect(storeLayoutPublication(worldDirectory, publication)).rejects.toThrow(
+      'World resource changed during preparation',
+    );
+    await expect(createLayoutPublication(release, snapshot, 'startup')).rejects.toThrow(
+      'World resource changed during preparation',
+    );
+  });
+});

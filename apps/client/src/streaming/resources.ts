@@ -21,7 +21,12 @@ type Consumer = {
   observation?: PreparationObservation;
   finishPhase?: () => void;
 };
+// Leave time for an area failure to reach the server before its preparation deadline.
+const RETRY_DELAYS = [500, 1000, 2000, 4000];
 type Job = {
+  pauses: number;
+  timer?: ReturnType<typeof setTimeout>;
+  unreachable?: boolean;
   path: string;
   priority: number;
   controller: AbortController;
@@ -126,6 +131,10 @@ export class VerifiedResources {
   private peakRunning = 0;
   private disposed = false;
   private downloads = 0;
+  private unavailable = false;
+  get needsRetry(): boolean {
+    return this.unavailable;
+  }
   private retries = 0;
   private cacheHits = 0;
   private responseBodyBytes = 0;
@@ -177,6 +186,7 @@ export class VerifiedResources {
         controller: new AbortController(),
         consumers: new Set(),
         enqueuedAt: performance.now(),
+        pauses: 0,
         phase: 'httpWaitMs',
       };
       this.jobs.set(path, job);
@@ -189,6 +199,7 @@ export class VerifiedResources {
         consumer.detach();
         reject(aborted());
         if (!selected.consumers.size) {
+          clearTimeout(selected.timer);
           selected.controller.abort();
           if (this.jobs.get(path) === selected) this.jobs.delete(path);
         }
@@ -293,6 +304,7 @@ export class VerifiedResources {
         const job = this.jobs.get(path);
         if (!job) continue;
         this.jobs.delete(path);
+        clearTimeout(job.timer);
         job.controller.abort();
         for (const consumer of job.consumers) {
           consumer.detach();
@@ -308,7 +320,7 @@ export class VerifiedResources {
   private pump() {
     while (!this.disposed && this.running < 4) {
       const job = [...this.jobs.values()]
-        .filter((item) => item.startedAt === undefined)
+        .filter((item) => item.startedAt === undefined && item.timer === undefined)
         .sort((a, b) => a.priority - b.priority)[0];
       if (!job) break;
       job.startedAt = performance.now();
@@ -327,6 +339,20 @@ export class VerifiedResources {
             }
           },
           (error: unknown) => {
+            if (job.unreachable && !job.controller.signal.aborted && !this.disposed) {
+              if (job.pauses < RETRY_DELAYS.length) {
+                // Release the HTTP slot during backoff and spread simultaneous reconnects.
+                job.startedAt = undefined;
+                this.setPhase(job, 'httpWaitMs');
+                const delay = RETRY_DELAYS[job.pauses++] * (0.75 + Math.random() / 2);
+                job.timer = setTimeout(() => {
+                  job.timer = undefined;
+                  this.pump();
+                }, delay);
+                return;
+              }
+              this.unavailable = true;
+            }
             if (this.jobs.get(job.path) === job) this.jobs.delete(job.path);
             for (const consumer of job.consumers) {
               consumer.detach();
@@ -335,12 +361,22 @@ export class VerifiedResources {
           },
         )
         .finally(() => {
-          job.consumers.clear();
-          if (this.jobs.get(job.path) === job) this.jobs.delete(job.path);
+          if (this.jobs.get(job.path) !== job) job.consumers.clear();
           this.running--;
           this.pump();
         });
     }
+  }
+  /** A successful discovery or a manual retry wakes pending reads immediately. */
+  retry(): void {
+    this.unavailable = false;
+    for (const job of this.jobs.values()) {
+      if (job.timer === undefined) continue;
+      clearTimeout(job.timer);
+      job.timer = undefined;
+      job.pauses = 0;
+    }
+    this.pump();
   }
   private setPhase(job: Job, phase?: HttpPhase) {
     job.phase = phase;
@@ -352,6 +388,7 @@ export class VerifiedResources {
   private async download(job: Job): Promise<Uint8Array> {
     for (let attempt = 0; attempt < 2; attempt++) {
       if (job.controller.signal.aborted) throw aborted();
+      job.unreachable = false;
       this.downloads++;
       const sample = {
         path: job.path,
@@ -375,6 +412,7 @@ export class VerifiedResources {
         sample.bodyBytes = bytes.byteLength;
         this.responseBodyBytes += bytes.byteLength;
       } catch (error) {
+        job.unreachable = error instanceof TypeError || [502, 503, 504].includes(sample.status);
         sample.error = String(error);
         throw error;
       } finally {
@@ -450,6 +488,7 @@ export class VerifiedResources {
     if (this.disposed) return;
     this.disposed = true;
     for (const job of this.jobs.values()) {
+      clearTimeout(job.timer);
       job.controller.abort();
       for (const consumer of job.consumers) {
         consumer.detach();

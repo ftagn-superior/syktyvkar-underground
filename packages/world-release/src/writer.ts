@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, link, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { WorldManifest } from '@su/contracts';
-import { hash, type WorldPublication } from './publication.js';
+import { hash, publicationBytes, type WorldPublication } from './publication.js';
 
 async function drain<T>(entries: T[], concurrency: number, visit: (entry: T) => Promise<void>) {
   let index = 0;
@@ -53,8 +53,8 @@ export async function writeStagedPublication(
     linkMs: 0,
   };
   await drain(written, concurrency, async (p) => {
-    const bytes = payloads.get(p);
-    if (!bytes || hash(bytes) !== manifest.files[p])
+    const bytes = publicationBytes(publication, p);
+    if (hash(bytes) !== manifest.files[p])
       throw new Error('Publication payload hash mismatch: ' + p);
     await writeFile(resolve(directory, p), bytes, { flag: 'wx' });
     stats.writtenFiles++;
@@ -65,7 +65,7 @@ export async function writeStagedPublication(
     await drain(reused, concurrency, async (p) => {
       const source = resolve(base.directory, p),
         dest = resolve(directory, p);
-      const bytes = payloads.get(p)!.byteLength;
+      const bytes = publication.stored?.get(p)?.byteLength ?? payloads.get(p)!.byteLength;
       try {
         await linkFile(source, dest);
         stats.linkedFiles++;
@@ -120,7 +120,9 @@ export async function writeWorldPublication(
     }
   };
   await mkdir(directory, { recursive: true });
-  await drain([...publication.payloads], concurrency, async ([p, bytes]) => {
+  const paths = [...publication.payloads.keys(), ...(publication.stored?.keys() ?? [])];
+  await drain(paths, concurrency, async (p) => {
+    const bytes = publicationBytes(publication, p);
     const file = resolve(directory, p);
     await mkdir(dirname(file), { recursive: true });
     await replace(file, bytes);

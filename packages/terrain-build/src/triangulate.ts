@@ -59,6 +59,106 @@ function insideTriangle(p: Point2, a: Point2, b: Point2, c: Point2): boolean {
   );
 }
 
+/**
+ * В точке касания несколько вершин с разными соседями. Выбираем ту, из которой
+ * разрез идёт внутрь области, слева по ходу обхода. У вогнутого угла для этого
+ * достаточно оказаться слева хотя бы от одной из двух сторон.
+ */
+function bridgeEnd(list: number[], at: number, target: Point2, points: Point2[]): number {
+  const b = points[list[at]];
+  const inside = (i: number) => {
+    const a = points[list[(i - 1 + list.length) % list.length]],
+      c = points[list[(i + 1) % list.length]];
+    const before = cross(a, b, target) > 0,
+      after = cross(b, c, target) > 0;
+    return cross(a, b, c) > 0 ? before && after : before || after;
+  };
+  if (inside(at)) return at;
+  const other = list.findIndex((id, i) => i !== at && distance(points[id], b) === 0 && inside(i));
+  return other < 0 ? at : other;
+}
+
+/**
+ * Общая вершина уже соединяет два контура. Дополнительный разрез может пересечь
+ * эту связь, поэтому сначала собираем все цепочки касаний, включая отверстия
+ * внутри одного внешнего контура. Близкие, но разные точки не склеиваем.
+ */
+function joinTouching(rings: number[][], points: Point2[]) {
+  const first = new Map<string, number>();
+  const owner = new Array<number>(points.length);
+  for (let i = 0; i < rings.length; i++) for (const id of rings[i]) owner[id] = i;
+  for (let id = 0; id < points.length; id++) {
+    const key = points[id].join(',');
+    const other = first.get(key);
+    if (other === undefined) {
+      first.set(key, id);
+      continue;
+    }
+    if (owner[id] === owner[other]) {
+      // Второе касание замыкает обход. По разные стороны остаются две границы.
+      const path = rings[owner[id]];
+      const i = path.indexOf(id),
+        j = path.indexOf(other);
+      const part = path.splice(Math.min(i, j), Math.abs(i - j));
+      for (const vertex of part) owner[vertex] = rings.length;
+      rings.push(part);
+      continue;
+    }
+    // Первым оставляем внешний контур, если он участвует в соединении.
+    const [a, b] = owner[id] < owner[other] ? [id, other] : [other, id];
+    const parent = owner[a],
+      child = owner[b];
+    const path = rings[parent],
+      ring = rings[child];
+    const at = path.indexOf(a);
+    const start = ring.indexOf(b);
+    const end = bridgeEnd(path, at, points[ring[(start + 1) % ring.length]], points);
+    rings[parent] = [
+      ...path.slice(0, end + 1),
+      ...ring.slice(start + 1),
+      ...ring.slice(0, start + 1),
+      ...path.slice(end + 1),
+    ];
+    for (const vertex of ring) owner[vertex] = parent;
+    rings[child] = [];
+  }
+
+  // Кольцо отверстий оставляет внутри остров. Каждое оставшееся отверстие
+  // соединяем с наименьшим охватывающим его контуром.
+  const borders = rings
+    .filter((path) => path.length)
+    .map((path) => ({
+      path,
+      area: signedArea(path.map((id) => points[id])),
+      right: path.reduce((x, id) => Math.max(x, points[id][0]), -Infinity),
+    }));
+  const regions = borders.filter((r) => r.area > 0).sort((a, b) => a.area - b.area);
+  // После разделения меняются крайние точки. Разрезы по лучу делаем справа налево.
+  const holes = borders.filter((r) => r.area < 0).sort((a, b) => b.right - a.right);
+  for (const { path, area } of holes) {
+    // С островом у отверстия может быть общая вершина, но остров меньше отверстия.
+    const region =
+      regions.length === 1
+        ? regions[0]
+        : regions.find((r) => r.area > -area && contains(r.path, points[path[0]], points));
+    if (!region) throw new Error('Hole is outside its polygon');
+    region.path = bridgeHole(region.path, path, points);
+  }
+  return regions.map((r) => r.path);
+}
+
+function contains(path: number[], point: Point2, points: Point2[]): boolean {
+  let inside = false;
+  for (let i = 0; i < path.length; i++) {
+    const a = points[path[i]],
+      b = points[path[(i + 1) % path.length]];
+    if (a[1] > point[1] === b[1] > point[1]) continue;
+    const x = a[0] + ((point[1] - a[1]) * (b[0] - a[0])) / (b[1] - a[1]);
+    if (x > point[0]) inside = !inside;
+  }
+  return inside;
+}
+
 /** Соединяет отверстие с внешним контуром разрезом нулевой ширины (метод Эберли). */
 function bridgeHole(list: number[], hole: number[], points: Point2[]): number[] {
   let start = 0;
@@ -87,7 +187,10 @@ function bridgeHole(list: number[], hole: number[], points: Point2[]): number[] 
   const [a, b, c] = cross(m, intersection, p) >= 0 ? [m, intersection, p] : [m, p, intersection];
   for (let i = 0; i < list.length; i++) {
     const v = points[list[i]];
-    if (i === candidate || !insideTriangle(v, a, b, c) || distance(v, m) === 0) continue;
+    // При попадании луча в вершину треугольник может выродиться в прямую.
+    // Точка позади начала луча в любом случае не принадлежит отрезку разреза.
+    if (i === candidate || v[0] < m[0] || !insideTriangle(v, a, b, c) || distance(v, m) === 0)
+      continue;
     const angle = Math.abs(Math.atan2(v[1] - m[1], v[0] - m[0]));
     const length = distance(v, m);
     if (angle < bestAngle || (angle === bestAngle && length < bestDistance)) {
@@ -96,6 +199,8 @@ function bridgeHole(list: number[], hole: number[], points: Point2[]): number[] 
       bestDistance = length;
     }
   }
+  best = bridgeEnd(list, best, m, points);
+  start = bridgeEnd(hole, start, points[list[best]], points);
   return [
     ...list.slice(0, best + 1),
     ...hole.slice(start),
@@ -127,7 +232,7 @@ export function triangulate(
     return { points: [], triangles: [], coverage: 1 };
   if (signedArea(outer) < 0) outer.reverse();
   const points: Point2[] = [...outer];
-  let list = outer.map((_, index) => index);
+  const list = outer.map((_, index) => index);
   let expected = signedArea(outer);
   const holes = holeRings
     .map((ring) => cleanRing(ring, cleanTolerance))
@@ -138,14 +243,18 @@ export function triangulate(
       const offset = points.length;
       points.push(...ring);
       return ring.map((_, index) => offset + index);
-    })
-    .sort(
-      (a, b) => Math.max(...b.map((i) => points[i][0])) - Math.max(...a.map((i) => points[i][0])),
-    );
-  for (const hole of holes) list = bridgeHole(list, hole, points);
-
+    });
+  const regions = holes.length ? joinTouching([list, ...holes], points) : [list];
   const triangles: number[] = [];
-  const remaining = [...list];
+  for (const region of regions) clipEars(region, points, triangles);
+
+  let area = 0;
+  for (let i = 0; i < triangles.length; i += 3)
+    area += cross(points[triangles[i]], points[triangles[i + 1]], points[triangles[i + 2]]) / 2;
+  return { points, triangles, coverage: expected > 0 ? area / expected : 1 };
+}
+
+function clipEars(remaining: number[], points: Point2[], triangles: number[]) {
   const corner = (i: number) => {
     const n = remaining.length;
     return [remaining[(i - 1 + n) % n], remaining[i], remaining[(i + 1) % n]] as const;
@@ -197,10 +306,6 @@ export function triangulate(
     sinceClip = 0;
   }
   if (remaining.length === 3 && turnAt(1) > 0) triangles.push(...remaining);
-  let area = 0;
-  for (let i = 0; i < triangles.length; i += 3)
-    area += cross(points[triangles[i]], points[triangles[i + 1]], points[triangles[i + 2]]) / 2;
-  return { points, triangles, coverage: expected > 0 ? area / expected : 1 };
 }
 
 /** Отсечение многоугольника выпуклой прямоугольной областью (Сазерленд — Ходжмен). */

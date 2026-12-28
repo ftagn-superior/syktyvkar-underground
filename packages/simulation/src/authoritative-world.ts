@@ -53,9 +53,12 @@ export class AuthoritativeWorld {
   removePlayer(id: string) {
     this.world.removeCharacter(id);
   }
-  setInput(id: string, input: MoveInput) {
+  setInput(id: string, input: MoveInput, late?: MoveInput) {
     const character = this.world.characters.get(id);
-    if (character) character.input = input;
+    if (character) {
+      character.input = input;
+      character.lateInput = late;
+    }
   }
   step(dt = 1 / this.world.definition.simulation.tickRate) {
     this.world.advance(dt);

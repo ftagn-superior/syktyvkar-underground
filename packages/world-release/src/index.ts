@@ -6,6 +6,7 @@ export {
   WorldPublicationContentLimitError,
   type WorldPublication,
   type WorldPublicationOptions,
+  type PublicationSource,
   type PublicationStage,
   type CompiledWorldAsset,
 } from './publication.js';

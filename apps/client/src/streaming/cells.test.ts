@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
   cellsIntersectingBounds,
+  loadCellPhysics,
   canonicalJson,
   changedWorldPublicationCells,
   worldManifestIdentity,
@@ -13,6 +14,7 @@ import {
   type BuildingInstance,
   type StaticEntityDefinition,
 } from '@su/contracts';
+import * as topology from '../../../../packages/contracts/src/mesh-volume.js';
 import { buildWorld } from '../../../../tools/world-build/src/index.js';
 import { cityLodFixture } from '../../../../tests/fixtures/city-lod.js';
 import { CellStreamer, cellNeighborhood, circularCells, type CellGraphics } from './cells';
@@ -334,6 +336,64 @@ async function generatedSupportPublication(
 }
 
 describe('live publication ownership', () => {
+  it('uses the published mesh proof on initial load and on a live change', async () => {
+    const proof = vi.spyOn(topology, 'validateClosedMeshTopology');
+    const v = fixture();
+    try {
+      v.stream.setArea({ x: 0, y: 0, z: 0 });
+      await until(v.stream, () => v.stream.backgroundReady);
+      const built = manifest.cells.find((entry) =>
+        entry.assetIds.some((id) => v.reads.includes(manifest.assets[id].collisionFile)),
+      )!;
+      expect(built).toBeDefined();
+      expect(proof).not.toHaveBeenCalled();
+      const moved = await livePublication(manifest, new Map(), (cell) => {
+        for (const item of cell.buildings) item.position.y += 0.01;
+      });
+      const applied = v.stream.transition(moved.manifest, liveResources(moved, v.cache, []));
+      await until(v.stream, () => !v.stream.transitioning && v.stream.backgroundReady);
+      await applied;
+      expect(v.physics.size).toBeGreaterThan(0);
+      expect(proof).not.toHaveBeenCalled();
+      // The same mesh must still be checked in full by default.
+      await loadCellPhysics(manifest, built.cellId, (path) => readFile(join(directory, path)));
+      expect(proof).toHaveBeenCalled();
+    } finally {
+      proof.mockRestore();
+      v.stream.dispose();
+    }
+  });
+
+  it('rejects a swapped collider before using its published mesh proof', async () => {
+    const cell = manifest.cells.find((entry) => entry.assetIds.length)!;
+    const wanted = manifest.assets[cell.assetIds[0]].collisionFile;
+    const other = Object.values(manifest.assets).find((asset) => asset.collisionFile !== wanted)!;
+    let swapped = true;
+    const resources = new VerifiedResources(manifest, '/', {
+      fetch: async (url) => {
+        const path = String(url).slice(1);
+        return new Response(
+          await readFile(join(directory, swapped && path === wanted ? other.collisionFile : path)),
+        );
+      },
+    });
+    const load = () =>
+      loadCellPhysics(
+        manifest,
+        cell.cellId,
+        (path) => resources.read(path),
+        undefined,
+        'published',
+      );
+    try {
+      await expect(load()).rejects.toThrow('SHA-256 mismatch');
+      swapped = false;
+      expect(Object.keys((await load()).buildingAssets)).toContain(cell.assetIds[0]);
+    } finally {
+      resources.dispose();
+    }
+  });
+
   it('drops changed detail-only graphics in the release grace without preparing an offscreen replacement', async () => {
     const v = fixture();
     let visible = true;
@@ -1179,6 +1239,35 @@ describe('segmented world ownership', () => {
       v.stream.dispose();
     }
   });
+  it('hurries every model until the player can move, then only those of the critical cells', async () => {
+    const v = fixture();
+    const prepare = v.graphics.prepareCellAssets;
+    const urgent = new Map<string, () => boolean>();
+    v.graphics.prepareCellAssets = async (m, ids, read, signal, trace, hurry) => {
+      const cell = m.cells.find(({ assetIds }) => assetIds === ids)!;
+      urgent.set(cell.cellId, hurry!);
+      return prepare(m, ids, read, signal, trace);
+    };
+    try {
+      v.stream.setArea({ x: 0, y: 0, z: 0 });
+      v.stream.setVisualArea({ x: 0, y: 0, z: 0 }, 3000);
+      let asked = 0;
+      await until(v.stream, () => {
+        if (v.stream.criticalReady) return true;
+        for (const hurry of urgent.values()) expect(hurry()).toBe(true);
+        asked += urgent.size;
+        return false;
+      });
+      expect(asked).toBeGreaterThan(0);
+      await until(v.stream, () => v.stream.backgroundReady);
+      const required = new Set(v.stream.diagnostics().required);
+      const hurried = [...urgent].filter(([, hurry]) => hurry()).map(([id]) => id);
+      expect(new Set(hurried)).toEqual(required);
+      expect(urgent.size).toBeGreaterThan(required.size);
+    } finally {
+      v.stream.dispose();
+    }
+  });
   it('critical preparation succeeds despite a stalled distant model and ready circle hides its holes', async () => {
     const v = fixture();
     let release!: () => void;
@@ -1318,6 +1407,56 @@ describe('segmented world ownership', () => {
       failed.stream.dispose();
     }
     expect(failed.physics.size).toBe(0);
+  });
+  it('loads physics again when a respawn cancels it while the cell is still wanted', async () => {
+    const v = fixture(0, true);
+    const near = { x: 0, y: 0, z: 0 };
+    const far = { x: 900, y: 0, z: 0 };
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const prefetch = v.resources.prefetchPhysics.bind(v.resources);
+    let waiting = 0,
+      cancelled = 0;
+    v.resources.prefetchPhysics = async (id, signal, priority) => {
+      waiting++;
+      await gate;
+      if (signal?.aborted) {
+        cancelled++;
+        throw new DOMException('Resource request cancelled', 'AbortError');
+      }
+      return prefetch(id, signal, priority);
+    };
+    try {
+      v.stream.setVisualArea(near, 3000);
+      v.stream.setArea(near);
+      await until(v.stream, () => waiting > 0);
+      // The respawn plan drops the old place, then the server still reports the player there.
+      v.stream.setPreparationArea(far);
+      v.stream.setArea(near);
+      open();
+      await until(v.stream, () => v.stream.criticalReady || !!v.stream.problem);
+      expect(v.stream.criticalReady).toBe(true);
+      expect(cancelled).toBeGreaterThan(0);
+      expect(v.stream.problem).toBeUndefined();
+      expect(v.stream.backgroundProblem).toBeUndefined();
+    } finally {
+      v.stream.dispose();
+    }
+    expect(v.physics.size).toBe(0);
+  });
+  it('still reports a physics failure that nobody cancelled', async () => {
+    const v = fixture(0, true);
+    v.resources.prefetchPhysics = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    try {
+      v.stream.setArea({ x: 0, y: 0, z: 0 });
+      await until(v.stream, () => !!v.stream.problem);
+      expect(v.stream.problem).toMatch(/Failed to fetch/);
+      expect(v.stream.criticalReady).toBe(false);
+    } finally {
+      v.stream.dispose();
+    }
   });
   it('prepares a replacement area after a corrupt saved cell without reusing unverified bytes', async () => {
     const saved = { x: -950, y: 0.92, z: -950 };

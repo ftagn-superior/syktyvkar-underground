@@ -1,3 +1,4 @@
+import { FrameBudget, PREPARATION_FRAME_MS, type Step } from './frame-budget';
 import { abortablePreparation } from '../streaming/preparation';
 import type { PreparationTrace } from '../diagnostics/preparation-trace';
 import { Scene } from '@babylonjs/core/scene';
@@ -90,9 +91,16 @@ function semanticPart(node: Node): BuildingPart | undefined {
 
 /** One parsed template per content version; model data never comes from network entity state. */
 export class BuildingViews {
+  readonly preparation = new FrameBudget(PREPARATION_FRAME_MS);
   private readonly cache = new Map<
     string,
-    { users: number; controller: AbortController; promise: Promise<Asset>; value?: Asset }
+    {
+      users: number;
+      priorities: Set<() => boolean>;
+      controller: AbortController;
+      promise: Promise<Asset>;
+      value?: Asset;
+    }
   >();
   private readonly references = new Map<
     string,
@@ -185,6 +193,7 @@ export class BuildingViews {
     read: (path: string, requestSignal?: AbortSignal) => Promise<Uint8Array>,
     signal?: AbortSignal,
     trace?: PreparationTrace,
+    urgent: () => boolean = () => true,
   ): Promise<() => void> {
     if (this.disposed || signal?.aborted)
       throw new DOMException('Preparation cancelled', 'AbortError');
@@ -211,13 +220,24 @@ export class BuildingViews {
           const shared = record && !record.value;
           if (!record) {
             const controller = new AbortController();
+            const priorities = new Set<() => boolean>();
+            const step = this.preparation.step(() => {
+              for (const needed of priorities) if (needed()) return true;
+              return false;
+            }, controller.signal);
             record = {
               users: 0,
+              priorities,
               controller,
               promise: Promise.resolve().then(() => {
                 if (controller.signal.aborted || this.disposed)
                   throw new DOMException('Preparation cancelled', 'AbortError');
-                return this.loadAsset(descriptor, (path) => read(path, controller.signal), trace);
+                return this.loadAsset(
+                  descriptor,
+                  (path) => read(path, controller.signal),
+                  step,
+                  trace,
+                );
               }),
             };
             this.cache.set(descriptor.version, record);
@@ -231,38 +251,39 @@ export class BuildingViews {
               }
               this.staging.add(asset);
               try {
-                if (asset.parts.renderMode === 'thin-instance')
-                  this.glbs.prepare(descriptor, asset.parts, asset.container!);
-                if (asset.parts.renderMode === 'thin-instance')
+                // Charge shader submission only. Waiting for the GPU does not occupy a frame.
+                if (asset.parts.renderMode === 'thin-instance') {
+                  await step(() => this.glbs.prepare(descriptor, asset.parts, asset.container!));
                   await this.glbs.prepareShaders(
                     descriptor.version,
                     entry.controller.signal,
                     false,
                     trace,
+                    step,
                   );
-                else if (asset.parts.tree)
-                  await abortablePreparation(
-                    this.trees.prepareRecipe(asset.parts.tree, asset, trace),
-                    entry.controller.signal,
-                    () => {},
-                  );
-                else
+                } else if (asset.parts.tree) {
+                  const recipe = asset.parts.tree;
+                  const { ready } = await step(() => ({
+                    ready: this.trees.prepareRecipe(recipe, asset, trace),
+                  }));
+                  await abortablePreparation(ready, entry.controller.signal, () => {});
+                } else
                   for (const mesh of asset.container?.meshes ?? [])
                     if (mesh instanceof Mesh && mesh.geometry) {
-                      mesh.receiveShadows = true;
-                      if (this.radial) applyRadialFog(mesh, this.radial, 0);
-                      if (mesh.material) {
+                      const { ready } = await step(() => {
+                        mesh.receiveShadows = true;
+                        if (this.radial) applyRadialFog(mesh, this.radial, 0);
+                        if (!mesh.material) return {};
                         const finish = trace?.begin('compileMs');
-                        try {
-                          await abortablePreparation(
+                        return {
+                          ready: abortablePreparation(
                             mesh.material.forceCompilationAsync(mesh),
                             entry.controller.signal,
                             () => {},
-                          );
-                        } finally {
-                          finish?.();
-                        }
-                      }
+                          ).finally(finish),
+                        };
+                      });
+                      await ready;
                     }
                 if (this.cache.get(descriptor.version) !== entry || this.disposed)
                   throw new DOMException('Preparation cancelled', 'AbortError');
@@ -286,7 +307,10 @@ export class BuildingViews {
           }
           const entry = record;
           entry.users++;
+          const needed = () => urgent();
+          entry.priorities.add(needed);
           releases.push(() => {
+            entry.priorities.delete(needed);
             if (--entry.users) return;
             entry.controller.abort();
             if (this.cache.get(descriptor.version) === entry) this.cache.delete(descriptor.version);
@@ -554,10 +578,13 @@ export class BuildingViews {
   private async loadAsset(
     descriptor: BuildingAssetManifest,
     readBytes: (path: string) => Promise<Uint8Array>,
+    step: Step,
     trace?: PreparationTrace,
   ): Promise<Asset> {
     const partsBytes = await readBytes(descriptor.partsFile);
-    const parts = validateBuildingParts(JSON.parse(new TextDecoder().decode(partsBytes)));
+    const parts = await step(() =>
+      validateBuildingParts(JSON.parse(new TextDecoder().decode(partsBytes))),
+    );
     if (parts.assetId !== descriptor.assetId) throw new Error('Building part asset mismatch');
     if (this.disposed) throw new Error('Building preparation was cancelled');
     if (parts.tree) {
@@ -569,6 +596,14 @@ export class BuildingViews {
     }
     if (!descriptor.modelFile) throw new Error('GLB asset is missing its model');
     const model = await readBytes(descriptor.modelFile);
+    return step(() => this.importModel(descriptor, parts, model, trace));
+  }
+  private async importModel(
+    descriptor: BuildingAssetManifest,
+    parts: BuildingParts,
+    model: Uint8Array,
+    trace?: PreparationTrace,
+  ): Promise<Asset> {
     this.lifecycle.modelImports++;
     const finish = trace?.begin('decodeMs');
     let container: AssetContainer;
@@ -873,6 +908,7 @@ export class BuildingViews {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.preparation.close();
     for (const id of this.lit.keys()) this.nightLights?.releaseSources(id);
     this.lit.clear();
     this.lifecycle.instancesRemoved +=

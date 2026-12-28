@@ -1,6 +1,6 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
-import { TmpVectors, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, TmpVectors, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
@@ -31,6 +31,11 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 const SHADOW_EXTENT = 90;
 const SUN_DISTANCE = 150;
 const SHADOW_MAP_SIZE = 2048;
+// При диапазоне глубины 300 м смещение на 0,0008 даёт вдоль луча 12 см.
+// Большее смещение отрывает тень низкой ступени от основания.
+const SHADOW_BIAS = 0.0008;
+// При меньшем смещении по нормали на стенах под скользящим светом видны полосы.
+const SHADOW_NORMAL_BIAS = 0.08;
 const PIPELINE_HDR = true;
 export const SHADOW_INVALIDATION_REASONS = [
   'casters',
@@ -78,13 +83,59 @@ const HIGHLIGHTS_HUE = 35;
  */
 const VIGNETTE_STEP = 0.05;
 
+const SNAP_FRACTION = 128 / SHADOW_MAP_SIZE;
+const FACADE_HEIGHT = 30;
+const GROUND_BELOW_TARGET = 2;
+
+function shadowFootprint(width: number, sine: number) {
+  // Project the whole ground diagonal, then extend only the upper edge for roofs.
+  // Leave half a snap at either end so rounding the centre cannot cut into this interval.
+  const vertical = Math.sqrt(Math.max(0, 1 - sine * sine));
+  const below = GROUND_BELOW_TARGET * vertical;
+  const above = FACADE_HEIGHT * vertical;
+  const height = Math.min(width, (width * Math.SQRT2 * sine + below + above) / (1 - SNAP_FRACTION));
+  return {
+    width,
+    sine,
+    height,
+    offset: height < width ? (above - below) / 2 : 0,
+    horizontalSnap: width * SNAP_FRACTION,
+    verticalSnap: height * SNAP_FRACTION,
+  };
+}
+
 /** Both game cameras sample the same composed map, with one fixed light-space projection. */
 class WorldSun extends DirectionalLight {
+  private footprintCache?: ReturnType<typeof shadowFootprint>;
+
   constructor(
     scene: Scene,
     private readonly shadowCamera: Camera,
   ) {
     super('sun', new Vector3(0, -1, 0), scene);
+    // Keep the fixed width for caster ranges. Both maps use the same height, even on rollback.
+    this.customProjectionMatrixBuilder = (_view, _casters, matrix) => {
+      const engine = scene.getEngine();
+      const reverse = engine.useReverseDepthBuffer;
+      Matrix.OrthoLHToRef(
+        this.shadowFrustumSize,
+        this.footprint.height,
+        reverse ? this.shadowMaxZ : this.shadowMinZ,
+        reverse ? this.shadowMinZ : this.shadowMaxZ,
+        matrix,
+        engine.isNDCHalfZRange,
+      );
+    };
+  }
+
+  // The day cycle supplies a unit direction. Restoring a held map also restores both keys.
+  get footprint() {
+    const width = this.shadowFrustumSize;
+    const sine = -this.direction.y;
+    if (this.footprintCache?.width !== width || this.footprintCache.sine !== sine) {
+      this.footprintCache = shadowFootprint(width, sine);
+    }
+    return this.footprintCache;
   }
 
   override getShadowGenerator(camera: Camera | null = null) {
@@ -153,6 +204,17 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
   cache(before: () => void, after: () => void): void {
     const map = this.getShadowMap()!;
     map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    // Keep ownership in Babylon's list. Only prepare and draw meshes inside this projection.
+    const drawn: AbstractMesh[] = [];
+    map.getCustomRenderList = (_layer, casters, length) => {
+      if (!casters) return null;
+      drawn.length = 0;
+      for (let i = 0; i < length; i++) {
+        const mesh = casters[i] as AbstractMesh;
+        if (this.covers(mesh, false)) drawn.push(mesh);
+      }
+      return drawn;
+    };
     map.onBeforeBindObservable.add(() => {
       this.pending = false;
       before();
@@ -349,12 +411,13 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
   /**
    * Whether a caster can appear in the map at its current projection. Streaming registers
    * far buildings long before the camera reaches them; those must not cost a redraw.
-   * The test is conservative: bounding spheres against the map's square footprint.
+   * The test is conservative: bounding spheres against the map's rectangular footprint.
    */
   private covers(mesh: AbstractMesh, includeDescendants: boolean): boolean {
     const light = this.getLight() as DirectionalLight;
     const half = light.shadowFrustumSize / 2;
     if (!(half > 0)) return true;
+    const halfHeight = light instanceof WorldSun ? light.footprint.height / 2 : half;
     const forward = TmpVectors.Vector3[0].copyFrom(light.direction).normalize();
     const right = Vector3.CrossToRef(Vector3.UpReadOnly, forward, TmpVectors.Vector3[1]);
     right.normalize();
@@ -363,9 +426,9 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
     const inside = (candidate: AbstractMesh) => {
       const sphere = candidate.getBoundingInfo().boundingSphere;
       sphere.centerWorld.subtractToRef(light.position, offset);
-      const reach = half + sphere.radiusWorld;
       return (
-        Math.abs(Vector3.Dot(offset, right)) <= reach && Math.abs(Vector3.Dot(offset, up)) <= reach
+        Math.abs(Vector3.Dot(offset, right)) <= half + sphere.radiusWorld &&
+        Math.abs(Vector3.Dot(offset, up)) <= halfHeight + sphere.radiusWorld
       );
     };
     return inside(mesh) || (includeDescendants && mesh.getChildMeshes().some(inside));
@@ -386,7 +449,7 @@ export class WorldLighting {
   /** Immovable casters: buildings, trees, primitives. Cached between invalidations. */
   readonly staticShadow: StaticShadowGenerator;
   private readonly fill: HemisphericLight;
-  private readonly sun: DirectionalLight;
+  private readonly sun: WorldSun;
   private pipeline?: DefaultRenderingPipeline;
   private readonly heldDepth?: RenderTargetTexture;
   private heldProjection?: ShadowProjection;
@@ -453,8 +516,8 @@ export class WorldLighting {
       // PCF даёт чёткий край у основания и мягкий на расстоянии, в отличие от размытой ESM.
       shadow.usePercentageCloserFiltering = true;
       shadow.filteringQuality = ShadowGenerator.QUALITY_HIGH;
-      shadow.bias = 0.0012;
-      shadow.normalBias = 0.08;
+      shadow.bias = SHADOW_BIAS;
+      shadow.normalBias = SHADOW_NORMAL_BIAS;
       shadow.setDarkness(0.22);
     }
     const engine = scene.getEngine();
@@ -701,24 +764,24 @@ export class WorldLighting {
       this.sun.shadowMaxZ = SUN_DISTANCE * 2 * (desired / SHADOW_EXTENT);
       for (const shadow of [this.staticShadow, this.shadow]) {
         // Depth range and texel size grow together: normalized depth bias stays constant.
-        shadow.bias = 0.0012;
-        shadow.normalBias = 0.08 * (desired / SHADOW_EXTENT);
+        shadow.bias = SHADOW_BIAS;
+        shadow.normalBias = SHADOW_NORMAL_BIAS * (desired / SHADOW_EXTENT);
         shadow.resetProjection();
       }
       this.staticShadow.invalidate('resize');
     }
-    const extent = this.sun.shadowFrustumSize;
-    const shadowSnap = (extent / SHADOW_MAP_SIZE) * 128;
+    const { width: extent, horizontalSnap, verticalSnap, offset } = this.sun.footprint;
     const forward = this.forward.copyFrom(this.sun.direction).normalize();
     // Те же оси, что у видовой матрицы направленного света Babylon.
     Vector3.CrossToRef(Vector3.UpReadOnly, forward, this.right);
     this.right.normalize();
     Vector3.CrossToRef(forward, this.right, this.up);
-    const snap = (axis: Vector3) => Math.round(Vector3.Dot(target, axis) / shadowSnap) * shadowSnap;
+    const snap = (axis: Vector3, step = horizontalSnap, shift = 0) =>
+      Math.round((Vector3.Dot(target, axis) + shift) / step) * step;
     const position = this.position
       .copyFrom(this.right)
       .scaleInPlace(snap(this.right))
-      .addInPlace(this.scratch.copyFrom(this.up).scaleInPlace(snap(this.up)))
+      .addInPlace(this.scratch.copyFrom(this.up).scaleInPlace(snap(this.up, verticalSnap, offset)))
       .addInPlace(
         this.scratch
           .copyFrom(forward)

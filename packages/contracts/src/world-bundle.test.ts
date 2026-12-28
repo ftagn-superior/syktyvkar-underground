@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import {
+  loadCellPhysics,
   loadWorldBundle,
   findManifestCell,
   trustWorldManifest,
@@ -239,6 +240,32 @@ describe('world bundle validation', () => {
       validateWorldCell({ ...cell, buildings: [{ ...instance, entityId: '1' }] }).buildings[0]
         .entityId,
     ).toBe('1');
+  });
+
+  it('skips only the topology proof for published cell physics', async () => {
+    const load = (edit: (mesh: { vertices: number[]; indices: number[] }) => void) => {
+      const changed = structuredClone(asset);
+      if (changed.colliders[0].kind !== 'mesh') throw new Error('mesh fixture required');
+      edit(changed.colliders[0]);
+      const bytes = new TextEncoder().encode(JSON.stringify(changed));
+      return loadCellPhysics(
+        manifest,
+        cell.cellId,
+        async () => bytes,
+        validateWorldCell(cell),
+        'published',
+      );
+    };
+    await expect(load(({ indices }) => indices.splice(0, 3))).resolves.toHaveProperty(
+      'buildingAssets',
+    );
+    await expect(load(({ indices }) => (indices[0] = 99))).rejects.toThrow('mesh index range');
+    await expect(load(({ indices }) => indices.pop())).rejects.toThrow('mesh triangles');
+    await expect(load(({ vertices }) => (vertices[0] = NaN))).rejects.toThrow(
+      'finite mesh vertices',
+    );
+    await expect(load(({ vertices }) => vertices.pop())).rejects.toThrow('mesh vertices');
+    await expect(load(({ vertices }) => (vertices[3] = 2))).rejects.toThrow('outside asset bounds');
   });
 
   it('validates parsed physics assets before consuming their bounds or constructing a world', async () => {

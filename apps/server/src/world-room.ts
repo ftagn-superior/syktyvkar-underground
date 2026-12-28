@@ -85,6 +85,7 @@ import {
   type ChatCommand,
 } from './chat-commands.js';
 import { ActionLedger, rememberResult } from './gameplay/action-ledger.js';
+import { InputCatchUp } from './gameplay/input-catch-up.js';
 import { WorldClock } from './gameplay/world-clock.js';
 import { WorldWeatherControl } from './gameplay/world-weather.js';
 import { PlayerActivities, cancelAnimation } from './gameplay/player-activities.js';
@@ -321,7 +322,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     this.onMessage('requestChat', (client, request: unknown) => this.chat(client, request));
     this.onMessage('requestCommands', (client) => this.sendCommandCatalog(client));
     this.onMessage('resync', (client) => {
-      this.inputs.get(client.sessionId).clear();
+      this.clearInput(client.sessionId);
       const session = this.sessions.get(client.sessionId);
       if (session) this.world.setInput(session.entityId, NEUTRAL_INPUT);
       client.send('resync', { serverTick: this.state.serverTick });
@@ -398,6 +399,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       entityId: `player-${randomUUID()}`,
       connected: true,
       actions: new ActionLedger(),
+      catchUp: new InputCatchUp(),
       activities: new PlayerActivities(),
       auth,
       name: auth?.profile.displayName ?? `Гость ${ordinal}`,
@@ -545,7 +547,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     if (request.reason === 'spawn') session.initialSpawn.position = { ...plan.message.position };
     session.plan = plan;
     this.voice.prepareArea(client.sessionId);
-    this.inputs.get(client.sessionId).clear();
+    this.clearInput(client.sessionId);
     this.world.setInput(session.entityId, NEUTRAL_INPUT);
     client.send('prepareArea', plan.message);
   }
@@ -700,7 +702,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       session.initialSpawn.stage = 'spawned';
     }
     this.capturePosition(session);
-    this.inputs.get(client.sessionId).clear();
+    this.clearInput(client.sessionId);
     this.interest.refresh(client.sessionId);
     this.completePlan(client, session, true);
   }
@@ -777,6 +779,11 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     void client.leave(CloseCode.CONSENTED, code);
   }
 
+  private clearInput(id: string): void {
+    this.inputs.get(id).clear();
+    this.sessions.get(id)?.catchUp.reset();
+  }
+
   private runTick(ctx: StepContext): void {
     if (this.stopping) return;
     try {
@@ -825,7 +832,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         );
     }
     if (this.items.paused) {
-      for (const id of this.sessions.keys()) this.inputs.get(id).clear();
+      for (const id of this.sessions.keys()) this.clearInput(id);
       return;
     }
     const start = performance.now();
@@ -846,7 +853,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
           deadline: this.layoutTransition.deadline,
         });
       if (session.plan) {
-        this.inputs.get(sessionId).clear();
+        this.clearInput(sessionId);
         this.world.setInput(session.entityId, NEUTRAL_INPUT);
         if (client && session.connected && session.plan.readyAt !== undefined)
           this.tryCompletePlan(client, session);
@@ -854,22 +861,26 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
       }
       if (!this.state.players.has(sessionId)) continue;
       const input = this.inputs.get(sessionId);
-      // More than 250ms of pending movement is stale. Clearing acknowledges
-      // discarded commands through Colyseus and forces a clean client restore.
-      if (input.size >= Math.min(MAX_INPUT_QUEUE, TICK_RATE / 4)) {
-        input.clear();
+      const catchingUp = session.connected && session.catchUp.step(input.size);
+      // A stale burst without matching missed ticks still requires a clean restore.
+      if (!catchingUp && input.size >= Math.min(MAX_INPUT_QUEUE, TICK_RATE / 4)) {
+        this.clearInput(sessionId);
         this.resyncs++;
         client?.send('resync', { serverTick: this.state.serverTick });
       }
+      const earlier = catchingUp ? input.next() : undefined;
+      const late = earlier && readMoveInput(earlier);
       const command = session.connected ? input.next() : undefined;
       session.lastInput = command ? readMoveInput(command) : { ...NEUTRAL_INPUT };
       if (
         player &&
         isGroundAnimation(findAnimation(player.animationId)) &&
-        (session.lastInput.moveX !== 0 || session.lastInput.moveZ !== 0)
+        (session.lastInput.moveX !== 0 ||
+          session.lastInput.moveZ !== 0 ||
+          (late && (late.moveX !== 0 || late.moveZ !== 0)))
       )
         cancelAnimation(player, this.state.serverTick);
-      this.world.setInput(session.entityId, session.lastInput);
+      this.world.setInput(session.entityId, session.lastInput, late);
     }
     const physicsStart = performance.now();
     this.world.step(ctx.dt);
@@ -1427,7 +1438,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     this.interest.drop(client.sessionId);
     this.completePlan(undefined, session, false, 'WORLD_NOT_READY');
     this.world.setInput(session.entityId, NEUTRAL_INPUT);
-    this.inputs.get(client.sessionId).clear();
+    this.clearInput(client.sessionId);
     const player = this.state.players.get(client.sessionId);
     if (player) {
       player.connected = false;
@@ -1495,7 +1506,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
     session.cancelReconnect = undefined;
     session.connected = true;
     void this.sendInventory(client);
-    this.inputs.get(client.sessionId).clear();
+    this.clearInput(client.sessionId);
     const player = this.state.players.get(client.sessionId);
     if (player) player.connected = true;
     this.interest.reset(client, session.entityId);
@@ -1560,7 +1571,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
   }
   private neutralAll() {
     for (const [id, session] of this.sessions) {
-      this.inputs.get(id).clear();
+      this.clearInput(id);
       session.lastInput = { ...NEUTRAL_INPUT };
       this.world.setInput(session.entityId, NEUTRAL_INPUT);
     }
@@ -1736,7 +1747,7 @@ export class WorldRoom extends Room<{ state: WorldState; input: MoveInputSchema 
         cancelAnimation(player, this.state.serverTick);
     if (wasPaused && !this.state.paused) {
       this.projection.applyItems(this.world.getSnapshot().items);
-      for (const id of this.sessions.keys()) this.inputs.get(id).clear();
+      for (const id of this.sessions.keys()) this.clearInput(id);
       this.broadcast('resync', { serverTick: this.state.serverTick });
     }
   }

@@ -61,8 +61,11 @@ export interface CellGraphics extends GraphicsVisibility {
     read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
     signal: AbortSignal,
     trace?: PreparationTrace,
+    urgent?: () => boolean,
   ): Promise<FarGroupView>;
   graphicsCoverageRevision?(): number;
+  /** Immutable frustum at that revision, with inward-facing unit normals. */
+  graphicsViewPlanes?(): readonly { normal: Readonly<Vec3>; d: number }[];
   graphicsEditorPins?(): ReadonlySet<string>;
   isGraphicsPinned?(
     bounds: Bounds,
@@ -84,6 +87,7 @@ export interface CellGraphics extends GraphicsVisibility {
     read: (path: string, requestSignal?: AbortSignal) => Promise<Uint8Array>,
     signal?: AbortSignal,
     trace?: PreparationTrace,
+    urgent?: () => boolean,
   ): Promise<() => void>;
   retainStatic(item: StaticItem, version: string, options?: { hidden: boolean }): void;
   revealStatics?(ids: readonly string[]): void;
@@ -202,6 +206,7 @@ export class CellStreamer {
         this.finishPreemption(signal);
         this.schedule(true);
       },
+      () => !this.criticalReady,
     );
     graphics.setGraphicsManifest?.(manifest, () => this.graphicsDefinitions());
   }
@@ -443,7 +448,13 @@ export class CellStreamer {
           cell.set = { cell: loaded, buildingAssets: {} };
           if (old.physicsLoaded || this.physicsWanted.has(old.id)) {
             await resources.prefetchPhysics(old.id, signal, this.priority(old), observation);
-            const set = await loadCellPhysics(manifest, old.id, (path) => read(path), loaded);
+            const set = await loadCellPhysics(
+              manifest,
+              old.id,
+              (path) => read(path),
+              loaded,
+              'published',
+            );
             cell.set = set;
             cell.physicsLoaded = true;
             cell.physicsBytes = new TextEncoder().encode(
@@ -1041,6 +1052,7 @@ export class CellStreamer {
             cell.id,
             (path) => read(path, physicsSignal),
             cell.set.cell,
+            'published',
           );
           if (!valid()) return;
           if (this.physicsWanted.has(cell.id)) {
@@ -1051,7 +1063,8 @@ export class CellStreamer {
             ).byteLength;
           }
         } catch (error) {
-          if (!controller.signal.aborted || this.physicsWanted.has(cell.id)) throw error;
+          // The same cell may already be wanted again. Let the queue restart its physics.
+          if (!controller.signal.aborted) throw error;
         } finally {
           if (cell.physicsController === controller) cell.physicsController = undefined;
         }
@@ -1079,6 +1092,7 @@ export class CellStreamer {
               read,
               graphicsSignal,
               trace,
+              () => this.critical.has(cell.id) || !this.criticalReady,
             ),
             graphicsSignal,
           );
@@ -1467,6 +1481,7 @@ export class CellStreamer {
     this.refresh();
   }
   retry() {
+    this.resources.retry();
     this.groups.retry();
     for (const cell of this.cells.values())
       if (cell.error) {

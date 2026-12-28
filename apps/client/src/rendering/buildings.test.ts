@@ -438,6 +438,56 @@ describe('building rendering from the real world bundle', () => {
     }
   });
 
+  it('spreads the models of a cell ahead over frames, and prepares an urgent cell without one', async () => {
+    const view = fixture();
+    // Every reading of the clock is 5 ms later: no two models fit into the share of a frame.
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 5));
+    const batch = await modelBatch(6);
+    const imports = () => view.buildings.diagnostics().lifecycle.modelImports;
+    const frame = () => view.buildings.preparation.nextFrame();
+    try {
+      const release = await view.buildings.prepareAssets(
+        batch.manifest,
+        batch.ids,
+        async (path) => batch.bytes(path),
+        undefined,
+        undefined,
+        () => true,
+      );
+      expect(imports()).toBe(6);
+      release();
+      let ready = false;
+      const pending = view.buildings
+        .prepareAssets(
+          batch.manifest,
+          batch.ids,
+          async (path) => batch.bytes(path),
+          undefined,
+          undefined,
+          () => false,
+        )
+        .then((free) => {
+          ready = true;
+          return free;
+        });
+      const perFrame: number[] = [];
+      while (!ready) {
+        const before = imports();
+        frame();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        perFrame.push(imports() - before);
+      }
+      expect(Math.max(...perFrame)).toBe(1);
+      expect(imports()).toBe(12);
+      (await pending)();
+      expect(view.buildings.aggregateDiagnostics().assets).toBe(0);
+    } finally {
+      clock.mockRestore();
+      view.dispose();
+    }
+  });
+
   it('drains concurrent loaders after a failure without starting queued models or leaking late containers', async () => {
     const view = fixture();
     const batch = await modelBatch();
@@ -682,7 +732,7 @@ describe('incremental building ownership', () => {
         const path = new URL(String(url)).pathname.slice(1);
         if (path === model && ++downloads === 1) {
           await failureGate;
-          return new Response(null, { status: 503 });
+          return new Response(null, { status: 404 });
         }
         return new Response(Uint8Array.from(await readBytes(path)).buffer);
       },
@@ -715,7 +765,7 @@ describe('incremental building ownership', () => {
       failDownload();
       await outcomes;
       for (const owner of [first, second]) await expect(owner).rejects.toBe(failure);
-      expect(failure).toEqual(new Error(`Resource HTTP 503: ${model}`));
+      expect(failure).toEqual(new Error(`Resource HTTP 404: ${model}`));
       expect(retry).toBeDefined();
       const release = await retry!;
       expect(downloads).toBe(2);

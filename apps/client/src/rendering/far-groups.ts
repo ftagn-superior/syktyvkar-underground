@@ -14,6 +14,7 @@ import {
   type GraphicsGroup,
 } from '@su/contracts';
 import type { FarGroupView } from '../streaming/groups';
+import { immediate, type Step } from './frame-budget';
 import { loadBuildingContainer } from './building-container';
 import { GraphicsResidency } from './gpu-bytes';
 import { applyRadialFog, type RadialState } from './radial-fog';
@@ -43,6 +44,7 @@ export class FarGroups {
     read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
     signal: AbortSignal,
     trace?: PreparationTrace,
+    step: Step = immediate,
   ): Promise<FarGroupView> {
     const containers: AssetContainer[] = [],
       meshes: Mesh[] = [],
@@ -111,9 +113,8 @@ export class FarGroups {
       for (const resource of group.far.resources) {
         const bytes = await read(resource.partsFile, signal);
         if (bytes.length > GROUP_RENDER_LIMITS.partsBytes) throw new Error('Far parts byte limit');
-        const parts = validateGroupRenderParts(
-          JSON.parse(new TextDecoder().decode(bytes)),
-          group.groupId,
+        const parts = await step(() =>
+          validateGroupRenderParts(JSON.parse(new TextDecoder().decode(bytes)), group.groupId),
         );
         if (parts.lights.some((l) => !group.memberIds.includes(l.entityId)))
           throw new Error('Far light owner mismatch');
@@ -124,19 +125,21 @@ export class FarGroups {
         metadata.push(parts);
         const model = await read(resource.modelFile, signal);
         if (model.length > GROUP_RENDER_LIMITS.modelBytes) throw new Error('Far model byte limit');
-        const finishDecode = trace?.begin('decodeMs');
-        let c: AssetContainer;
-        let payloadBytes: number;
-        try {
-          const stats = inspectGroupGlb(model, parts);
-          payloadBytes = stats.geometryBytes;
-          for (const key of ['geometryBytes', 'triangles', 'drawUnits'] as const)
-            measured[key] += stats[key];
-          signal.throwIfAborted();
-          c = await loadBuildingContainer(model, this.scene, `${group.groupId}.glb`);
-        } finally {
-          finishDecode?.();
-        }
+        const { c, payloadBytes } = await step(async () => {
+          if (disposed || this.disposed)
+            throw new DOMException('Far preparation cancelled', 'AbortError');
+          const finishDecode = trace?.begin('decodeMs');
+          try {
+            const stats = inspectGroupGlb(model, parts);
+            for (const key of ['geometryBytes', 'triangles', 'drawUnits'] as const)
+              measured[key] += stats[key];
+            signal.throwIfAborted();
+            const c = await loadBuildingContainer(model, this.scene, `${group.groupId}.glb`);
+            return { c, payloadBytes: stats.geometryBytes };
+          } finally {
+            finishDecode?.();
+          }
+        });
         if (disposed || signal.aborted || this.disposed) {
           c.dispose();
           signal.throwIfAborted();
@@ -167,13 +170,20 @@ export class FarGroups {
           }
           applyRadialFog(m, this.radial, performance.now());
           drawUnits += m.subMeshes?.length ?? 1;
-          if (m.material) {
-            const finishCompile = trace?.begin('compileMs');
-            try {
-              await abortablePreparation(m.material.forceCompilationAsync(m), signal, () => {});
-            } finally {
-              finishCompile?.();
-            }
+          const material = m.material;
+          if (material) {
+            const { ready } = await step(() => {
+              if (disposed) throw new DOMException('Far preparation cancelled', 'AbortError');
+              const finishCompile = trace?.begin('compileMs');
+              return {
+                ready: abortablePreparation(
+                  material.forceCompilationAsync(m),
+                  signal,
+                  () => {},
+                ).finally(finishCompile),
+              };
+            });
+            await ready;
           }
           if (disposed) throw new DOMException('Far preparation cancelled', 'AbortError');
           m.setEnabled(false);

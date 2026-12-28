@@ -143,6 +143,10 @@ export function validateWorldCell(value: unknown): WorldCell {
   return value as WorldCell;
 }
 export function validateBuildingPhysicsAsset(value: unknown): BuildingPhysicsAsset {
+  return checkPhysicsAsset(value, 'full');
+}
+
+function checkPhysicsAsset(value: unknown, check: 'full' | 'published'): BuildingPhysicsAsset {
   requireValue(object(value) && stringMatches(value.assetId, assetPattern), 'physics assetId');
   validateBounds(value.bounds);
   requireValue(Array.isArray(value.colliders) && value.colliders.length <= 2048, 'colliders');
@@ -206,7 +210,7 @@ export function validateBuildingPhysicsAsset(value: unknown): BuildingPhysicsAss
         'mesh index range',
       );
       requireValue(
-        validateClosedMeshTopology(shape.vertices, shape.indices),
+        check === 'published' || validateClosedMeshTopology(shape.vertices, shape.indices),
         'mesh collider must contain closed outward-oriented solid shells',
       );
       for (let i = 0; i < shape.vertices.length; i += 3) {
@@ -697,12 +701,16 @@ export async function loadWorldCell(
   return readWorldCell(manifest, entry, read);
 }
 
-/** Reads only one cell and its collider dependencies; never fetches visual models or remote assets. */
+/**
+ * Reads one cell and its collider dependencies. Only use 'published' for bytes verified against
+ * a published manifest. The build and server already checked those meshes for closed shells.
+ */
 export async function loadCellPhysics(
   manifest: WorldManifest,
   cellId: string,
   read: ReadVerifiedBytes,
   loadedCell?: WorldCell,
+  check: 'full' | 'published' = 'full',
 ): Promise<LocalStaticSet> {
   validateManifestOnce(manifest);
   const entry = findManifestCell(manifest, cellId);
@@ -721,13 +729,14 @@ export async function loadCellPhysics(
         if (index >= entry.assetIds.length) return;
         const id = entry.assetIds[index],
           descriptor = manifest.assets[id];
-        const asset = validateBuildingPhysicsAsset(
+        const asset = checkPhysicsAsset(
           await readJson(
             manifest,
             read,
             descriptor.collisionFile,
             WORLD_RESOURCE_LIMITS.collisionBytes,
           ),
+          check,
         );
         requireValue(asset.assetId === id, 'asset key disagrees');
         requireValue(

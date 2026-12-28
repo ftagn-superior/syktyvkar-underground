@@ -287,14 +287,17 @@ describe.skipIf(!databaseUrl)(
     it('bounds a saved preparation timeout and gives ordinary spawn exactly one new stage', async () => {
       const player = await savedPlayer('position-prepare-timeout');
       const restoring = await join(player.cookie, false);
-      await until(() => restoring.plans.some((plan) => plan.spawnSource === 'saved'));
-      const savedPlan = restoring.plans.at(-1)!;
-      await until(() => restoring.plans.some((plan) => plan.spawnSource === 'default'), 2200);
-      restoring.ready(savedPlan);
-      restoring.ready(restoring.plans.at(-1));
+      const planFor = (source: 'saved' | 'default') =>
+        restoring.plans.find((plan) => plan.spawnSource === source);
+      await until(() => !!planFor('saved'));
+      await until(() => !!planFor('default'), 2200);
+      restoring.ready(planFor('saved'));
+      restoring.ready(planFor('default'));
       await until(() => app.room.state.players.has(restoring.room.sessionId));
       expect(app.room.diagnostics().playerPositions.spawns.fallbacks.prepare_timeout).toBe(1);
-      expect(restoring.plans.filter((plan) => plan.spawnSource === 'saved')).toHaveLength(1);
+      // requestArea can resend the active plan if the position lookup finished first.
+      const stages = new Map(restoring.plans.map((plan) => [plan.prepareId, plan.spawnSource]));
+      expect([...stages.values()]).toEqual(['saved', 'default']);
     });
 
     it('reserves the account before asynchronous position reading and leaves unfinished joins unchanged', async () => {

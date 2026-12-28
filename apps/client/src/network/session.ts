@@ -1109,7 +1109,7 @@ export class GameSession {
         reason: room.state.pauseReason,
       });
       if (this.persistencePaused) this.onControlInterruption?.();
-      this.simulation?.reset();
+      this.resetPrediction();
       if (room.state.pauseReason === 'STORAGE_UNAVAILABLE')
         this.onNotice(messages.STORAGE_UNAVAILABLE);
     }
@@ -1249,6 +1249,11 @@ export class GameSession {
       this.room?.state?.players?.get(this.room.sessionId)?.entityId ?? '',
     );
   }
+  private resetPrediction(): void {
+    if (!this.simulation) return;
+    this.physics?.forget();
+    this.simulation?.reset();
+  }
   private pausePrediction(reason = 'state-change', fields?: DiagnosticFields): void {
     if (this.simulation && !this.diagnosticPause) {
       const context = { areaPlan: this.areaPlanActive || reason === 'area-prepare', ...fields };
@@ -1387,12 +1392,17 @@ export class GameSession {
       throw new Error('VERSION_MISMATCH');
     this.predictor ??= Predict.get(room, { mode: 'lerp', delay: REMOTE_INTERPOLATION_MS });
     let beforeCorrection: Vec3 | undefined;
+    const input = this.input;
+    let epoch = input.epoch;
+    let revision = room.state.layoutRevision;
+    let agreed = false;
     this.simulation = this.predictor.sim({
-      input: this.input,
+      input,
       world: { physics },
       step: (context, world, command) => {
+        if (context.isReplay && agreed) return;
         const before = world.physics.getState().position;
-        const after = world.physics.step(readMoveInput(command), context.dt).position;
+        const after = world.physics.step(readMoveInput(command), context.dt, context.tick).position;
         this.history.record(
           context.tick,
           predictionCells(
@@ -1407,8 +1417,19 @@ export class GameSession {
       adopt: (world) => {
         beforeCorrection = { ...world.physics.getState().position };
         const player = room.state.players?.get(room.sessionId);
-        if (player)
-          world.physics.reconcile(toPlayerState(player), toLocalSimulationSnapshot(room.state));
+        if (epoch !== input.epoch || revision !== room.state.layoutRevision) {
+          world.physics.forget();
+          epoch = input.epoch;
+          revision = room.state.layoutRevision;
+        }
+        agreed =
+          !!player &&
+          world.physics.accept(
+            input.lastProcessed,
+            toPlayerState(player),
+            toLocalSimulationSnapshot(room.state),
+            input.sentCount,
+          );
       },
       pose: (world) => {
         const { position } = world.physics.getState();
@@ -1902,7 +1923,7 @@ export class GameSession {
     this.inputEnabled = enabled;
     if (!enabled) this.onControlInterruption?.();
     this.motionRevision++;
-    this.simulation?.reset();
+    this.resetPrediction();
     this.discardNextInputFrame = true;
     if (!enabled && this.room && this.state === 'playing') {
       // A neutral command alone sits behind any in-flight input. Clear that queue too.

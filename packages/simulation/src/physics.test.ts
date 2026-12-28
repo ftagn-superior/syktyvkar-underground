@@ -21,6 +21,39 @@ describe('Havok shared world', () => {
       world.dispose();
     }
   });
+  it('runs a late command before the current one, exactly as the client predicted both', async () => {
+    const definition = fixture();
+    const server = await createAuthoritativeWorld(definition);
+    const prediction = await createPredictionWorld(definition, await loadServerWasm());
+    try {
+      server.addPlayer('own');
+      server.addPlayer('other', { x: -3, y: 0, z: 0 });
+      for (let step = 0; step < 30; step++) server.step();
+      const start = server.getPlayerState('own')!.position;
+      const other = server.getPlayerState('other')!.position;
+      prediction.reconcile(server.getPlayerState('own')!, server.getSnapshot());
+      const late = { moveX: 0, moveZ: -1, sprint: true };
+      const input = { moveX: 1, moveZ: 0, sprint: true };
+      for (let step = 0; step < 10; step++) {
+        server.setInput('own', input, late);
+        server.step();
+        prediction.step(late);
+        prediction.step(input);
+      }
+      const moved = server.getPlayerState('own')!.position;
+      expect(start.z - moved.z).toBeGreaterThan(0.5);
+      expect(moved.x).toBeCloseTo(prediction.getState().position.x, 3);
+      expect(moved.z).toBeCloseTo(prediction.getState().position.z, 3);
+      expect(server.getPlayerState('other')!.position.x).toBeCloseTo(other.x, 3);
+      server.step();
+      const once = server.getPlayerState('own')!.position;
+      expect(once.z).toBeCloseTo(moved.z, 2);
+    } finally {
+      server.dispose();
+      prediction.dispose();
+    }
+  });
+
   it('drops leftover upward speed once the character has no support', async () => {
     const world = await createPhysicsWorld(fixture(), await loadServerWasm(), false);
     try {

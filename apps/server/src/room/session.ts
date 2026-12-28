@@ -7,6 +7,7 @@ import type {
   Vec3,
 } from '@su/contracts';
 import type { AuthenticatedAccount } from '../accounts/store.js';
+import type { InputCatchUp } from '../gameplay/input-catch-up.js';
 import type { ActionLedger } from '../gameplay/action-ledger.js';
 import type { PlayerActivities } from '../gameplay/player-activities.js';
 import type { PlayerPositionSnapshot } from '../players/position-store.js';
@@ -41,6 +42,7 @@ export interface PlayerSession {
   skinId: AvatarSkinId;
   lastRespawn: number;
   lastInput: MoveInput;
+  catchUp: InputCatchUp;
   actions: ActionLedger;
   activities: PlayerActivities;
   auth?: AuthenticatedAccount;

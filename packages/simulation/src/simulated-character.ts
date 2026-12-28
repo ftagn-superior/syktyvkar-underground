@@ -34,6 +34,8 @@ export class SimulatedCharacter {
   private yaw: number;
   private grounded: boolean;
   private speedScale: number;
+  /** Earlier command for this tick only. */
+  lateInput?: MoveInput;
   private move: Readonly<MoveInput> = NEUTRAL_INPUT;
 
   constructor(
@@ -105,7 +107,13 @@ export class SimulatedCharacter {
     };
   }
 
-  advance(dt: number, gravity: Vector3, plugin: HavokPlugin, contacts?: HavokContacts) {
+  advance(
+    dt: number,
+    gravity: Vector3,
+    plugin: HavokPlugin,
+    contacts?: HavokContacts,
+    catchUp = false,
+  ) {
     const input = this.move;
     const config = this.world.simulation.character;
     const speed = (input.sprint ? config.sprintSpeed : config.speed) * this.speedScale;
@@ -117,9 +125,15 @@ export class SimulatedCharacter {
     const slopeRise = (x: number, z: number) => -(normal.x * x + normal.z * z) / normal.y;
     // There is no jump: upward speed without support is left over from a contact
     // and must not launch the player.
+    // A missed tick already advanced free fall. Sweep the extra horizontal motion
+    // through Havok, preserving slope travel, but leave falling to the current tick.
+    const fallSpeed = Math.min(this.controller.getVelocity().y, 0);
+    const supportSpeed = catchUp ? 0 : support.averageSurfaceVelocity.y;
     const vertical = walkable
-      ? support.averageSurfaceVelocity.y + slopeRise(input.moveX, input.moveZ) * speed
-      : Math.min(this.controller.getVelocity().y, 0) + gravity.y * dt;
+      ? supportSpeed + slopeRise(input.moveX, input.moveZ) * speed
+      : catchUp
+        ? 0
+        : fallSpeed + gravity.y * dt;
     this.controller.setVelocity(new Vector3(input.moveX * speed, vertical, input.moveZ * speed));
     contacts?.sampleCharacter(this.controller, this.body);
     if (input.facingYaw !== undefined) this.yaw = input.facingYaw;
@@ -128,14 +142,12 @@ export class SimulatedCharacter {
     const before = this.controller.getPosition().clone();
     this.controller.maxStepHeight =
       this.grounded && !support.isSurfaceDynamic && this.hasStepAhead(plugin) ? MAX_STEP_HEIGHT : 0;
-    this.controller.integrate(dt, support, gravity);
+    this.controller.integrate(dt, support, catchUp ? Vector3.ZeroReadOnly : gravity);
     // The support may raise the character only by its slope over the distance really
     // covered. Anything above is the solver sliding up a wall edge, or a climb that
     // goes on after a wall has stopped the run.
     const moved = this.controller.getPosition().subtract(before);
-    const rise = walkable
-      ? support.averageSurfaceVelocity.y * dt + Math.max(slopeRise(moved.x, moved.z), 0)
-      : 0;
+    const rise = walkable ? supportSpeed * dt + Math.max(slopeRise(moved.x, moved.z), 0) : 0;
     const lift = Math.max(moved.y - rise, 0);
     const lifted = lift > 0.001;
     // At a convex change of slope a tangent velocity can leave the ground even
@@ -174,6 +186,10 @@ export class SimulatedCharacter {
         }
         this.grounded = true;
       }
+    }
+    if (catchUp && !walkable && !this.grounded) {
+      const { x, z } = this.controller.getVelocity();
+      this.controller.setVelocity(new Vector3(x, fallSpeed, z));
     }
     if (this.grounded && !support.isSurfaceDynamic && (moved.x !== 0 || moved.z !== 0))
       this.clearWall(plugin);

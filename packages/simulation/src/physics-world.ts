@@ -515,8 +515,16 @@ export class PhysicsWorld {
     if (this.disposed) throw new Error('Physics world is disposed');
     if (!Number.isFinite(dt) || dt <= 0 || dt > 0.1) throw new Error('Invalid physics timestep');
     this.contacts?.beginStep(dt);
-    for (const character of this.characters.values())
+    for (const character of this.characters.values()) {
+      if (character.lateInput) {
+        const current = character.input;
+        character.input = character.lateInput;
+        character.lateInput = undefined;
+        character.advance(dt, this.gravity, this.plugin, this.contacts, true);
+        character.input = current;
+      }
       character.advance(dt, this.gravity, this.plugin, this.contacts);
+    }
     this.plugin.executeStep(dt, this.physics.getBodies());
     if (!this.prediction) this.returnLostItems();
     this.contacts?.impacts.endStep();

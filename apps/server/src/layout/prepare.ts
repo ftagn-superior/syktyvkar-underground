@@ -29,7 +29,11 @@ export async function prepareLayoutWorld(
   await ownership.connect();
   const layouts = new StaticLayoutStore(ownership, release);
   const candidate = await layouts.readCandidate(allowReleaseChange);
-  const { world, publication, hash } = await createLayoutPublication(release, candidate.snapshot);
+  const { world, publication, hash } = await createLayoutPublication(
+    release,
+    candidate.snapshot,
+    'startup',
+  );
   await validateLayoutSpawns(world);
   const commit = () => layouts.commit(candidate, hash);
   const items = new ItemStore(ownership.pool, world, ownership.epoch, ownership, commit);

@@ -124,6 +124,16 @@ it('feeds a dense cell with 700 unique collision dependencies through a bounded 
   expect(packedPhysics.manifest.simulationConfigHash).toBe(manifest.simulationConfigHash);
   expect(packedPhysics.manifest.assets).toEqual(manifest.assets);
   for (const [path, bytes] of payloads) expect(packedPhysics.payloads.get(path)).toEqual(bytes);
+  const startup = createWorldPublication(world, manifest.grid, assets, {
+    physicsPacks: true,
+    source: {
+      files: packedPhysics.manifest.files,
+      read: (path) => packedPhysics.payloads.get(path)!,
+    },
+  });
+  expect(startup.manifest).toEqual(packedPhysics.manifest);
+  expect(startup.payloads.size).toBe(0);
+  expect(startup.stored?.size).toBe(packedPhysics.payloads.size);
   const physicsPacks = packedPhysics.manifest.cells[0].physicsPacks!;
   expect(physicsPacks).toHaveLength(1);
   const colliders = decodeGraphicsPack(packedPhysics.payloads.get(physicsPacks[0])!);

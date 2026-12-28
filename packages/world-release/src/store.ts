@@ -4,7 +4,7 @@ import { resolve, dirname } from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, brotliDecompress, constants, gzip, gunzip } from 'node:zlib';
 import { validSha } from '@su/contracts';
-import { hash } from './publication.js';
+import { hash, type StoredFile } from './publication.js';
 
 const brotli = promisify(brotliCompress);
 const codecs = {
@@ -93,15 +93,17 @@ export class ContentStore {
       await rm(tmp, { force: true });
     }
   }
-  async put(sha: string, bytes: Uint8Array) {
+  async put(sha: string, source: Uint8Array | StoredFile) {
     const path = this.objectPath(sha);
     return serializeWrite(path, async () => {
       const file = await existing(path);
       if (file) {
-        if (file.size !== bytes.length) throw new Error('Corrupt object size ' + sha);
+        if (file.size !== source.byteLength) throw new Error('Corrupt object size ' + sha);
         if (process.env.SU_STORE_VERIFY === '1') await this.read(sha);
         return false;
       }
+      // Do not load an authored file if its object already exists in the store.
+      const bytes = source instanceof Uint8Array ? source : source.read();
       if (hash(bytes) !== sha) throw new Error('Incorrect store hash ' + sha);
       await this.putFile(path, bytes);
       return true;

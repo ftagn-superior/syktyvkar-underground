@@ -1,4 +1,4 @@
-import type { WorldPublication } from './publication.js';
+import type { StoredFile, WorldPublication } from './publication.js';
 import type { Partition } from './partition.js';
 import { ContentStore, forEachObject, worldEncodings, type Variant } from './store.js';
 
@@ -10,7 +10,7 @@ export async function persistPublication(
   startup = false,
 ) {
   const started = performance.now();
-  const objects = new Map<string, Uint8Array>(),
+  const objects = new Map<string, Uint8Array | StoredFile>(),
     required = new Set<string>(),
     bundles = new Set(parts.bundles.map((b) => b.sha));
   const wanted = new Set(added);
@@ -32,7 +32,7 @@ export async function persistPublication(
   for (const dictionary of files)
     for (const [path, sha] of Object.entries(dictionary))
       if (wanted.has(sha)) {
-        const bytes = publication.payloads.get(path);
+        const bytes = publication.payloads.get(path) ?? publication.stored?.get(path);
         if (!bytes) throw new Error('Missing object bytes ' + path);
         objects.set(sha, bytes);
       }
@@ -42,13 +42,14 @@ export async function persistPublication(
   await forEachObject(objects, async ([sha, bytes]) => {
     if (await store.put(sha, bytes)) {
       writtenObjects++;
-      writtenBytes += bytes.length;
+      writtenBytes += bytes.byteLength;
     }
   });
   const stored = performance.now(),
     variants: Variant[] = [];
-  await forEachObject(objects, async ([sha, bytes]) => {
+  await forEachObject(objects, async ([sha, source]) => {
     if (!required.has(sha) && (startup || bundles.has(sha))) return;
+    const bytes = source instanceof Uint8Array ? source : source.read();
     for (const encoding of worldEncodings) {
       const v = await store.putVariant(
         sha,
@@ -61,7 +62,7 @@ export async function persistPublication(
     }
   });
   const sizes = (shas: Set<string>) => ({
-    raw: [...shas].reduce((n, sha) => n + (objects.get(sha)?.length ?? 0), 0),
+    raw: [...shas].reduce((n, sha) => n + (objects.get(sha)?.byteLength ?? 0), 0),
     br: variants.reduce((n, v) => n + (v.encoding === 'br' && shas.has(v.sha) ? v.size : 0), 0),
     gzip: variants.reduce((n, v) => n + (v.encoding === 'gzip' && shas.has(v.sha) ? v.size : 0), 0),
   });

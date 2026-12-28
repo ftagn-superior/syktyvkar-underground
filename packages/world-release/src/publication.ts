@@ -46,13 +46,40 @@ export class WorldPublicationContentLimitError extends Error {
   }
 }
 
+export interface PublicationSource {
+  files: Readonly<Record<string, string>>;
+  /** Read and verify against the corresponding release hash. */
+  read(path: string): Uint8Array;
+}
+
+export interface StoredFile {
+  byteLength: number;
+  read(): Uint8Array;
+}
+
+function storedFile(source: PublicationSource, path: string, byteLength: number): StoredFile {
+  return { byteLength, read: () => source.read(path) };
+}
+
 export interface WorldPublication {
   manifest: WorldManifest;
   payloads: Map<string, Uint8Array>;
+  /** Startup only. Unchanged files stay in the authored release until the store needs them. */
+  stored?: Map<string, StoredFile>;
+}
+
+export function publicationBytes(
+  publication: Pick<WorldPublication, 'payloads' | 'stored'>,
+  path: string,
+) {
+  const bytes = publication.payloads.get(path) ?? publication.stored?.get(path)?.read();
+  if (!bytes) throw new Error('Missing publication payload: ' + path);
+  return bytes;
 }
 export type PublicationStage =
   'validateMs' | 'assetsMs' | 'cellsMs' | 'packsMs' | 'graphicsMs' | 'manifestMs';
 export interface WorldPublicationOptions {
+  source?: PublicationSource;
   /** The live worker validates parts and assigns the root hash after assembly. */
   partitioned?: boolean;
   /** Optional elapsed-time checkpoints; never included in the publication. */
@@ -71,16 +98,22 @@ export const byId = (a: { entityId: string }, b: { entityId: string }) =>
 export class PublicationFiles {
   readonly files: Record<string, string> = {};
   readonly payloads = new Map<string, Uint8Array>();
+  readonly stored?: Map<string, StoredFile>;
+  constructor(private readonly source?: PublicationSource) {
+    if (source) this.stored = new Map();
+  }
   put = (path: string, bytes: Uint8Array, maxBytes: number, sha = hash(bytes)) => {
     if (bytes.byteLength > maxBytes) throw new WorldPublicationContentLimitError(path);
     this.files[path] = sha;
-    this.payloads.set(path, bytes);
+    const source = this.source;
+    if (source && source.files[path] === sha)
+      this.stored!.set(path, storedFile(source, path, bytes.byteLength));
+    else this.payloads.set(path, bytes);
     return path;
   };
   retain(path: string, base: WorldPublication) {
-    const bytes = base.payloads.get(path);
-    if (!bytes || !base.manifest.files[path])
-      throw new Error('Missing publication base payload: ' + path);
+    const bytes = publicationBytes(base, path);
+    if (!base.manifest.files[path]) throw new Error('Missing publication base payload: ' + path);
     this.files[path] = base.manifest.files[path];
     this.payloads.set(path, bytes);
     return path;
@@ -135,28 +168,26 @@ export function encodeAsset(
   put: PublicationFiles['put'],
 ): BuildingAssetManifest {
   const prefix = `assets/${asset.version}`;
-  const parts = JSON.parse(new TextDecoder().decode(asset.parts));
+  // The startup reader loads fields on demand. Read each file only once per asset.
+  const { model, parts: partsBytes, collision } = asset;
+  const parts = JSON.parse(new TextDecoder().decode(partsBytes));
   if (parts.tree || parts.renderMode !== undefined) {
     validateBuildingParts(parts);
     if (parts.assetId !== assetId) throw new Error(`Parts asset ID mismatch: ${assetId}`);
   }
-  if (!!parts.tree !== (asset.model === undefined))
+  if (!!parts.tree !== (model === undefined))
     throw new Error(`Asset must contain either an instanced tree or a GLB: ${assetId}`);
   return {
     assetId,
     version: asset.version,
     bounds: asset.bounds,
-    ...(asset.model === undefined
+    ...(model === undefined
       ? {}
       : {
-          modelFile: put(`${prefix}/model.glb`, asset.model, WORLD_RESOURCE_LIMITS.modelBytes),
+          modelFile: put(`${prefix}/model.glb`, model, WORLD_RESOURCE_LIMITS.modelBytes),
         }),
-    collisionFile: put(
-      `${prefix}/colliders.json`,
-      asset.collision,
-      WORLD_RESOURCE_LIMITS.collisionBytes,
-    ),
-    partsFile: put(`${prefix}/parts.json`, asset.parts, WORLD_RESOURCE_LIMITS.partsBytes),
+    collisionFile: put(`${prefix}/colliders.json`, collision, WORLD_RESOURCE_LIMITS.collisionBytes),
+    partsFile: put(`${prefix}/parts.json`, partsBytes, WORLD_RESOURCE_LIMITS.partsBytes),
   };
 }
 export function encodeCell(
@@ -183,32 +214,28 @@ export function encodeCell(
     assetIds: [...new Set(cell.buildings.map((building) => building.assetId))].sort(),
   };
 }
-export function buildPack(
-  paths: string[],
-  kind: 'graphics' | 'physics',
-  { put, payloads }: PublicationFiles,
-) {
+export function buildPack(paths: string[], kind: 'graphics' | 'physics', files: PublicationFiles) {
   const packedPaths: string[] = [];
-  let pending: [string, Uint8Array][] = [];
+  let pending: string[] = [];
   let pendingBytes = 10; // magic, header length, JSON brackets
   const flush = () => {
     if (!pending.length) return;
-    const packed = encodeGraphicsPack(pending);
-    const path = put(`${kind}/${hash(packed)}.pack`, packed, GRAPHICS_PACK_LIMITS.bytes);
+    const packed = encodeGraphicsPack(pending.map((path) => [path, publicationBytes(files, path)]));
+    const path = files.put(`${kind}/${hash(packed)}.pack`, packed, GRAPHICS_PACK_LIMITS.bytes);
     packedPaths.push(path);
     pending = [];
     pendingBytes = 10;
   };
   for (const path of paths) {
-    const resource = payloads.get(path)!;
-    const entryBytes = resource.length + JSON.stringify([path, resource.length]).length + 1;
+    const size = files.stored?.get(path)?.byteLength ?? files.payloads.get(path)!.byteLength;
+    const entryBytes = size + JSON.stringify([path, size]).length + 1;
     if (entryBytes + 10 > GRAPHICS_PACK_LIMITS.bytes) continue;
     if (
       pendingBytes + entryBytes > GRAPHICS_PACK_LIMITS.bytes ||
       pending.length >= GRAPHICS_PACK_LIMITS.entries
     )
       flush();
-    pending.push([path, resource]);
+    pending.push(path);
     pendingBytes += entryBytes;
   }
   flush();

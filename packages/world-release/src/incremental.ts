@@ -208,7 +208,7 @@ export class PublicationState {
     options.onStage?.('validateMs');
     const cells = change ? updateCells(change.base, world, change.ids) : assignCells(world, grid);
     options.onStage?.('cellsMs');
-    const files = new PublicationFiles();
+    const files = new PublicationFiles(options.source);
     const worldFile = base
       ? files.retain(base.publication.manifest.worldFile, base.publication)
       : encodeHeader(world, files.put);
@@ -262,6 +262,7 @@ export class PublicationState {
     return new PublicationState(world, grid, compiled, cells, entries, memberships, packed.packs, {
       manifest,
       payloads: files.payloads,
+      ...(files.stored ? { stored: files.stored } : {}),
     });
   }
 }

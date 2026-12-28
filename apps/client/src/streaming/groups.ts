@@ -245,6 +245,7 @@ export class GroupGraphics {
     private readonly diagnosticScope: number | null = null,
     private readonly cameraCoverage = new GraphicsCoverage(graphics, diagnosticHistory),
     private readonly onSlotReleased?: (signal: AbortSignal) => void,
+    private readonly preparingArea: () => boolean = () => true,
   ) {
     this.indexContext();
   }
@@ -739,10 +740,13 @@ export class GroupGraphics {
         level === 'near' ? -1e9 : 0,
         observation,
       );
+    // A replacement publication or a new player pin can make queued work urgent.
+    const urgent = () =>
+      context !== this.context || this.playerPins.has(group.groupId) || this.preparingArea();
     if (level === 'far') {
       await context.resources.prefetchGroup(group.groupId, 'far', signal, observation);
       const far = await abortablePreparation(
-        this.graphics.prepareFarGroup!(group, read, signal, observation?.trace),
+        this.graphics.prepareFarGroup!(group, read, signal, observation?.trace, urgent),
         signal,
         (view) => view.dispose(),
       );
@@ -769,6 +773,7 @@ export class GroupGraphics {
         read,
         signal,
         observation?.trace,
+        urgent,
       ),
       signal,
       (release) => release(),

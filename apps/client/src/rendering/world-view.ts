@@ -345,6 +345,7 @@ export class WorldView {
       if (gpu) this.diagnosticHistory?.gpuSample(gpu.frameId, gpu.ms);
       this.inputFrameHook?.(now, delta);
       const active = this.runCameraFrame(now, delta);
+      this.buildings.preparation.nextFrame();
       this.sampleDiagnosticState(now);
       // Keep RAF, streaming and UI active while local preparation owns the frame budget.
       if (this.renderDeferred) {
@@ -891,8 +892,15 @@ export class WorldView {
     read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
     signal: AbortSignal,
     trace?: PreparationTrace,
+    urgent: () => boolean = () => true,
   ) {
-    return this.farGroups.prepare(group, read, signal, trace);
+    return this.farGroups.prepare(
+      group,
+      read,
+      signal,
+      trace,
+      this.buildings.preparation.step(urgent, signal),
+    );
   }
   setGraphicsManifest(manifest: WorldManifest, definitions?: () => Iterable<BuildingInstance>) {
     if (definitions) this.graphicsDefinitions = definitions;
@@ -915,8 +923,9 @@ export class WorldView {
     read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
     signal?: AbortSignal,
     trace?: PreparationTrace,
+    urgent?: () => boolean,
   ) {
-    const pending = this.buildings.prepareAssets(manifest, ids, read, signal, trace);
+    const pending = this.buildings.prepareAssets(manifest, ids, read, signal, trace, urgent);
     this.cellPreparations.add(pending);
     void pending.then(
       () => this.cellPreparations.delete(pending),

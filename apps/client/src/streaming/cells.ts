@@ -61,6 +61,7 @@ export interface CellGraphics extends GraphicsVisibility {
     read: (path: string, signal?: AbortSignal) => Promise<Uint8Array>,
     signal: AbortSignal,
     trace?: PreparationTrace,
+    urgent?: () => boolean,
   ): Promise<FarGroupView>;
   graphicsCoverageRevision?(): number;
   /** Immutable frustum at that revision, with inward-facing unit normals. */
@@ -86,6 +87,7 @@ export interface CellGraphics extends GraphicsVisibility {
     read: (path: string, requestSignal?: AbortSignal) => Promise<Uint8Array>,
     signal?: AbortSignal,
     trace?: PreparationTrace,
+    urgent?: () => boolean,
   ): Promise<() => void>;
   retainStatic(item: StaticItem, version: string, options?: { hidden: boolean }): void;
   revealStatics?(ids: readonly string[]): void;
@@ -204,6 +206,7 @@ export class CellStreamer {
         this.finishPreemption(signal);
         this.schedule(true);
       },
+      () => !this.criticalReady,
     );
     graphics.setGraphicsManifest?.(manifest, () => this.graphicsDefinitions());
   }
@@ -1082,6 +1085,7 @@ export class CellStreamer {
               read,
               graphicsSignal,
               trace,
+              () => this.critical.has(cell.id) || !this.criticalReady,
             ),
             graphicsSignal,
           );

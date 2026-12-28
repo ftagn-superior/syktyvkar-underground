@@ -1179,6 +1179,35 @@ describe('segmented world ownership', () => {
       v.stream.dispose();
     }
   });
+  it('hurries every model until the player can move, then only those of the critical cells', async () => {
+    const v = fixture();
+    const prepare = v.graphics.prepareCellAssets;
+    const urgent = new Map<string, () => boolean>();
+    v.graphics.prepareCellAssets = async (m, ids, read, signal, trace, hurry) => {
+      const cell = m.cells.find(({ assetIds }) => assetIds === ids)!;
+      urgent.set(cell.cellId, hurry!);
+      return prepare(m, ids, read, signal, trace);
+    };
+    try {
+      v.stream.setArea({ x: 0, y: 0, z: 0 });
+      v.stream.setVisualArea({ x: 0, y: 0, z: 0 }, 3000);
+      let asked = 0;
+      await until(v.stream, () => {
+        if (v.stream.criticalReady) return true;
+        for (const hurry of urgent.values()) expect(hurry()).toBe(true);
+        asked += urgent.size;
+        return false;
+      });
+      expect(asked).toBeGreaterThan(0);
+      await until(v.stream, () => v.stream.backgroundReady);
+      const required = new Set(v.stream.diagnostics().required);
+      const hurried = [...urgent].filter(([, hurry]) => hurry()).map(([id]) => id);
+      expect(new Set(hurried)).toEqual(required);
+      expect(urgent.size).toBeGreaterThan(required.size);
+    } finally {
+      v.stream.dispose();
+    }
+  });
   it('critical preparation succeeds despite a stalled distant model and ready circle hides its holes', async () => {
     const v = fixture();
     let release!: () => void;

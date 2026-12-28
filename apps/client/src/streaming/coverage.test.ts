@@ -84,6 +84,77 @@ describe('shared graphics coverage', () => {
     expect(coverage.retainedOnlyCells).toEqual(['c3', 'c4']);
   });
 
+  it('reuses interior cells while checking the moving edges of all three margins', () => {
+    let edge = 10;
+    const manifest = manifestAt(...[-90, 10.5, 135.5, 260.5, 900].map((x) => box(x)));
+    manifest.bounds = { min: { x: -100, y: -1, z: -2 }, max: { x: 1000, y: 2, z: 2 } };
+    const visible = vi.fn((b: Bounds, margin = 0) => b.min.x <= edge + margin);
+    const graphics = renderer({
+      graphicsCoverageRevision: () => edge,
+      isGraphicsVisible: visible,
+      prepareFarGroup: undefined,
+      graphicsViewPlanes: () => [{ normal: { x: -1, y: 0, z: 0 }, d: edge }],
+    });
+    const coverage = new GraphicsCoverage(graphics);
+    coverage.ensure(manifest, area);
+    visible.mockClear();
+    edge++;
+    coverage.ensure(manifest, area);
+    expect(
+      visible.mock.calls.some(
+        ([bounds]) => bounds === manifest.cells[0].bounds || bounds === manifest.cells[4].bounds,
+      ),
+    ).toBe(false);
+    expect(coverage.visibleCells.map((c) => c.cellId)).toEqual(['c0', 'c1']);
+    expect(coverage.preloadCells).toEqual(['c0', 'c1', 'c2']);
+    expect(coverage.retainedOnlyCells).toEqual(['c3']);
+    edge = 901;
+    coverage.ensure(manifest, area);
+    expect(coverage.visibleCells).toHaveLength(5);
+    coverage.ensure({ ...manifest, cells: manifest.cells.slice(2) }, area);
+    expect(coverage.visibleCells).toHaveLength(3);
+  });
+
+  it('agrees with a full scan through turns, translations and changes of pitch', () => {
+    const manifest = manifestAt(
+      ...Array.from({ length: 101 }, (_, i) => box((i - 50) * 10, i % 12)),
+    );
+    manifest.bounds = { min: { x: -500, y: 0, z: -2 }, max: { x: 501, y: 12, z: 2 } };
+    let frame = 0;
+    const planes = () =>
+      [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].map((angle) => {
+        const yaw = angle + frame * 0.006;
+        return {
+          normal: { x: Math.cos(yaw), y: Math.sin(frame * 0.04), z: Math.sin(yaw) },
+          d: 50 + frame * Math.sin(angle),
+        };
+      });
+    const gfx = renderer({
+      graphicsCoverageRevision: () => frame,
+      graphicsViewPlanes: planes,
+      prepareFarGroup: undefined,
+      isGraphicsVisible: ({ min, max }, margin = 0) =>
+        planes().every(
+          ({ normal: { x, y, z }, d }) =>
+            Math.max(x * min.x, x * max.x) +
+              Math.max(y * min.y, y * max.y) +
+              Math.max(z * min.z, z * max.z) +
+              d +
+              margin * (Math.abs(x) + Math.abs(z)) >=
+            0,
+        ),
+    });
+    const plan = new GraphicsCoverage(gfx);
+    const scan = new GraphicsCoverage({ ...gfx, graphicsViewPlanes: undefined });
+    for (; frame < 120; frame++) {
+      plan.ensure(manifest, area);
+      scan.ensure(manifest, area);
+      expect(plan.visibleCells).toEqual(scan.visibleCells);
+      expect(plan.preloadCells).toEqual(scan.preloadCells);
+      expect(plan.retainedOnlyCells).toEqual(scan.retainedOnlyCells);
+    }
+  });
+
   it('CV3 preserves legacy refresh points and uses all cells for radial readiness', () => {
     let visible = true;
     const gfx = renderer({

@@ -689,6 +689,9 @@ export class WorldView {
     this.coverageRevision++;
     this.diagnosticHistory?.countPlanning('coverageRevisionSteps');
   }
+  graphicsViewPlanes() {
+    return this.graphicsFrame(true).planes;
+  }
   graphicsCoverageRevision(): number {
     return this.coverageRevision;
   }

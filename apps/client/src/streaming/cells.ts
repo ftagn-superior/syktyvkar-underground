@@ -63,6 +63,8 @@ export interface CellGraphics extends GraphicsVisibility {
     trace?: PreparationTrace,
   ): Promise<FarGroupView>;
   graphicsCoverageRevision?(): number;
+  /** Immutable frustum at that revision, with inward-facing unit normals. */
+  graphicsViewPlanes?(): readonly { normal: Readonly<Vec3>; d: number }[];
   graphicsEditorPins?(): ReadonlySet<string>;
   isGraphicsPinned?(
     bounds: Bounds,

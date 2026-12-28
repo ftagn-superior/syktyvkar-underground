@@ -153,6 +153,17 @@ export class StaticShadowGenerator extends WorldShadowGenerator {
   cache(before: () => void, after: () => void): void {
     const map = this.getShadowMap()!;
     map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    // Keep ownership in Babylon's list. Only prepare and draw meshes inside this projection.
+    const drawn: AbstractMesh[] = [];
+    map.getCustomRenderList = (_layer, casters, length) => {
+      if (!casters) return null;
+      drawn.length = 0;
+      for (let i = 0; i < length; i++) {
+        const mesh = casters[i] as AbstractMesh;
+        if (this.covers(mesh, false)) drawn.push(mesh);
+      }
+      return drawn;
+    };
     map.onBeforeBindObservable.add(() => {
       this.pending = false;
       before();

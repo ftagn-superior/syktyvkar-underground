@@ -255,6 +255,32 @@ describe('static shadow cache', () => {
     }
   });
 
+  it('filters the static draw list without unregistering distant casters', () => {
+    const { engine, scene, lighting } = fixture();
+    try {
+      const near = MeshBuilder.CreateBox('near', {}, scene);
+      const distant = MeshBuilder.CreateBox('distant', {}, scene);
+      distant.position.x = 400;
+      distant.computeWorldMatrix(true);
+      lighting.staticShadow.addShadowCaster(near);
+      lighting.staticShadow.addShadowCaster(distant);
+      const map = lighting.staticShadow.getShadowMap()!;
+      const drawn = () =>
+        (
+          map.getCustomRenderList?.(0, map.renderList!, map.renderList!.length) ?? map.renderList!
+        ).map((m) => m.name);
+      lighting.follow(Vector3.Zero());
+      expect(drawn()).toEqual(['near']);
+      lighting.follow(distant.position);
+      expect(drawn()).toEqual(['distant']);
+      expect(map.renderList).toHaveLength(2);
+    } finally {
+      lighting.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
   it('ignores casters outside the footprint of the map', () => {
     const { engine, scene, lighting, frames } = fixture();
     try {

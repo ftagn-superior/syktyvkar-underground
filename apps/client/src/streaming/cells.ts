@@ -1053,7 +1053,8 @@ export class CellStreamer {
             ).byteLength;
           }
         } catch (error) {
-          if (!controller.signal.aborted || this.physicsWanted.has(cell.id)) throw error;
+          // The same cell may already be wanted again. Let the queue restart its physics.
+          if (!controller.signal.aborted) throw error;
         } finally {
           if (cell.physicsController === controller) cell.physicsController = undefined;
         }

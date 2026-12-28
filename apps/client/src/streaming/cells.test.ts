@@ -1319,6 +1319,56 @@ describe('segmented world ownership', () => {
     }
     expect(failed.physics.size).toBe(0);
   });
+  it('loads physics again when a respawn cancels it while the cell is still wanted', async () => {
+    const v = fixture(0, true);
+    const near = { x: 0, y: 0, z: 0 };
+    const far = { x: 900, y: 0, z: 0 };
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const prefetch = v.resources.prefetchPhysics.bind(v.resources);
+    let waiting = 0,
+      cancelled = 0;
+    v.resources.prefetchPhysics = async (id, signal, priority) => {
+      waiting++;
+      await gate;
+      if (signal?.aborted) {
+        cancelled++;
+        throw new DOMException('Resource request cancelled', 'AbortError');
+      }
+      return prefetch(id, signal, priority);
+    };
+    try {
+      v.stream.setVisualArea(near, 3000);
+      v.stream.setArea(near);
+      await until(v.stream, () => waiting > 0);
+      // The respawn plan drops the old place, then the server still reports the player there.
+      v.stream.setPreparationArea(far);
+      v.stream.setArea(near);
+      open();
+      await until(v.stream, () => v.stream.criticalReady || !!v.stream.problem);
+      expect(v.stream.criticalReady).toBe(true);
+      expect(cancelled).toBeGreaterThan(0);
+      expect(v.stream.problem).toBeUndefined();
+      expect(v.stream.backgroundProblem).toBeUndefined();
+    } finally {
+      v.stream.dispose();
+    }
+    expect(v.physics.size).toBe(0);
+  });
+  it('still reports a physics failure that nobody cancelled', async () => {
+    const v = fixture(0, true);
+    v.resources.prefetchPhysics = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    try {
+      v.stream.setArea({ x: 0, y: 0, z: 0 });
+      await until(v.stream, () => !!v.stream.problem);
+      expect(v.stream.problem).toMatch(/Failed to fetch/);
+      expect(v.stream.criticalReady).toBe(false);
+    } finally {
+      v.stream.dispose();
+    }
+  });
   it('prepares a replacement area after a corrupt saved cell without reusing unverified bytes', async () => {
     const saved = { x: -950, y: 0.92, z: -950 };
     const start = { x: 950, y: 0.92, z: 950 };

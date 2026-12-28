@@ -520,6 +520,121 @@ describe('shadow square', () => {
     }
   });
 
+  it.each([7, 17, 18, 19, 20])(
+    'keeps ground and 30 m facades inside both maps at %i:00',
+    (hour) => {
+      const engine = new NullEngine();
+      const scene = new Scene(engine);
+      const camera = new ArcRotateCamera('camera', 0, 1, 120, Vector3.Zero(), scene);
+      const lighting = new WorldLighting(scene, camera);
+      const sun = lighting.shadow.getLight() as DirectionalLight;
+      try {
+        lighting.setQuality('standard');
+        lighting.setTimeOfDay(hour);
+        const along = new Vector3(sun.direction.x, 0, sun.direction.z).normalize();
+        const across = Vector3.Cross(Vector3.Up(), along);
+        const up = Vector3.Cross(sun.direction, across);
+        for (const extent of [90, 180]) {
+          for (const target of [Vector3.Zero(), new Vector3(137, 1.8, -61)]) {
+            lighting.follow(target, extent / 2);
+            scene.render();
+            expect(sun.shadowFrustumSize).toBe(extent);
+            // The original square also rounded its centre to blocks of 128 texels.
+            const step = (extent * 128) / 2048;
+            const oldCentre = Math.round(Vector3.Dot(target, up) / step) * step;
+            for (const direction of [
+              Vector3.Zero(),
+              along,
+              along.negate(),
+              across,
+              across.negate(),
+            ]) {
+              const base = target.add(direction.scale(extent / 2));
+              base.y = 0;
+              const oldHeight = (oldCentre + extent / 2 - Vector3.Dot(base, up)) / up.y;
+              const roof = base.add(new Vector3(0, Math.min(30, oldHeight), 0));
+              for (const generator of [lighting.staticShadow, lighting.shadow]) {
+                const matrix = generator.getTransformMatrix();
+                expect(Vector3.TransformCoordinates(base, matrix).y).toBeGreaterThanOrEqual(
+                  -1.00001,
+                );
+                expect(Vector3.TransformCoordinates(roof, matrix).y).toBeLessThanOrEqual(1.00001);
+              }
+            }
+          }
+        }
+      } finally {
+        lighting.dispose();
+        scene.dispose();
+        engine.dispose();
+      }
+    },
+  );
+
+  it('refreshes for a rooftop inside the raised map but skips casters below its lower edge', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const camera = new ArcRotateCamera('camera', 0, 1, 120, Vector3.Zero(), scene);
+    const lighting = new WorldLighting(scene, camera);
+    try {
+      lighting.setTimeOfDay(18);
+      lighting.follow(Vector3.Zero());
+      const refresh = vi.spyOn(lighting.staticShadow, 'invalidate');
+      const caster = MeshBuilder.CreateBox('caster', {}, scene);
+      caster.position.y = -25;
+      caster.computeWorldMatrix(true);
+      lighting.staticShadow.addShadowCaster(caster);
+      expect(refresh).not.toHaveBeenCalledWith('casters');
+      caster.position.set(40, 30, 0);
+      caster.computeWorldMatrix(true);
+      lighting.staticShadow.removeShadowCaster(caster);
+      expect(refresh).toHaveBeenCalledWith('casters');
+    } finally {
+      lighting.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
+  it('narrows both maps at low sun and snaps each axis in whole texels', () => {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const camera = new ArcRotateCamera('camera', 0, 1, 120, Vector3.Zero(), scene);
+    const lighting = new WorldLighting(scene, camera);
+    const sun = lighting.shadow.getLight() as DirectionalLight;
+    try {
+      lighting.setQuality('standard');
+      for (const hour of [8, 8.6, 13, 18, 1]) {
+        lighting.setTimeOfDay(hour);
+        const forward = sun.direction.clone().normalize();
+        const right = Vector3.Cross(Vector3.Up(), forward).normalize();
+        const up = Vector3.Cross(forward, right);
+        for (const width of [0, 400]) {
+          lighting.follow(new Vector3(137, 0, 61), width);
+          scene.render();
+          const extent = sun.shadowFrustumSize;
+          const height =
+            2 / Vector3.TransformNormal(up, lighting.shadow.getTransformMatrix()).length();
+          if (hour === 18) expect(height).toBeLessThan(extent);
+          if (hour === 13) expect(height).toBeCloseTo(extent);
+          for (const axis of [right, up]) {
+            const size = axis === right ? extent : height;
+            for (const generator of [lighting.staticShadow, lighting.shadow]) {
+              const projected = Vector3.TransformNormal(axis, generator.getTransformMatrix());
+              expect(projected.length()).toBeCloseTo(2 / size, 6);
+            }
+            const texels = Vector3.Dot(sun.position, axis) / ((128 * size) / 2048);
+            expect(Math.abs(texels - Math.round(texels))).toBeLessThan(1e-4);
+          }
+        }
+      }
+    } finally {
+      lighting.dispose();
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
   it('uses hysteresis and whole texels when changing an expanded projection', () => {
     const engine = new NullEngine();
     const scene = new Scene(engine);

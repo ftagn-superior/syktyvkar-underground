@@ -68,6 +68,104 @@ describe('триангуляция контуров', () => {
     expect(result.coverage).toBeCloseTo(1, 9);
     expect(area(result.points, result.triangles)).toBeCloseTo(400 - 36, 9);
   });
+  it('оставляет оба отверстия пустыми при касании друг друга и внешнего контура', () => {
+    const outer: Point2[] = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+      [5, 7],
+      [0, 10],
+    ];
+    const upper: Point2[] = [
+      [5, 7],
+      [4, 5],
+      [5, 4],
+      [6, 5],
+    ];
+    const lower: Point2[] = [
+      [5, 4],
+      [4, 2],
+      [6, 2],
+    ];
+    // В точках (5, 7) и (5, 4) контуры соприкасаются, но не пересекаются.
+    for (const holes of [
+      [upper, lower],
+      [lower, upper],
+    ]) {
+      for (const reverse of [false, true]) {
+        const orient = (ring: Point2[]) => (reverse ? [...ring].reverse() : ring);
+        for (let start = 0; start < outer.length; start++) {
+          const ring = [...outer.slice(start), ...outer.slice(0, start)];
+          const result = triangulate(orient(ring), holes.map(orient));
+          expect(area(result.points, result.triangles)).toBeCloseTo(85 - 3 - 2, 9);
+          expect(result.coverage).toBeCloseTo(1, 9);
+        }
+      }
+    }
+  });
+  it('соединяет касающиеся ромбы с вершиной на луче, не пересекая отверстия', () => {
+    const result = triangulate(
+      [
+        [0, 0],
+        [10, 10],
+        [0, 20],
+        [-10, 10],
+      ],
+      [
+        [
+          [0, 10],
+          [-3, 13],
+          [-6, 10],
+          [-3, 7],
+        ],
+        [
+          [0, 10],
+          [3, 7],
+          [6, 10],
+          [3, 13],
+        ],
+      ],
+    );
+    expect(area(result.points, result.triangles)).toBeCloseTo(200 - 2 * 18, 9);
+    expect(result.coverage).toBeCloseTo(1, 9);
+  });
+  it('разделяет участок надвое при двух касаниях внешнего контура', () => {
+    const outer: Point2[] = [
+      [12, 0],
+      [12, 12],
+      [0, 12],
+      [0, 0],
+    ];
+    const hole: Point2[] = [
+      [8, 3],
+      [12, 12],
+      [3, 8],
+      [0, 0],
+    ];
+    const result = triangulate(outer, [hole]);
+    expect(area(result.points, result.triangles)).toBeCloseTo(144 - 60, 9);
+    expect(result.coverage).toBeCloseTo(1, 9);
+  });
+  it('сохраняет остров внутри кольца касающихся отверстий и вырезает отверстие на острове', () => {
+    const box = (x: number, z: number, w: number, h: number): Point2[] => [
+      [x + w, z + h],
+      [x, z + h],
+      [x, z],
+      [x + w, z],
+    ];
+    const outer: Point2[] = [
+      [0, 0],
+      [12, 0],
+      [12, 12],
+      [0, 12],
+    ];
+    const ring = [box(3, 1, 5, 2), box(8, 3, 3, 5), box(3, 8, 5, 3), box(1, 3, 2, 5)];
+    for (const extra of [[], [box(5, 5, 2, 2)]]) {
+      const result = triangulate(outer, [...ring, ...extra]);
+      expect(area(result.points, result.triangles)).toBeCloseTo(144 - 50 - 4 * extra.length, 9);
+      expect(result.coverage).toBeCloseTo(1, 9);
+    }
+  });
   it('не проводит диагональ через вершину, случайно лежащую на прямой', () => {
     // Контур корпуса театра: вершины 4, 1 и 0 лежат на одной прямой с разных сторон.
     const body: Point2[] = [
